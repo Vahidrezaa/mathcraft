@@ -52,8 +52,10 @@ pub mod taylor;
 #[cfg(test)]
 pub(crate) mod testkit;
 pub mod verify;
+pub mod vpa;
 
 pub use fntable::{eval_f64, is_symbolic_fn, SYMBOLIC_FNS};
 pub use sexpr::{from_sexp, to_sexp};
 pub(crate) use sym::as_small_int as sym_as_small_int;
 pub use sym::{sym_display, CasError, Sym};
+pub use vpa::vpa_string;

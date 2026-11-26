@@ -579,3 +579,500 @@ pub fn solve_sym(args: &[Value], line: u32, col: u32) -> Result<Value, McError> 
         sols.into_iter().map(|r| Value::Sym(Arc::new(r))).collect(),
     ))
 }
+
+// ---------------------------------------------------------------------------
+// گام 4.4/CAS-3 فاز ۳ — سیم‌کشی dsolve (سند ۰۵ §۹) و vpa (جدول سند ۰۳)
+// ---------------------------------------------------------------------------
+
+/// `vpa(e[, n])` — نمایش اعشاری با n رقم معنی‌دار (زیرمجموعهٔ دقیق:
+/// گویا → بسط اعشاری دقیق، Real → double، نمادین → خطای صادقانه).
+/// خروجی Char (انحراف مستند COMPATIBILITY از sym متلب).
+pub fn vpa_sym(args: &[Value], line: u32, col: u32) -> Result<Value, McError> {
+    if args.is_empty() || args.len() > 2 {
+        return Err(McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "vpa: needs vpa(expr) or vpa(expr, digits).",
+            "vpa: به vpa(expr) یا vpa(expr, digits) نیاز است.",
+        ));
+    }
+    let e = operand_sym(&args[0], line, col)?;
+    let digits: usize = match args.len() {
+        1 => 32, // پاریت متلب: vpa(e) = ۳۲ رقم
+        _ => match &args[1] {
+            Value::Double(m) => {
+                let v = m.get(0, 0);
+                if !v.is_finite() || v < 1.0 || v.fract() != 0.0 {
+                    return Err(McError::new(
+                        ids::TYPE_ERROR,
+                        line,
+                        col,
+                        "vpa: digits must be a positive integer (1..200).",
+                        "vpa: ارقام باید عدد صحیح مثبت باشد (۱ تا ۲۰۰).",
+                    ));
+                }
+                v as usize
+            }
+            _ => {
+                return Err(McError::new(
+                    ids::TYPE_ERROR,
+                    line,
+                    col,
+                    "vpa: digits must be a positive integer (1..200).",
+                    "vpa: ارقام باید عدد صحیح مثبت باشد (۱ تا ۲۰۰).",
+                ));
+            }
+        },
+    };
+    let s = mc_cas::vpa::vpa_string(&e, digits).map_err(|err| cas_err(err, line, col))?;
+    Ok(Value::Char(s))
+}
+
+/// جاست-به‌برگردان نت‌دار متلب: «'D2y + y = 0'» → معادلهٔ Sym در فرم
+/// expr = 0 با گره‌های کانونی diff. زیرمجموعه: اعداد صحیح/اعشار، شناسه‌های
+/// تک‌حرفی (مجهول، متغیر مستقل، پارامتر)، D{k}y، توابع جدولی
+/// exp/sin/cos/tan/log/atan/sqrt/abs، چهار عمل + توان، پرانتز، یک «=».
+/// مجهول = حرف بعد از Dها (باید یکنواخت باشد)؛ متغیر مستقل = آرگومان دوم
+/// یا «x». شناسهٔ برابر با مجهول → fn(mehul)؛ برابر با متغیر مستقل →
+/// Symbol؛ بقیه → Symbol پارامتر. چندحرفیِ ناشناخته خطای صادقانه می‌دهد
+/// (گیر تایپو — اصل صداقت سند ۰۰).
+fn parse_d_notation(src: &str, var: &str) -> Result<Sym, McError> {
+    use Sym::Symbol;
+
+    #[derive(Clone, Debug, PartialEq)]
+    enum Tok {
+        Num(String),
+        Dtok { k: usize },
+        Fn(String),
+        Ident(char),
+        Plus,
+        Minus,
+        Star,
+        Slash,
+        Caret,
+        LParen,
+        RParen,
+        Eq,
+    }
+    let bad = |msg_en: &str, msg_fa: &str| {
+        McError::new(
+            ids::TYPE_ERROR,
+            0,
+            0,
+            msg_en.to_string(),
+            msg_fa.to_string(),
+        )
+    };
+    let mut toks: Vec<Tok> = Vec::new();
+    let mut dep_letter: Option<char> = None;
+    let cs: Vec<char> = src.chars().collect();
+    let mut i = 0usize;
+    while i < cs.len() {
+        let c = cs[i];
+        match c {
+            ' ' | '\t' => i += 1,
+            '+' => {
+                toks.push(Tok::Plus);
+                i += 1;
+            }
+            '-' => {
+                toks.push(Tok::Minus);
+                i += 1;
+            }
+            '*' => {
+                toks.push(Tok::Star);
+                i += 1;
+            }
+            '/' => {
+                toks.push(Tok::Slash);
+                i += 1;
+            }
+            '^' => {
+                toks.push(Tok::Caret);
+                i += 1;
+            }
+            '(' => {
+                toks.push(Tok::LParen);
+                i += 1;
+            }
+            ')' => {
+                toks.push(Tok::RParen);
+                i += 1;
+            }
+            '=' => {
+                toks.push(Tok::Eq);
+                i += 1;
+            }
+            'D' | 'd' => {
+                i += 1;
+                let mut k = String::new();
+                while i < cs.len() && cs[i].is_ascii_digit() {
+                    k.push(cs[i]);
+                    i += 1;
+                }
+                if i >= cs.len() || !cs[i].is_alphabetic() {
+                    return Err(bad(
+                        "dsolve: D must be followed by the dependent variable letter (Dy, D2y, ...).",
+                        "dsolve: بعد از D باید حرف مجهول بیاید (Dy، D2y و ...).",
+                    ));
+                }
+                let dep = cs[i];
+                i += 1;
+                let order: usize = if k.is_empty() {
+                    1
+                } else {
+                    k.parse().map_err(|_| {
+                        bad(
+                            "dsolve: derivative order in the D-notation is too large.",
+                            "dsolve: مرتبهٔ مشتق در نت‌دار بیش از حد بزرگ است.",
+                        )
+                    })?
+                };
+                if order == 0 {
+                    return Err(bad(
+                        "dsolve: derivative order must be at least 1 (use the plain letter for y itself).",
+                        "dsolve: مرتبهٔ مشتق باید دست‌کم ۱ باشد (برای خودِ y فقط حرف).",
+                    ));
+                }
+                if let Some(prev) = dep_letter {
+                    if prev != dep {
+                        return Err(bad(
+                            "dsolve: more than one dependent variable in the D-notation is ambiguous.",
+                            "dsolve: بیش از یک مجهول در نت‌دار مبهم است.",
+                        ));
+                    }
+                } else {
+                    dep_letter = Some(dep);
+                }
+                toks.push(Tok::Dtok { k: order });
+            }
+            c if c.is_alphabetic() => {
+                // توابع جدولی با «(» بلافاصله؛ غیر از آن شناسه‌های
+                // تک‌حرفی — چندحرفیِ ناشناخته خطای صادقانه (گیر تایپو).
+                let mut run = String::new();
+                while i < cs.len() && cs[i].is_alphabetic() {
+                    run.push(cs[i]);
+                    i += 1;
+                }
+                const FNS: [&str; 8] = ["exp", "sin", "cos", "tan", "log", "atan", "sqrt", "abs"];
+                if FNS.contains(&run.as_str()) && i < cs.len() && cs[i] == '(' {
+                    toks.push(Tok::Fn(run));
+                } else if run.len() == 1 {
+                    let Some(c0) = run.chars().next() else {
+                        return Err(bad(
+                            "dsolve: internal tokenizer error.",
+                            "dsolve: خطای داخلی توکن‌ساز نت‌دار.",
+                        ));
+                    };
+                    toks.push(Tok::Ident(c0));
+                } else {
+                    return Err(bad(
+                        &format!("dsolve: unknown identifier '{run}' — identifiers are single letters; functions: exp/sin/cos/tan/log/atan/sqrt/abs."),
+                        &format!("dsolve: شناسهٔ ناشناختهٔ '{run}' — شناسه‌ها تک‌حرف‌اند؛ توابع: exp/sin/cos/tan/log/atan/sqrt/abs."),
+                    ));
+                }
+            }
+            c if c.is_ascii_digit() || c == '.' => {
+                let mut num = String::new();
+                let mut dots = 0usize;
+                while i < cs.len() && (cs[i].is_ascii_digit() || cs[i] == '.') {
+                    if cs[i] == '.' {
+                        dots += 1;
+                    }
+                    num.push(cs[i]);
+                    i += 1;
+                }
+                if dots > 1 {
+                    return Err(bad(
+                        "dsolve: malformed numeric literal.",
+                        "dsolve: عدد بدشکل در نت‌دار.",
+                    ));
+                }
+                toks.push(Tok::Num(num));
+            }
+            other => {
+                return Err(bad(
+                    &format!("dsolve: unexpected character '{other}' in the D-notation string."),
+                    &format!("dsolve: نویسهٔ غیرمنتظرهٔ '{other}' در رشتهٔ نت‌دار."),
+                ));
+            }
+        }
+    }
+    let dep = dep_letter.ok_or_else(|| {
+        bad(
+            "dsolve: no derivative found — write the ODE in D-notation like 'D2y + y = 0'.",
+            "dsolve: هیچ مشتقی پیدا نشد — معادله را نت‌دار بنویسید مثل 'D2y + y = 0'.",
+        )
+    })?;
+    let eq_count = toks.iter().filter(|t| matches!(t, Tok::Eq)).count();
+    if eq_count > 1 {
+        return Err(bad(
+            "dsolve: exactly one '=' is allowed in the D-notation equation.",
+            "dsolve: در معادلهٔ نت‌دار تنها یک '=' مجاز است.",
+        ));
+    }
+
+    struct P<'a> {
+        toks: &'a [Tok],
+        pos: usize,
+        dep: char,
+        var: char,
+    }
+    impl P<'_> {
+        fn peek(&self) -> Option<&Tok> {
+            self.toks.get(self.pos)
+        }
+        fn primary(&mut self, var: &Sym, dep_name: &Arc<str>) -> Result<Sym, McError> {
+            let bad =
+                |m: &'static str| McError::new(ids::TYPE_ERROR, 0, 0, m.to_string(), m.to_string());
+            let Some(t) = self.toks.get(self.pos) else {
+                return Err(bad("dsolve: unexpected end of the D-notation equation."));
+            };
+            self.pos += 1;
+            match t {
+                Tok::Num(txt) => {
+                    // دقیق: اعشار → گویا (مثل 0.5 → 1/2)
+                    if let Some((ip, fp)) = txt.split_once('.') {
+                        let den: i128 = 10i128.pow(fp.len() as u32);
+                        let whole: i128 = format!("{ip}{fp}")
+                            .parse()
+                            .map_err(|_| bad("dsolve: numeric literal out of range."))?;
+                        let (n, d) = reduce(whole, den);
+                        if n > i64::MAX as i128 || d > i64::MAX as i128 {
+                            return Err(bad(
+                                "dsolve: numeric literal out of exact range (use ≤ i64).",
+                            ));
+                        }
+                        Sym::rat(n as i64, d as i64)
+                            .map_err(|_| bad("dsolve: numeric literal out of exact range."))
+                    } else {
+                        let v: i64 = txt.parse().map_err(|_| {
+                            bad("dsolve: numeric literal out of exact range (use ≤ i64).")
+                        })?;
+                        Ok(Sym::int(v))
+                    }
+                }
+                Tok::Fn(name) => {
+                    match self.peek() {
+                        Some(Tok::LParen) => {
+                            self.pos += 1;
+                        }
+                        _ => {
+                            return Err(bad(
+                                "dsolve: function call must be followed by parentheses.",
+                            ))
+                        }
+                    }
+                    let inner = self.expr(var, dep_name)?;
+                    match self.peek() {
+                        Some(Tok::RParen) => {
+                            self.pos += 1;
+                        }
+                        _ => {
+                            return Err(bad(
+                                "dsolve: missing closing parenthesis of the function call.",
+                            ))
+                        }
+                    }
+                    Sym::fn_of(name, vec![inner]).map_err(|e| {
+                        McError::new(ids::TYPE_ERROR, 0, 0, format!("{e:?}"), format!("{e:?}"))
+                    })
+                }
+                Tok::Dtok { k } => {
+                    let mut inner = Sym::Fn(dep_name.clone(), vec![var.clone()]);
+                    for _ in 0..*k {
+                        inner = Sym::Fn(Arc::from("diff"), vec![inner, var.clone()]);
+                    }
+                    Ok(inner)
+                }
+                Tok::Ident(c) => {
+                    if *c == self.dep {
+                        Ok(Sym::Fn(dep_name.clone(), vec![var.clone()]))
+                    } else if *c == self.var {
+                        Ok(var.clone())
+                    } else {
+                        Ok(Symbol(Arc::from(c.encode_utf8(&mut [0u8; 4]))))
+                    }
+                }
+                Tok::LParen => {
+                    let v = self.expr(var, dep_name)?;
+                    match self.peek() {
+                        Some(Tok::RParen) => {
+                            self.pos += 1;
+                            Ok(v)
+                        }
+                        _ => Err(bad(
+                            "dsolve: missing closing parenthesis in the D-notation equation.",
+                        )),
+                    }
+                }
+                _ => Err(bad("dsolve: unexpected token in the D-notation equation.")),
+            }
+        }
+        fn power(&mut self, var: &Sym, dep_name: &Arc<str>) -> Result<Sym, McError> {
+            let base = self.primary(var, dep_name)?;
+            if let Some(Tok::Caret) = self.peek() {
+                self.pos += 1;
+                let ex = self.power(var, dep_name)?;
+                return Sym::pow(base, ex).map_err(|e| {
+                    McError::new(ids::TYPE_ERROR, 0, 0, format!("{e:?}"), format!("{e:?}"))
+                });
+            }
+            Ok(base)
+        }
+        fn unary(&mut self, var: &Sym, dep_name: &Arc<str>) -> Result<Sym, McError> {
+            if let Some(Tok::Minus) = self.peek() {
+                self.pos += 1;
+                return Ok(Sym::negated(self.unary(var, dep_name)?));
+            }
+            if let Some(Tok::Plus) = self.peek() {
+                self.pos += 1;
+            }
+            self.power(var, dep_name)
+        }
+        fn term(&mut self, var: &Sym, dep_name: &Arc<str>) -> Result<Sym, McError> {
+            let mut acc = self.unary(var, dep_name)?;
+            loop {
+                match self.peek() {
+                    Some(Tok::Star) => {
+                        self.pos += 1;
+                        let r = self.unary(var, dep_name)?;
+                        acc = Sym::times(acc, r);
+                    }
+                    Some(Tok::Slash) => {
+                        self.pos += 1;
+                        let r = self.unary(var, dep_name)?;
+                        acc = Sym::over(acc, r).map_err(|e| {
+                            McError::new(ids::TYPE_ERROR, 0, 0, format!("{e:?}"), format!("{e:?}"))
+                        })?;
+                    }
+                    _ => break,
+                }
+            }
+            Ok(acc)
+        }
+        fn expr(&mut self, var: &Sym, dep_name: &Arc<str>) -> Result<Sym, McError> {
+            let mut acc = self.term(var, dep_name)?;
+            loop {
+                match self.peek() {
+                    Some(Tok::Plus) => {
+                        self.pos += 1;
+                        let r = self.term(var, dep_name)?;
+                        acc = Sym::plus(acc, r);
+                    }
+                    Some(Tok::Minus) => {
+                        self.pos += 1;
+                        let r = self.term(var, dep_name)?;
+                        acc = Sym::minus(acc, r);
+                    }
+                    _ => break,
+                }
+            }
+            Ok(acc)
+        }
+    }
+
+    let dep_name: Arc<str> = Arc::from(dep.encode_utf8(&mut [0u8; 4]));
+    let var_c = var.chars().next().unwrap_or('x');
+    let mut p = P {
+        toks: &toks,
+        pos: 0,
+        dep,
+        var: var_c,
+    };
+    let var_sym = Symbol(Arc::from(var));
+    let lhs = p.expr(&var_sym, &dep_name)?;
+    let rhs = if p.pos < toks.len() {
+        match p.peek() {
+            Some(Tok::Eq) => {
+                p.pos += 1;
+                Some(p.expr(&var_sym, &dep_name)?)
+            }
+            _ => None,
+        }
+    } else {
+        None
+    };
+    if p.pos != toks.len() {
+        return Err(bad(
+            "dsolve: trailing tokens after the D-notation equation.",
+            "dsolve: نویسه‌های اضافی بعد از معادلهٔ نت‌دار.",
+        ));
+    }
+    match rhs {
+        Some(r) => Ok(Sym::minus(lhs, r)),
+        None => Ok(lhs),
+    }
+}
+
+/// کسر ساده‌شدهٔ عدد اعشاری نت‌دار (gcd با الگوریتم اقلیدسی i128).
+fn reduce(mut a: i128, b: i128) -> (i128, i128) {
+    if b == 0 {
+        return (a, b);
+    }
+    let (sign, b) = if b < 0 { (-1i128, -b) } else { (1i128, b) };
+    a *= sign;
+    let (mut x, mut y) = (a, b);
+    while y != 0 {
+        let t = x % y;
+        x = y;
+        y = t;
+    }
+    (a / x, b / x)
+}
+
+/// `dsolve('D2y + y = 0'[, 'x'])` یا `dsolve(S)` با گره‌های کانونی —
+/// فاز ۳ گام 4.4/CAS-3 (سند ۰۵ §۹). خروجی: لیست شاخه‌های صریح y(var)
+/// با ثابت‌های C1… (Value::List از Sym — پاریت چندشاخه‌ای).
+pub fn dsolve_sym(args: &[Value], line: u32, col: u32) -> Result<Value, McError> {
+    if args.is_empty() || args.len() > 2 {
+        return Err(McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "dsolve: needs dsolve('D2y + y = 0') or dsolve('D2y + y = 0', 'x').",
+            "dsolve: به dsolve('D2y + y = 0') یا dsolve('D2y + y = 0', 'x') نیاز است.",
+        ));
+    }
+    let var: String = match args.len() {
+        2 => match &args[1] {
+            Value::Char(s)
+                if s.chars().count() == 1
+                    && s.chars().next().is_some_and(|c| c.is_alphabetic()) =>
+            {
+                s.to_string()
+            }
+            _ => {
+                return Err(McError::new(
+                    ids::TYPE_ERROR,
+                    line,
+                    col,
+                    "dsolve: the independent variable must be a single letter char string like 'x'.",
+                    "dsolve: متغیر مستقل باید رشتهٔ تک‌حرفی مثل 'x' باشد.",
+                ));
+            }
+        },
+        _ => "x".to_string(),
+    };
+    let eq: Sym = match &args[0] {
+        Value::Char(txt) => parse_d_notation(txt, &var)?,
+        Value::Sym(_) => operand_sym(&args[0], line, col)?,
+        _ => {
+            return Err(McError::new(
+                ids::TYPE_ERROR,
+                line,
+                col,
+                "dsolve: the equation must be a D-notation char string like 'D2y + y = 0' or a canonical symbolic expression.",
+                "dsolve: معادله باید رشتهٔ نت‌دار مثل 'D2y + y = 0' یا عبارت سمبولیک کانونی باشد.",
+            ));
+        }
+    };
+    let branches = mc_cas::dsolve::dsolve(&eq).map_err(|e| cas_err(e, line, col))?;
+    Ok(Value::List(
+        branches
+            .into_iter()
+            .map(|b| Value::Sym(Arc::new(b)))
+            .collect(),
+    ))
+}

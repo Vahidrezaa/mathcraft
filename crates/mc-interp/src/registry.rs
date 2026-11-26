@@ -139,6 +139,9 @@ static REGISTRY: &[(&str, Builtin)] = &[
     // شکست نامعین → گرهٔ unevaluated؛ solve همیشه list (cell) می‌دهد
     ("int", bi_int),
     ("solve", bi_solve),
+    // CAS-3 فاز ۳ (گام 4.4): dsolve نت‌دار متلب + vpa اعشاری دقیق
+    ("dsolve", bi_dsolve),
+    ("vpa", bi_vpa),
     ("ischar", bi_ischar),
     ("blanks", bi_blanks),
     ("str2double", bi_str2double),
@@ -1632,6 +1635,16 @@ fn bi_int(args: &[Value], _n: usize) -> Result<Value, McError> {
 /// نمادین؛ خروجی همیشه لیست (سند ۰۵ §۸).
 fn bi_solve(args: &[Value], _n: usize) -> Result<Value, McError> {
     crate::sym_ops::solve_sym(args, 0, 0)
+}
+/// `dsolve('D2y + y = 0'[, 'x'])` / `dsolve(S)` (گام 4.4/CAS-3 فاز ۳) —
+/// لیست شاخه‌های صریح با ثابت‌های C1… (سند ۰۵ §۹).
+fn bi_dsolve(args: &[Value], _n: usize) -> Result<Value, McError> {
+    crate::sym_ops::dsolve_sym(args, 0, 0)
+}
+
+/// `vpa(e[, n])` (گام 4.4/CAS-3) — رشتهٔ اعشاری با n رقم معنی‌دار.
+fn bi_vpa(args: &[Value], _n: usize) -> Result<Value, McError> {
+    crate::sym_ops::vpa_sym(args, 0, 0)
 }
 
 fn bi_double(args: &[Value], _n: usize) -> Result<Value, McError> {
