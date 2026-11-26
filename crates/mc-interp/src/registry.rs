@@ -142,6 +142,8 @@ static REGISTRY: &[(&str, Builtin)] = &[
     // CAS-3 فاز ۳ (گام 4.4): dsolve نت‌دار متلب + vpa اعشاری دقیق
     ("dsolve", bi_dsolve),
     ("vpa", bi_vpa),
+    // CAS-3 فاز ۴ (گام 4.4): factor — زیرمجموعهٔ مستند square-free + جداسازی
+    ("factor", bi_factor),
     ("ischar", bi_ischar),
     ("blanks", bi_blanks),
     ("str2double", bi_str2double),
@@ -1645,6 +1647,12 @@ fn bi_dsolve(args: &[Value], _n: usize) -> Result<Value, McError> {
 /// `vpa(e[, n])` (گام 4.4/CAS-3) — رشتهٔ اعشاری با n رقم معنی‌دار.
 fn bi_vpa(args: &[Value], _n: usize) -> Result<Value, McError> {
     crate::sym_ops::vpa_sym(args, 0, 0)
+}
+
+/// `factor(e)` (گام 4.4/CAS-3 فاز ۴) — تجزیهٔ عدد صحیح/چندجمله‌ای
+/// یک‌متغیره (زیرمجموعهٔ مستند سند ۰۵ §۱۱)؛ خروجی فرم ضربی Sym.
+fn bi_factor(args: &[Value], _n: usize) -> Result<Value, McError> {
+    crate::sym_ops::factor_sym(args, 0, 0)
 }
 
 fn bi_double(args: &[Value], _n: usize) -> Result<Value, McError> {

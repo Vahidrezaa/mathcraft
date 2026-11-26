@@ -39,6 +39,7 @@ pub mod diff;
 pub mod dsolve;
 #[cfg(feature = "egraph")]
 pub mod egraph;
+pub mod factor;
 pub mod fntable;
 pub mod int;
 pub mod latex;

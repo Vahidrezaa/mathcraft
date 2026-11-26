@@ -1076,3 +1076,82 @@ pub fn dsolve_sym(args: &[Value], line: u32, col: u32) -> Result<Value, McError>
             .collect(),
     ))
 }
+
+/// `factor(e)` (گام 4.4/CAS-3 فاز ۴) — تجزیهٔ عدد صحیح (تقسیم آزمایشی +
+/// میلر-رابین قطعی) و چندجمله‌ای یک‌متغیره (نرمال‌سازی گویا + content +
+/// square-free + جداسازی ریشهٔ گویا با مضرب دقیق؛ باقی‌ماندهٔ square-free
+/// دست‌نخورده — زیرمجموعهٔ مستند سند ۰۵ §۱۱). خروجی فرم ضربی Sym؛
+/// چندمتغیره/غیرچندجمله‌ای → خطای صادقانه.
+pub fn factor_sym(args: &[Value], line: u32, col: u32) -> Result<Value, McError> {
+    if args.len() != 1 {
+        return Err(McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "factor: needs exactly one argument.",
+            "factor: دقیقاً یک آرگومان لازم است.",
+        ));
+    }
+    // پاریت متلب: factor(n) عددی → بردار اعداد اول؛ factor(sym(عدد)) →
+    // cell اعداد اول؛ factor(چندجمله‌ای) → فرم ضربی سمبولیک
+    match &args[0] {
+        Value::Double(m) if m.is_scalar() => {
+            let v = m.get(0, 0);
+            if !v.is_finite() || v.fract() != 0.0 || v.abs() > 9.0e15 {
+                return Err(McError::new(
+                    ids::TYPE_ERROR,
+                    line,
+                    col,
+                    "factor: exact integer factorization needs an integral value in range.",
+                    "factor: تجزیهٔ دقیق عدد صحیح نیاز به مقدار صحیح در بازه دارد.",
+                ));
+            }
+            let primes = mc_cas::factor::factor_int_list_i64(v as i64)
+                .map_err(|err| cas_err(err, line, col))?;
+            Ok(Value::List(
+                primes
+                    .into_iter()
+                    .map(|p| Value::Double(mc_core::Matrix::scalar(p as f64)))
+                    .collect(),
+            ))
+        }
+        Value::Sym(s) => match &**s {
+            Sym::Integer(n) => {
+                let primes =
+                    mc_cas::factor::factor_int_list(n).map_err(|err| cas_err(err, line, col))?;
+                Ok(Value::List(
+                    primes
+                        .into_iter()
+                        .map(|p| Value::Sym(Arc::new(Sym::Integer(p))))
+                        .collect(),
+                ))
+            }
+            Sym::Rational(r) => {
+                let num = mc_cas::factor::factor_int_list(r.numer())
+                    .map_err(|err| cas_err(err, line, col))?;
+                let den = mc_cas::factor::factor_int_list(r.denom())
+                    .map_err(|err| cas_err(err, line, col))?;
+                let to_list = |v: Vec<_>| {
+                    Value::List(
+                        v.into_iter()
+                            .map(|p| Value::Sym(Arc::new(Sym::Integer(p))))
+                            .collect(),
+                    )
+                };
+                Ok(Value::List(vec![to_list(num), to_list(den)]))
+            }
+            _ => {
+                let e = operand_sym(&args[0], line, col)?;
+                let out = mc_cas::factor::factor(&e).map_err(|err| cas_err(err, line, col))?;
+                Ok(Value::Sym(Arc::new(out)))
+            }
+        },
+        _ => Err(McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "factor: the argument must be a symbolic expression or an integral scalar.",
+            "factor: آرگومان باید عبارت سمبولیک یا اسکالر صحیح باشد.",
+        )),
+    }
+}
