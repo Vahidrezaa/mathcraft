@@ -479,6 +479,40 @@ x^(1/x). **انجام‌نشده (فاز‌های بعد):** سیم‌کشی bui
 - **وضعیت CAS-3:** limit ✓ taylor ✓ dsolve (موتور + سیم‌کشی) ✓ vpa ✓
   factor ✓ — **باقی: فقط assume** → نوبت بعد؛ P4 پس از آن بسته می‌شود.
 
+### §3.33 — گام 4.4/CAS-3 فاز ۵: assume — بستن CAS-3 و P4 — ۲۰۲۶-۱۱-۲۶
+
+- **ماژول `crates/mc-cas/src/assume.rs` (هستهٔ خالص و پارامتری):**
+  `Assum` (جدول نام نماد → دامنه) + `Kind {Real, Positive}` + عبور
+  bottom-up `apply_assumptions` با قواعد گیت‌شدهٔ نیم‌دامنه — هر قاعده با
+  اثبات دامنه در کامنت: sqrt(x^n)→x^(n/2) و (sqrt(x))^n→x^(n/2) (x>0، n
+  زوج)، abs(x)→x و abs(sqrt(x))→sqrt(x) و exp(log(x))→x (x>0)،
+  abs(x^n)→x^n و |x|^n→x^n (x حقیقی، n زوج)، log(exp(x))→x (x حقیقی).
+  **اصل §۱۲ اجرا شد:** بدون فرض هرگز — تست «without_assume_guard_stays»
+  پین است.
+- **سیم‌کشی مفسر:** فرض‌ها در `Environment.assumptions` (نشت‌محور مثل
+  `format`؛ snapshot نمی‌آید)؛ `assume(x, 'positive'|'real'|'clear')`
+  گزاره‌ای با الگوی rng/syms (override کاربر برقرار؛ خروج‌گیری → خطای
+  صادقانه مثل متلب)؛ `assumptions([x])` پرس‌وجو → لیست Char («x:
+  positive» — انحراف مستند از sym متلب)؛ مسیر simplify در نقطهٔ dispatch
+  عبارتی به `simplify_core_with` منتقل شد (بعد از فرم نرمال گویا، عبور
+  گیت‌شده). فقط simplify مصرف می‌کند — diff/int/expand unaffected (مستند).
+- **درس فنی:** interceptهای env-محور باید «قبل از گیت رجیستری» بروند —
+  builtins خارج از رجیستری (مثل assumptions) هرگز به کد داخل
+  `if let Some(f) = lookup(name)` نمی‌رسند؛ و الگوی قاعده را باید روی
+  گرهٔ درست نشست (|x|² → Pow(abs) نه abs(Pow)).
+- **تست‌ها:** واحد assume.rs ۴/۴ (با/بدون فرض، بازگشت گارد با clear،
+  بازگشت ساختاری، parse/label) + `cas_step46.rs` ۶/۶ در اولین ران (پین
+  هر قاعده با و بدون فرض، clear، پرس‌وجوی همه/تک‌نماد، ۵ خروج صادقانه).
+- **گیت‌ها:** fmt ✓؛ clippy --workspace --all-targets -D warnings صفر ✓؛
+  تست کامل mc-cas + mc-interp روی درخت نهایی: **۶۴۱ تست سبز، صفر
+  FAILED** (لاگ: scripts/step44_wire/test_p5.log). تمرین am روی کلون
+  تازهٔ GitHub ✓ (درخت-یکسان).
+- **حادثه:** بازیافت سندباکس در آغاز نوبت — بازیابی کامل از پچ تجمیعی
+  تحویل قبلی (git am → درخت d14611d8) + استخراج مجدد کش crateها (استخراج
+  جزئی قبلی Cargo.toml را جا انداخته بود — استخراج کامل اجباری شد).
+- **وضعیت نهایی CAS-3:** limit ✓ taylor ✓ dsolve (موتور+سیم‌کشی) ✓ vpa ✓
+  factor ✓ assume ✓ — **CAS-3 کامل و P4 بسته شد.**
+
 ## ۴. پروتکل تداوم جلسات (ضدپاک‌شدگی — الزامی، نسخه ۲ بعد از حادثه دوم)
 
 مشکل رخ‌داده (دو بار): بازنشانی sandbox ⇒ پاک‌شدن کانتکست گفتگو، محیط (Rust/target)، **کامیتهای گیت داخل sandbox**، worklog و بسته download — همه به نقطه‌پایان جلسه قبلی برمی‌گشت.

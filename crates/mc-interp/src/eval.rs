@@ -412,6 +412,89 @@ fn exec_stmt_inner(
                     return Ok((Flow::Normal, Vec::new()));
                 }
             }
+
+            // گام 4.4/CAS-3 فاز ۵ — `assume(x, 'positive'|'real'|'clear')`
+            // گزاره‌ای: ثبت/پاک‌کردن فرض دامنهٔ نماد برهنه در نشست (متلب هم
+            // فرم دومتلبی روی نماد دارد؛ شکل معادله‌ای assume(x>0) خارج از
+            // v1 — مستند COMPATIBILITY). override کاربر مثل rng برقرار است.
+            if let Expr::Call {
+                name,
+                args,
+                line,
+                col,
+                ..
+            } = expr
+            {
+                if name == "assume" && env.get(name).is_none() && env.lookup_item(name).is_none() {
+                    let vals: Vec<Value> = args
+                        .iter()
+                        .map(|a| eval_expr(a, env, depth))
+                        .collect::<Result<_, _>>()?;
+                    if vals.len() != 2 {
+                        return Err(McError::new(
+                            ids::TYPE_ERROR,
+                            *line,
+                            *col,
+                            "assume: needs assume(x, 'positive'|'real'|'clear') on a bare symbolic variable.",
+                            "assume: به assume(x, 'positive'|'real'|'clear') روی نماد سمبولیک برهنه نیاز است.",
+                        ));
+                    }
+                    let sym_name = match &vals[0] {
+                        Value::Sym(s) => match &**s {
+                            mc_cas::Sym::Symbol(n) => n.to_string(),
+                            _ => {
+                                return Err(McError::new(
+                                    ids::TYPE_ERROR,
+                                    *line,
+                                    *col,
+                                    "assume: the first argument must be a bare symbolic variable (syms x; assume(x, ...)).",
+                                    "assume: آرگومان اول باید نماد سمبولیک برهنه باشد (syms x; assume(x, ...)).",
+                                ));
+                            }
+                        },
+                        _ => {
+                            return Err(McError::new(
+                                ids::TYPE_ERROR,
+                                *line,
+                                *col,
+                                "assume: the first argument must be a bare symbolic variable.",
+                                "assume: آرگومان اول باید نماد سمبولیک برهنه باشد.",
+                            ));
+                        }
+                    };
+                    let kind_txt = match &vals[1] {
+                        Value::Char(txt) => txt.clone(),
+                        _ => {
+                            return Err(McError::new(
+                                ids::TYPE_ERROR,
+                                *line,
+                                *col,
+                                "assume: the kind must be a char string: 'positive', 'real', or 'clear'.",
+                                "assume: نوع فرض باید رشتهٔ کاراکتری باشد: 'positive'، 'real' یا 'clear'.",
+                            ));
+                        }
+                    };
+                    if kind_txt == "clear" {
+                        env.assumptions.clear(&sym_name);
+                        return Ok((Flow::Normal, Vec::new()));
+                    }
+                    match mc_cas::assume::Kind::parse(&kind_txt) {
+                        Some(k) => {
+                            env.assumptions.set(&sym_name, k);
+                            return Ok((Flow::Normal, Vec::new()));
+                        }
+                        None => {
+                            return Err(McError::new(
+                                ids::TYPE_ERROR,
+                                *line,
+                                *col,
+                                "assume: kind must be 'positive', 'real', or 'clear'.",
+                                "assume: نوع فرض باید 'positive'، 'real' یا 'clear' باشد.",
+                            ));
+                        }
+                    }
+                }
+            }
             // گزارهٔ سمبولیک CAS-0 (گام 4.1): `syms x y` — فرمان (سینتکس 3.5.1:
             // آرگومان‌های Char)، اعلان نمادها در env؛ بدون اکو و بدون ans
             // (رفتار متلب). override کاربر مثل rng/hold برقرار است.
@@ -2525,6 +2608,46 @@ fn call_named(
             ),
         ));
     }
+    // CAS-3 فاز ۵: assumptions پرس‌وجوی نشست است و در رجیستری نیست —
+    // قبل از گیت رجیستری هندل می‌شود (env در دسترس است).
+    if name == "assumptions" {
+        let vals: Vec<Value> = args
+            .iter()
+            .map(|a| eval_expr_end(a, env, depth, target, 0))
+            .collect::<Result<_, _>>()?;
+        let wanted: Option<String> = match vals.first() {
+            None => None,
+            Some(Value::Sym(s)) => match &**s {
+                mc_cas::Sym::Symbol(n) => Some(n.to_string()),
+                _ => {
+                    return Err(McError::new(
+                        ids::TYPE_ERROR,
+                        line,
+                        col,
+                        "assumptions: the optional argument must be a bare symbolic variable.",
+                        "assumptions: آرگومان اختیاری باید نماد سمبولیک برهنه باشد.",
+                    ));
+                }
+            },
+            Some(_) => {
+                return Err(McError::new(
+                    ids::TYPE_ERROR,
+                    line,
+                    col,
+                    "assumptions: the optional argument must be a bare symbolic variable.",
+                    "assumptions: آرگومان اختیاری باید نماد سمبولیک برهنه باشد.",
+                ));
+            }
+        };
+        let items: Vec<Value> = env
+            .assumptions
+            .list()
+            .into_iter()
+            .filter(|(k, _)| wanted.as_ref().is_none_or(|w| *w == *k))
+            .map(|(k, kind)| Value::Char(format!("{k}: {}", kind.label())))
+            .collect();
+        return Ok(Value::List(items));
+    }
     // ۳) builtin؟ — تک‌خروجی REGISTRY، سپس چندخروجی P2 با nargout=1
     if let Some(f) = registry::lookup(name) {
         let vals: Vec<Value> = args
@@ -2536,6 +2659,13 @@ fn call_named(
         // وگرنه مسیر عددی همان‌طور می‌ماند (پاریت متلب)
         if let Some(res) = crate::sym_ops::try_symbolic_fn(name, &vals, line, col) {
             return res.map_err(|e| with_pos(e, line, col));
+        }
+        // CAS-3 فاز ۵ (گام 4.4): simplify با فرض‌های نشست + پرس‌وجوی
+        // assumptions — هر دو env می‌خواهند و مثل syms/rng این‌جا هندل
+        // می‌شوند؛ در رجیستری نیستند (سمانتیک نشست‌محور).
+        if name == "simplify" {
+            return crate::sym_ops::simplify_core_with(&vals[0], &env.assumptions, line, col)
+                .map_err(|e| with_pos(e, line, col));
         }
         // پشتیبان موقعیت (ROADMAP 2.11): خطاهای builtin بدون موقعیت (0,0)
         // موقعیت فراخوانی را می‌گیرند

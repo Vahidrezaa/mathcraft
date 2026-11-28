@@ -336,10 +336,25 @@ fn numeric_order(v: &Value, line: u32, col: u32) -> Result<i64, McError> {
 }
 
 /// `simplify(S)` — فرم نرمال گویا + قواعد کل-دامنه (سند ۰۵ §۳).
+/// بدون فرض (مسیر رجیستری — همان رفتار کلاسیک).
 pub fn simplify_core(v: &Value, line: u32, col: u32) -> Result<Value, McError> {
+    simplify_core_with(v, &mc_cas::assume::Assum::default(), line, col)
+}
+
+/// `simplify(S)` با فرض‌های نشست (گام 4.4/CAS-3 فاز ۵) — بعد از simplify،
+/// عبور گیت‌شدهٔ نیم‌دامنهٔ `apply_assumptions` (سند ۰۵ §۱۲: قاعدهٔ
+/// نیم‌دامنه بدون فرض هرگز).
+pub fn simplify_core_with(
+    v: &Value,
+    assum: &mc_cas::assume::Assum,
+    line: u32,
+    col: u32,
+) -> Result<Value, McError> {
     let e = operand_sym(v, line, col)?;
     match mc_cas::simplify::simplify(&e) {
-        Ok(tree) => Ok(Value::Sym(Arc::new(tree))),
+        Ok(tree) => Ok(Value::Sym(Arc::new(mc_cas::assume::apply_assumptions(
+            &tree, assum,
+        )))),
         Err(err) => Err(cas_err(err, line, col)),
     }
 }

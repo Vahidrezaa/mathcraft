@@ -102,6 +102,10 @@ pub struct Environment {
     /// جلسه‌محور است (در snapshot/workspace_delta نمی‌آید) مثل متلب که
     /// `format` حالت پنجرهٔ فرمان است نه متغیر.
     pub display: crate::format::DisplaySpec,
+    /// فرض‌های دامنهٔ نشست (گام 4.4/CAS-3 فاز ۵ — assume real/positive).
+    /// جلسه‌محور مثل display: در snapshot/workspace_delta نمی‌آید.
+    /// mc-cas خالص است (پارامتری)؛ این‌جا فقط نگه‌داری نشست.
+    pub assumptions: mc_cas::assume::Assum,
 }
 
 impl Environment {
@@ -116,6 +120,7 @@ impl Environment {
             vars: HashMap::new(),
             funcs,
             display: crate::format::DisplaySpec::default(),
+            assumptions: mc_cas::assume::Assum::default(),
         }
     }
 
