@@ -24,26 +24,26 @@ P0 شالوده ──► P1 زبان و ماتریس ──► P2 عددی و �
 ### P0 — شالوده (Foundation)
 **Scope:** ریپو مونوریپو + CI پایه (fmt/clippy/test/deny + Flutter analyze) + اسکلت کرِیت‌ها + ارتباط end-to-end FRB + پوسته UI با تم CDS و ناوبری + سوییچ زبان FA/EN + طراحی مجموعه اولیه Craft Icons (ناوبری + اکشن‌های اصلی — سند ۰۶ بخش ۲.۵؛ ایموجی ممنوع) + کنسول بومی ترمینال `mc-cli` (REPL `mc` روی همان قرارداد mc-ffi — راه‌اندازی و صحت‌سنجی موتور روی Termux/دسکتاپ بدون Flutter، سند ۰۲ بخش ۲).
 **DoD:**
-- [ ] `evaluateLine("1+1")` از UI فارسی تا Rust و برگشت — با event streaming ساده.
-- [ ] تغیین تم/زبان آنی کار می‌کند؛ CI سبز روی هر PR.
-- [ ] مسیر بومی Termux: `mc --eval "1+1"` روی aarch64 بومی `ans = 2` می‌دهد و `cargo test --workspace` روی خود دستگاه سبز است (`scripts/setup-termux.sh`).
+- [x] `evaluateLine("1+1")` از UI فارسی تا Rust و برگشت — با event streaming ساده. ✅ بسته — تأیید دستگاه 2026-10-21 (STATUS §2) + قرارداد زندهٔ v2 (سند ۰۲ §3) با تست‌های streaming کنسول سبز (console_demo/console_stop)
+- [x] تغیین تم/زبان آنی کار می‌کند؛ CI سبز روی هر PR. ✅ بسته — سوییچ آنی themeModeProvider/localeProvider (app.dart؛ تست «theme and language switch instantly») + CI سه‌جابه سبز (fmt/clippy/test + flutter analyze)
+- [x] مسیر بومی Termux: `mc --eval "1+1"` روی aarch64 بومی `ans = 2` می‌دهد و `cargo test --workspace` روی خود دستگاه سبز است (`scripts/setup-termux.sh`). ✅ بسته — اسکریپت در مخزن + APK واقعی و چک دستگاه (STATUS §۲/§3 حادثه 2026-10-21)
 **دمو:** کنسول خالی که `1+1 = 2` را به فارسی/انگلیسی نشان می‌دهد؛ همان دمو در ترمینال با `mc`.
 
 ### P1 — زبان و ماتریس (قلب موتور)
 **Scope:** mc-parser کامل (سند ۰۳ بخش‌های ۲-۱۱)، mc-interp (سمانتیک COW، کنترل جریان، توابع فایل/بی‌نام)، رجیستری توابع بخش «ریشه + ماتریسی + عنصری» (سند ۰۳ بخش ۱۲)، mc-num جبرخطی (سند ۰۴ بخش ۲-۳)، ادیتور پایه با هایلایت، فایل‌های `.m` (SAF)، خطاهای ساختاریافته FA/EN، دکمه run.
 **DoD:**
-- [ ] ۶۰ اسکریپت اول کورپوس (ماتریس/جبرخطی) مطابق Octave (tol 1e-9) عبور.
-- [ ] `\` روی هر ۷ شاخه درخت dispatch با تست.
-- [ ] خطای did-you-mean واقعی: `lenght` → پیشنهاد `length`.
-- [ ] Property tests جبرخطی سبز (سند ۰۸).
+- [x] ۶۰ اسکریپت اول کورپوس (ماتریس/جبرخطی) مطابق Octave (tol 1e-9) عبور. ✅ ۶۰/۶۰ — corpus_p1_golden.rs + اوراکل numpy + جاب Octave در CI (STATUS §2 ردیف ۵)
+- [x] `\` روی هر ۷ شاخه درخت dispatch با تست. ✅ — mc-num/linalg/dispatch.rs پوشش تست‌شده + la_properties.rs (STATUS §2 ردیف ۴)
+- [x] خطای did-you-mean واقعی: `lenght` → پیشنهاد `length`. ✅ — diagnostics_step211.rs (سه‌دامنه‌ای: builtin/متغیر/تعریف؛ STATUS §۳.۱۳)
+- [x] Property tests جبرخطی سبز (سند ۰۸). ✅ — la_properties.rs: ۹ تست سبز (STATUS §2 ردیف ۶)
 **دمو:** حل یک تکلیف واقعی دستگاه معادلات ۵×۵ با نمایش گام‌ها و ردیف‌پله‌ای `rref`.
 
 ### P2 — عددی و آمار
 **Scope:** `fzero, roots, integral, ode45/ode23, interp1(pchip/spline), polyfit/polyval, conv/deconv` + آمار (سند ۰۴ بخش‌های ۴-۷) + RNG/Ziggurat + progress/cancel در حلگرها.
 **DoD:**
-- [ ] van der Pol μ=1000 مطابق مرجع؛ انتگرال‌های تحلیلی مرجع ۱۰۰٪ در tolerance.
-- [ ] `rng(42)` تکرارپذیر؛ Ziggurat goodness-of-fit سبز در CI.
-- [ ] Cancel وسط ode45 → workspace consistent.
+- [x] van der Pol μ=1000 مطابق مرجع؛ انتگرال‌های تحلیلی مرجع ۱۰۰٪ در tolerance. ✅ — corpus_p2_golden.rs (vdP مرجع) + integral_opts.rs؛ چک‌لیست کامل دستگاه §۳.۹
+- [x] `rng(42)` تکرارپذیر؛ Ziggurat goodness-of-fit سبز در CI. ✅ — mc-num/src/rng (Ziggurat + تست‌های mod.rs)؛ تگ p2-code-complete روی e189195 (§۳.۹)
+- [x] Cancel وسط ode45 → workspace consistent. ✅ — job_ctx.cancel در registry_p2.rs + cancel_jobs.rs (STATUS §2)
 **دمو:** شبیه‌سازی آونگ با ode45 روی گوشی در < ۱ ثانیه با نوار پیشرفت.
 
 ### P3 — نمودار 2D و سپس 3D
