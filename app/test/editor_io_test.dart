@@ -65,6 +65,13 @@ class _FakeIo implements MathCraftIo {
 }
 
 class _RecordingEngine implements EngineClient {
+
+  // گام 5.1 — بازرس متغیرها: Fakeهای قدیمی workspace خالی می‌دهند
+  @override
+  Future<List<VarSummary>> workspaceVars() async => const [];
+
+  @override
+  Future<int> clearWorkspace() async => 0;
   final calls = <(String, Uint8List)>[];
 
   @override

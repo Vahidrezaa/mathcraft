@@ -19,6 +19,13 @@ import 'package:mathcraft/src/rust/api.dart' as api;
 
 /// موتور ساختگی — همان الگوی editor_test؛ یک شکل خطی برای دکمهٔ info.
 class FakeEngineClient implements EngineClient {
+
+  // گام 5.1 — بازرس متغیرها: Fakeهای قدیمی workspace خالی می‌دهند
+  @override
+  Future<List<VarSummary>> workspaceVars() async => const [];
+
+  @override
+  Future<int> clearWorkspace() async => 0;
   @override
   Future<void> vfsRegister(String name, Uint8List bytes) async {}
 

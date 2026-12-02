@@ -8,20 +8,7 @@ import '../../l10n/app_localizations.dart';
 /// هر قابلیت اعلام می‌شود (سند ۰۷).
 /// (تب ادیتور از P1 فعال شد — features/editor/editor_page.dart)
 /// (تب نمودار از P3-a فعال شد — features/plots/plots_page.dart)
-
-class VarsTab extends StatelessWidget {
-  const VarsTab({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return _EmptyTab(
-      title: l10n.emptyVarsTitle,
-      hint: l10n.emptyVarsHint,
-      codeSample: 'A = 2',
-    );
-  }
-}
+/// (تب متغیرها از گام 5.1/P5 فعال شد — features/vars/vars_page.dart)
 
 class LearnTab extends StatelessWidget {
   const LearnTab({super.key});

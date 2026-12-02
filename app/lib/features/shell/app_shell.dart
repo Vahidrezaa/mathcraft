@@ -7,6 +7,7 @@ import '../console/console_page.dart';
 import '../editor/editor_page.dart';
 import '../empty/empty_tabs.dart';
 import '../plots/plots_page.dart';
+import '../vars/vars_page.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_settings.dart';
 import '../../state/plots_state.dart';
@@ -40,7 +41,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     ConsolePage(),
     EditorPage(),
     PlotsTab(),
-    VarsTab(),
+    // گام 5.1 — تب متغیرها فعال شد (سند ۰۶ §7.4): بازرس فضای کار
+    VarsPage(),
     LearnTab(),
   ];
 

@@ -215,18 +215,6 @@ abstract class AppLocalizations {
   /// **'Line {line}, column {col}'**
   String errorPosition(int line, int col);
 
-  /// No description provided for @emptyVarsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Variable inspector ships in milestone P5'**
-  String get emptyVarsTitle;
-
-  /// No description provided for @emptyVarsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Meanwhile the engine reports workspace changes after every command.'**
-  String get emptyVarsHint;
-
   /// No description provided for @emptyLearnTitle.
   ///
   /// In en, this message translates to:
@@ -520,6 +508,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Subplot'**
   String get plotsKindSubplot;
+
+  /// No description provided for @varsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by name'**
+  String get varsSearchHint;
+
+  /// No description provided for @varsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No variables yet'**
+  String get varsEmptyTitle;
+
+  /// No description provided for @varsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a variable in the console and it appears here. Try A = 2*ones(3).'**
+  String get varsEmptyHint;
+
+  /// No description provided for @varsNoMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No match'**
+  String get varsNoMatchTitle;
+
+  /// No description provided for @varsEngineUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine is not started yet. Run a command in the console first.'**
+  String get varsEngineUnavailable;
+
+  /// No description provided for @varsRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get varsRefreshTooltip;
+
+  /// No description provided for @varsClearTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear workspace'**
+  String get varsClearTooltip;
+
+  /// No description provided for @varsClearConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all variables?'**
+  String get varsClearConfirmTitle;
+
+  /// No description provided for @varsClearConfirmText.
+  ///
+  /// In en, this message translates to:
+  /// **'Every workspace variable will be removed. This cannot be undone.'**
+  String get varsClearConfirmText;
+
+  /// No description provided for @varsClearConfirmYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get varsClearConfirmYes;
+
+  /// No description provided for @varsCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get varsCancel;
+
+  /// No description provided for @varsClearedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} variable(s) cleared'**
+  String varsClearedToast(int count);
+
+  /// No description provided for @varsClassDouble.
+  ///
+  /// In en, this message translates to:
+  /// **'double'**
+  String get varsClassDouble;
+
+  /// No description provided for @varsClassChar.
+  ///
+  /// In en, this message translates to:
+  /// **'char'**
+  String get varsClassChar;
+
+  /// No description provided for @varsClassStruct.
+  ///
+  /// In en, this message translates to:
+  /// **'struct'**
+  String get varsClassStruct;
+
+  /// No description provided for @varsClassSym.
+  ///
+  /// In en, this message translates to:
+  /// **'symbolic (sym)'**
+  String get varsClassSym;
+
+  /// No description provided for @varsClassCell.
+  ///
+  /// In en, this message translates to:
+  /// **'cell list'**
+  String get varsClassCell;
+
+  /// No description provided for @varsClassFnHandle.
+  ///
+  /// In en, this message translates to:
+  /// **'function handle'**
+  String get varsClassFnHandle;
+
+  /// No description provided for @varsPreviewLimitedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the first {shown} of {total} values (column-major order). The full grid view lands in a later P5 step.'**
+  String varsPreviewLimitedNote(int shown, int total);
+
+  /// No description provided for @varsNoPreviewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This class has no numeric preview yet — metadata only.'**
+  String get varsNoPreviewNote;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -73,12 +73,6 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get emptyVarsTitle => 'بازرس متغیرها با مایل‌استون P5 می‌آید';
-
-  @override
-  String get emptyVarsHint => 'تا آن موقع، موتور بعد از هر دستور تغییرات فضای کاری را گزارش می‌کند.';
-
-  @override
   String get emptyLearnTitle => 'مستندات و درس‌ها با مایل‌استون P5 می‌آیند';
 
   @override
@@ -236,4 +230,68 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get plotsKindSubplot => 'چندقابی';
+
+  @override
+  String get varsSearchHint => 'فیلتر بر اساس نام';
+
+  @override
+  String get varsEmptyTitle => 'هنوز متغیری نیست';
+
+  @override
+  String get varsEmptyHint => 'در کنسول یک متغیر بسازید تا همین‌جا دیده شود. نمونه: A = 2*ones(3).';
+
+  @override
+  String get varsNoMatchTitle => 'موردی مطابق فیلتر نیست';
+
+  @override
+  String get varsEngineUnavailable => 'موتور هنوز روشن نشده. اول یک فرمان در کنسول اجرا کنید.';
+
+  @override
+  String get varsRefreshTooltip => 'به‌روزرسانی';
+
+  @override
+  String get varsClearTooltip => 'پاک‌سازی فضای کار';
+
+  @override
+  String get varsClearConfirmTitle => 'همهٔ متغیرها پاک شوند؟';
+
+  @override
+  String get varsClearConfirmText => 'همهٔ متغیرهای فضای کار حذف می‌شوند. این کار برگشت‌پذیر نیست.';
+
+  @override
+  String get varsClearConfirmYes => 'پاک شود';
+
+  @override
+  String get varsCancel => 'انصراف';
+
+  @override
+  String varsClearedToast(int count) {
+    return '$count متغیر پاک شد';
+  }
+
+  @override
+  String get varsClassDouble => 'double';
+
+  @override
+  String get varsClassChar => 'char';
+
+  @override
+  String get varsClassStruct => 'struct';
+
+  @override
+  String get varsClassSym => 'سمبولیک (sym)';
+
+  @override
+  String get varsClassCell => 'لیست cell';
+
+  @override
+  String get varsClassFnHandle => 'هندل تابع';
+
+  @override
+  String varsPreviewLimitedNote(int shown, int total) {
+    return 'نمایش $shown مقدار اول از $total مقدار (ترتیب ستون‌به‌ستون). نمای کامل در گام بعدی P5 می‌آید.';
+  }
+
+  @override
+  String get varsNoPreviewNote => 'این کلاس هنوز پیش‌نمایش عددی ندارد — فقط فراداده.';
 }

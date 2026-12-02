@@ -44,8 +44,6 @@
       }
     }
   },
-  "emptyVarsTitle": "بازرس متغیرها با مایل‌استون P5 می‌آید",
-  "emptyVarsHint": "تا آن موقع، موتور بعد از هر دستور تغییرات فضای کاری را گزارش می‌کند.",
   "emptyLearnTitle": "مستندات و درس‌ها با مایل‌استون P5 می‌آیند",
   "emptyLearnHint": "دوزبانه، آفلاین، با مثال‌های قابل اجرا.",
   "editorHint": "% کد به سبک متلب — دکمهٔ اجرا کل بافر را اجرا می‌کند",
@@ -67,16 +65,34 @@
   "plotsEmptyHint": "در کنسول plot(...) اجرا کنید — شکل‌ها همین‌جا می‌آیند.",
   "plotsEngineError": "موتور در دسترس نیست",
   "plotsFigureLabel": "شکل {n}",
-  "@plotsFigureLabel": { "placeholders": { "n": { "type": "int" } } },
+  "@plotsFigureLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "plotsListTooltip": "فهرست شکل‌ها",
   "plotsPdfTooltip": "خروجی PDF برداری (رندر در موتور)",
   "plotsSaveTooltip": "ذخیرهٔ PNG",
   "plotsShareTooltip": "اشتراک PNG",
   "plotsInfoTooltip": "اطلاعات شکل",
   "plotsSavedTo": "PNG ذخیره شد: {path}",
-  "@plotsSavedTo": { "placeholders": { "path": { "type": "String" } } },
+  "@plotsSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "plotsExportFailed": "خروجی ناموفق: {error}",
-  "@plotsExportFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@plotsExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "plotsInfoTitle": "اطلاعات شکل",
   "plotsInfoFigureId": "شناسهٔ شکل",
   "plotsInfoKind": "نوع",
@@ -97,5 +113,42 @@
   "plotsKindError": "نوار خطا",
   "plotsKindQuiver": "برداری",
   "plotsKind3d": "سه‌بعدی",
-  "plotsKindSubplot": "چندقابی"
+  "plotsKindSubplot": "چندقابی",
+  "varsSearchHint": "فیلتر بر اساس نام",
+  "varsEmptyTitle": "هنوز متغیری نیست",
+  "varsEmptyHint": "در کنسول یک متغیر بسازید تا همین‌جا دیده شود. نمونه: A = 2*ones(3).",
+  "varsNoMatchTitle": "موردی مطابق فیلتر نیست",
+  "varsEngineUnavailable": "موتور هنوز روشن نشده. اول یک فرمان در کنسول اجرا کنید.",
+  "varsRefreshTooltip": "به‌روزرسانی",
+  "varsClearTooltip": "پاک‌سازی فضای کار",
+  "varsClearConfirmTitle": "همهٔ متغیرها پاک شوند؟",
+  "varsClearConfirmText": "همهٔ متغیرهای فضای کار حذف می‌شوند. این کار برگشت‌پذیر نیست.",
+  "varsClearConfirmYes": "پاک شود",
+  "varsCancel": "انصراف",
+  "varsClearedToast": "{count} متغیر پاک شد",
+  "@varsClearedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "varsClassDouble": "double",
+  "varsClassChar": "char",
+  "varsClassStruct": "struct",
+  "varsClassSym": "سمبولیک (sym)",
+  "varsClassCell": "لیست cell",
+  "varsClassFnHandle": "هندل تابع",
+  "varsPreviewLimitedNote": "نمایش {shown} مقدار اول از {total} مقدار (ترتیب ستون‌به‌ستون). نمای کامل در گام بعدی P5 می‌آید.",
+  "@varsPreviewLimitedNote": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "varsNoPreviewNote": "این کلاس هنوز پیش‌نمایش عددی ندارد — فقط فراداده."
 }

@@ -50,8 +50,6 @@
       }
     }
   },
-  "emptyVarsTitle": "Variable inspector ships in milestone P5",
-  "emptyVarsHint": "Meanwhile the engine reports workspace changes after every command.",
   "emptyLearnTitle": "Docs and lessons ship in milestone P5",
   "emptyLearnHint": "Bilingual, offline, with runnable examples.",
   "editorHint": "% MATLAB-style code — Run executes the whole buffer",
@@ -73,16 +71,34 @@
   "plotsEmptyHint": "Run plot(...) in the Console — figures land here instantly.",
   "plotsEngineError": "Engine unavailable",
   "plotsFigureLabel": "Figure {n}",
-  "@plotsFigureLabel": { "placeholders": { "n": { "type": "int" } } },
+  "@plotsFigureLabel": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "plotsListTooltip": "Figure list",
   "plotsPdfTooltip": "Export vector PDF (Rust-rendered)",
   "plotsSaveTooltip": "Save PNG",
   "plotsShareTooltip": "Share PNG",
   "plotsInfoTooltip": "Figure info",
   "plotsSavedTo": "PNG saved: {path}",
-  "@plotsSavedTo": { "placeholders": { "path": { "type": "String" } } },
+  "@plotsSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "plotsExportFailed": "Export failed: {error}",
-  "@plotsExportFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@plotsExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "plotsInfoTitle": "Figure info",
   "plotsInfoFigureId": "Figure id",
   "plotsInfoKind": "Type",
@@ -104,7 +120,65 @@
   "plotsKindQuiver": "Quiver",
   "plotsKind3d": "3D",
   "plotsKindSubplot": "Subplot",
-  "@editorSavedTo": { "placeholders": { "path": { "type": "String" } } },
-  "@editorOpened": { "placeholders": { "name": { "type": "String" } } },
-  "@consoleFilesSaved": { "placeholders": { "count": { "type": "int" }, "names": { "type": "String" } } }
+  "@editorSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "@editorOpened": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@consoleFilesSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "varsSearchHint": "Filter by name",
+  "varsEmptyTitle": "No variables yet",
+  "varsEmptyHint": "Create a variable in the console and it appears here. Try A = 2*ones(3).",
+  "varsNoMatchTitle": "No match",
+  "varsEngineUnavailable": "Engine is not started yet. Run a command in the console first.",
+  "varsRefreshTooltip": "Refresh",
+  "varsClearTooltip": "Clear workspace",
+  "varsClearConfirmTitle": "Clear all variables?",
+  "varsClearConfirmText": "Every workspace variable will be removed. This cannot be undone.",
+  "varsClearConfirmYes": "Clear",
+  "varsCancel": "Cancel",
+  "varsClearedToast": "{count} variable(s) cleared",
+  "@varsClearedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "varsClassDouble": "double",
+  "varsClassChar": "char",
+  "varsClassStruct": "struct",
+  "varsClassSym": "symbolic (sym)",
+  "varsClassCell": "cell list",
+  "varsClassFnHandle": "function handle",
+  "varsPreviewLimitedNote": "Showing the first {shown} of {total} values (column-major order). The full grid view lands in a later P5 step.",
+  "@varsPreviewLimitedNote": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "varsNoPreviewNote": "This class has no numeric preview yet — metadata only."
 }

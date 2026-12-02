@@ -14,6 +14,13 @@ import 'package:mathcraft/core/rust/engine_provider.dart';
 /// جریان `runScript` از یک StreamController دستی تغذیه می‌شود تا تست،
 /// توالی Progress → Cancelled → Done را قطعی هدایت کند.
 class ControllableFakeEngine implements EngineClient {
+
+  // گام 5.1 — بازرس متغیرها: Fakeهای قدیمی workspace خالی می‌دهند
+  @override
+  Future<List<VarSummary>> workspaceVars() async => const [];
+
+  @override
+  Future<int> clearWorkspace() async => 0;
   @override
   Future<void> vfsRegister(String name, Uint8List bytes) async {}
 

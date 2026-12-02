@@ -73,12 +73,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get emptyVarsTitle => 'Variable inspector ships in milestone P5';
-
-  @override
-  String get emptyVarsHint => 'Meanwhile the engine reports workspace changes after every command.';
-
-  @override
   String get emptyLearnTitle => 'Docs and lessons ship in milestone P5';
 
   @override
@@ -236,4 +230,68 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plotsKindSubplot => 'Subplot';
+
+  @override
+  String get varsSearchHint => 'Filter by name';
+
+  @override
+  String get varsEmptyTitle => 'No variables yet';
+
+  @override
+  String get varsEmptyHint => 'Create a variable in the console and it appears here. Try A = 2*ones(3).';
+
+  @override
+  String get varsNoMatchTitle => 'No match';
+
+  @override
+  String get varsEngineUnavailable => 'Engine is not started yet. Run a command in the console first.';
+
+  @override
+  String get varsRefreshTooltip => 'Refresh';
+
+  @override
+  String get varsClearTooltip => 'Clear workspace';
+
+  @override
+  String get varsClearConfirmTitle => 'Clear all variables?';
+
+  @override
+  String get varsClearConfirmText => 'Every workspace variable will be removed. This cannot be undone.';
+
+  @override
+  String get varsClearConfirmYes => 'Clear';
+
+  @override
+  String get varsCancel => 'Cancel';
+
+  @override
+  String varsClearedToast(int count) {
+    return '$count variable(s) cleared';
+  }
+
+  @override
+  String get varsClassDouble => 'double';
+
+  @override
+  String get varsClassChar => 'char';
+
+  @override
+  String get varsClassStruct => 'struct';
+
+  @override
+  String get varsClassSym => 'symbolic (sym)';
+
+  @override
+  String get varsClassCell => 'cell list';
+
+  @override
+  String get varsClassFnHandle => 'function handle';
+
+  @override
+  String varsPreviewLimitedNote(int shown, int total) {
+    return 'Showing the first $shown of $total values (column-major order). The full grid view lands in a later P5 step.';
+  }
+
+  @override
+  String get varsNoPreviewNote => 'This class has no numeric preview yet — metadata only.';
 }

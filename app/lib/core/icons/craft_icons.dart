@@ -34,6 +34,9 @@ class CraftIcons {
   static const actionLang = CraftIconData('ic_action_lang');
   static const actionClear = CraftIconData('ic_action_clear');
   static const actionHistory = CraftIconData('ic_action_history');
+  // بازرس متغیرها (گام 5.1 — سند ۰۶ §7.4): فیلتر نام + به‌روزرسانی دستی
+  static const actionSearch = CraftIconData('ic_action_search');
+  static const actionRefresh = CraftIconData('ic_action_refresh');
 
   // اکشن‌های نمودار (P3-a — سند ۰۶ §7.3 نوار شناور)
   static const actionSave = CraftIconData('ic_action_save');

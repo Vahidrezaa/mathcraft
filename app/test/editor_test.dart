@@ -13,6 +13,13 @@ import 'package:mathcraft/features/editor/matlab_highlight.dart';
 /// موتور ساختگی — همان الگوی console_demo_test (سند ۰۸ بخش ۶):
 /// بدون libmathcraft.so؛ رفتار قطعی برای ادیتور.
 class FakeEngineClient implements EngineClient {
+
+  // گام 5.1 — بازرس متغیرها: Fakeهای قدیمی workspace خالی می‌دهند
+  @override
+  Future<List<VarSummary>> workspaceVars() async => const [];
+
+  @override
+  Future<int> clearWorkspace() async => 0;
   @override
   Future<void> vfsRegister(String name, Uint8List bytes) async {}
 

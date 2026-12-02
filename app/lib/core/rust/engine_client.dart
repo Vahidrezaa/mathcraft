@@ -45,6 +45,15 @@ abstract class EngineClient {
   /// no-op تا Fakeهای تست بدون تغییر کامپایل بمانند؛ UI همیشه از
   /// RustEngineClient واقعی می‌گذرد.
   Future<void> vfsRegister(String name, Uint8List bytes) async {}
+
+  /// لیست کامل متغیرهای فضای کار (گام 5.1 — بازرس متغیرها؛ سند ۰۲ §3).
+  /// پیش‌فرض لیست خالی با همان منطق vfsRegister: Fakeهای قدیمی تست بدون
+  /// تغییر کامپایل می‌مانند و فقط Fake بازرس آن را override می‌کند.
+  Future<List<VarSummary>> workspaceVars() async => const [];
+
+  /// پاک‌سازی کامل فضای کار — تعداد متغیرهای حذف‌شده (گام 5.1؛ سند ۰۶ §7.4
+  /// «دکمه clear با تایید»). پیش‌فرض no-op با همان منطق بالا.
+  Future<int> clearWorkspace() async => 0;
 }
 
 /// کلاینت واقعی روی موتور Rust (libmathcraft.so — سند ۰۲ بخش ۸).
@@ -97,6 +106,18 @@ class RustEngineClient implements EngineClient {
   Future<void> vfsRegister(String name, Uint8List bytes) async {
     await ensureInitialized();
     await api.vfsRegister(name: name, data: bytes);
+  }
+
+  @override
+  Future<List<api.VarSummary>> workspaceVars() async {
+    await ensureInitialized();
+    return api.workspaceVars();
+  }
+
+  @override
+  Future<int> clearWorkspace() async {
+    await ensureInitialized();
+    return (await api.clearWorkspace()).toInt();
   }
 }
 
