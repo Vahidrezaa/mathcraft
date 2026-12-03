@@ -10,6 +10,10 @@ name: Android
 on:
   push:
     branches: [main]
+    # docs-only pushes change no binary — skip the APK build; manual dispatch still builds.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
   workflow_dispatch:
 

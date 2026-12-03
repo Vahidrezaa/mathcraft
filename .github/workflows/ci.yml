@@ -5,6 +5,10 @@ name: CI
 on:
   push:
     branches: [main]
+    # docs-only pushes cannot break fmt/clippy/test/deny or Flutter gates — skip them.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   pull_request:
 
 concurrency:
