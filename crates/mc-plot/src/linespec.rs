@@ -145,6 +145,10 @@ mod tests {
             marker: None,
             label: None,
             marker_size: None,
+            marker_edge_color: None,
+            marker_face_color: None,
+            marker_edge_width: None,
+            filled: false,
         }
     }
 

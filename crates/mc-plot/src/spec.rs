@@ -52,15 +52,74 @@ pub enum MarkerSpec {
 
 /// استایل با اجزای اختیاری — None یعنی «پیش‌فرض موتور» (در کاهش‌دهنده
 /// resolve می‌شود: رنگ = سیکل پالت، خط = صاف یا نامرئی بسته به نوع، …).
+/// واحدها مثل متلب: عرض خط/لبهٔ مارکر و اندازهٔ مارکر به **نقطه (pt)**.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct StyleSpec {
     pub color: Option<PlotColorSpec>,
+    /// عرض خط (pt) — پیش‌فرض ۰.۵ (متلب).
     pub width: Option<f32>,
     pub dash: Option<DashSpec>,
     pub marker: Option<MarkerSpec>,
     pub label: Option<String>,
-    /// اندازهٔ مارکر (pt مفهومی؛ پیش‌فرض موتور در رندرر) — v3.
+    /// اندازهٔ مارکر (pt؛ پیش‌فرض ۶ متلب) — v3.
     pub marker_size: Option<f32>,
+    /// `MarkerEdgeColor` — None = ارث‌بری از رنگ خط ('auto').
+    pub marker_edge_color: Option<PlotColorSpec>,
+    /// `MarkerFaceColor` صریح — None = بدون پر ('none') مگر `'filled'`.
+    pub marker_face_color: Option<PlotColorSpec>,
+    /// عرض لبهٔ مارکر (pt) — None = همان عرض خط.
+    pub marker_edge_width: Option<f32>,
+    /// `'filled'` — پرکردن مارکر با رنگ خط (یا `marker_face_color`).
+    pub filled: bool,
+}
+
+/// مقصد استایل متن محور (title/xlabel/ylabel).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LabelTarget {
+    Title,
+    XLabel,
+    YLabel,
+    /// `zlabel` (سه‌بعدی).
+    ZLabel,
+}
+
+/// استایل یک متن محور — None یعنی پیش‌فرض/ارث‌بری.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LabelStyle {
+    pub font_size: Option<f32>,
+    pub bold: Option<bool>,
+    pub italic: bool,
+    pub color: Option<PlotColorSpec>,
+}
+
+/// `text(x, y, 'str', ...)` — حاشیه‌نویسی داده‌محور.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextSpec {
+    pub x: f64,
+    pub y: f64,
+    pub text: String,
+    pub font_size: Option<f32>,
+    pub color: Option<PlotColorSpec>,
+    /// افقی: left | center | right.
+    pub h_align: HAlign,
+    /// عمودی: top | middle | bottom (پیش‌فرض متلب: left/top).
+    pub v_align: VAlign,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HAlign {
+    Left,
+    #[default]
+    Center,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VAlign {
+    Top,
+    #[default]
+    Middle,
+    Bottom,
 }
 
 /// نوار خطا — قرینه یا ناقرینه (مقادیر ≥ 0؛ خالی = بدون خطای آن محور).
@@ -208,6 +267,14 @@ pub enum PlotOp {
         entries: Option<Vec<String>>,
         /// `legend(..., 'Location', 'SouthWest')` — پیش‌فرض Best.
         position: LegendPos,
+        /// `'Orientation', 'horizontal'` (پیش‌فرض عمودی).
+        horizontal: bool,
+        /// `'NumColumns', n` — None = تک‌ستون.
+        num_columns: Option<u32>,
+        /// `'Box', 'off'` — None = جعبه روشن (پیش‌فرض متلب).
+        box_on: Option<bool>,
+        /// `'FontSize', s` — None = همان فونت محور.
+        font_size: Option<f32>,
     },
     /// `title` / `xlabel` / `ylabel`.
     Title {
@@ -219,12 +286,55 @@ pub enum PlotOp {
     YLabel {
         text: String,
     },
+    /// `title(..., 'FontSize', 12, 'FontWeight', 'bold', 'Color', 'r')` و
+    /// مشابه برای xlabel/ylabel — استایل متن محور.
+    LabelStyle {
+        target: LabelTarget,
+        style: LabelStyle,
+    },
     /// `grid on/off`.
     Grid {
         on: bool,
     },
+    /// `grid minor` / `grid minor off` — شبکهٔ فرعی.
+    GridMinor {
+        on: bool,
+    },
     /// `grid` برهنه — معکوس وضعیت شبکه (پارتی متلب).
     GridToggle,
+    /// `box on/off` — کادر کامل محور.
+    Box {
+        on: bool,
+    },
+    /// `box` برهنه — معکوس.
+    BoxToggle,
+    /// `axis square` / `axis square off` (پیش‌فرض متلب: off).
+    AxisSquare {
+        on: bool,
+    },
+    /// `xticklabels({...})` / `yticklabels({...})` — برچسب تیک‌های سفارشی؛
+    /// خالی = خودکار. برچسب‌ها به ترتیب روی تیک‌ها می‌نشینند.
+    TickLabels {
+        x: bool,
+        labels: Vec<String>,
+    },
+    /// `set(gca, 'FontSize'|'FontName'|'LineWidth', …)` — فونت/ضخامت محور.
+    AxesFont {
+        size: Option<f32>,
+        name: Option<String>,
+        line_width: Option<f32>,
+    },
+    /// `text(x, y, 'str')`.
+    Text {
+        spec: TextSpec,
+    },
+    /// `clf` — پاک‌کردن محتوای شکل فعال (شکل می‌ماند).
+    Clf,
+    /// `close` / `close(n)` / `close all` — بستن شکل.
+    Close {
+        id: Option<u64>,
+        all: bool,
+    },
     /// `axis([a b c d])` — هر دو محور.
     AxisLimits {
         min_x: f64,

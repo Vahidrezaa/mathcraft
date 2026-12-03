@@ -175,7 +175,8 @@ fn expr_pos(e: &Expr) -> (u32, u32) {
         | Expr::FnHandle { line, col, .. }
         | Expr::Field { line, col, .. }
         | Expr::Index { line, col, .. }
-        | Expr::BraceIndex { line, col, .. } => (*line, *col),
+        | Expr::BraceIndex { line, col, .. }
+        | Expr::CellLit { line, col, .. } => (*line, *col),
         Expr::Unary { line, col, .. } | Expr::Range { line, col, .. } => (*line, *col),
         Expr::Num(_) | Expr::Imag(_) | Expr::Str(_) => (0, 0),
     }
@@ -602,6 +603,37 @@ fn exec_stmt_inner(
                         .map(|a| eval_expr(a, env, depth))
                         .collect::<Result<_, _>>()?;
                     crate::plot_builtins::apply(name, &vals, *line, *col)?;
+                    return Ok((Flow::Normal, Vec::new()));
+                }
+            }
+            // `set(gca|gcf, 'Prop', value, ...)` — مقصد ارزیابی نمی‌شود (هندل
+            // گرافیکی نداریم)؛ بقیهٔ آرگومان‌ها ارزیابی و به لایهٔ رسم می‌روند.
+            if let Expr::Call {
+                name,
+                args,
+                line,
+                col,
+                ..
+            } = expr
+            {
+                let is_handle = |a: &Expr| {
+                    matches!(
+                        a,
+                        Expr::Var { name, .. } | Expr::Call { name, .. }
+                            if name == "gca" || name == "gcf"
+                    )
+                };
+                if name == "set"
+                    && args.len() >= 3
+                    && is_handle(&args[0])
+                    && env.get(name).is_none()
+                    && env.lookup_item(name).is_none()
+                {
+                    let vals: Vec<Value> = args[1..]
+                        .iter()
+                        .map(|a| eval_expr(a, env, depth))
+                        .collect::<Result<_, _>>()?;
+                    crate::plot_builtins::apply_set(&vals, *line, *col)?;
                     return Ok((Flow::Normal, Vec::new()));
                 }
             }
@@ -2338,6 +2370,27 @@ fn eval_expr_end(
             }
         }
         Expr::Matrix { rows, line, col } => build_matrix(rows, env, depth, *line, *col),
+        Expr::CellLit { rows, .. } => {
+            // سلول لفظی → Value::List به ترتیب ستون‌مجنون (متلب: {1 2;3 4} → 1,3,2,4)
+            let mut grid: Vec<Vec<Value>> = Vec::with_capacity(rows.len());
+            for r in rows {
+                let mut rowv = Vec::with_capacity(r.len());
+                for e in r {
+                    rowv.push(eval_expr(e, env, depth)?);
+                }
+                grid.push(rowv);
+            }
+            let ncols = grid.iter().map(Vec::len).max().unwrap_or(0);
+            let mut vals = Vec::with_capacity(ncols * grid.len());
+            for c in 0..ncols {
+                for row in &grid {
+                    if let Some(v) = row.get(c) {
+                        vals.push(v.clone());
+                    }
+                }
+            }
+            Ok(Value::List(vals))
+        }
         Expr::Range {
             start, step, end, ..
         } => {

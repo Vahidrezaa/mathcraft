@@ -1002,6 +1002,7 @@ impl Parser {
                 Ok(Expr::Str(s))
             }
             Tok::LBracket => self.parse_matrix(),
+            Tok::LBrace => self.parse_cell(),
             Tok::At => {
                 self.bump();
                 // هندل نام‌دار `@f` — توکن بعد Ident است نه پرانتز (سمانتیک متلب §9)
@@ -1146,6 +1147,52 @@ impl Parser {
             });
         }
         Ok(Expr::Matrix {
+            rows,
+            line: t.line,
+            col: t.col,
+        })
+    }
+
+    /// لفظ سلول `{...}` — همان قواعد جداسازی ماتریس (`,`/فاصله، `;`/خط جدید)
+    /// اما با `}`؛ عناصر هر نوعی می‌توانند باشند (رشته، عدد، سلول تودرتو).
+    fn parse_cell(&mut self) -> Result<Expr, McError> {
+        let saved = self.mat_sign_ctx;
+        self.mat_sign_ctx = true;
+        let r = self.parse_cell_inner();
+        self.mat_sign_ctx = saved;
+        r
+    }
+
+    fn parse_cell_inner(&mut self) -> Result<Expr, McError> {
+        let t = self.bump(); // {
+        let mut rows: Vec<Vec<Expr>> = vec![Vec::new()];
+        loop {
+            if self.at(&Tok::Eof) {
+                return Err(self.err(
+                    self.peek(),
+                    "Missing '}' to close the cell array.",
+                    "«}» برای بستن آرایهٔ سلولی جا افتاده است.",
+                ));
+            }
+            if self.at(&Tok::RBrace) {
+                self.bump();
+                break;
+            }
+            if self.at(&Tok::Semicolon) || self.at(&Tok::Newline) {
+                self.bump();
+                if !self.at(&Tok::RBrace) {
+                    rows.push(Vec::new());
+                }
+                continue;
+            }
+            if self.at(&Tok::Comma) {
+                self.bump();
+                continue;
+            }
+            let e = self.parse_matrix_element(&rows)?;
+            rows.last_mut().unwrap_or(&mut Vec::new()).push(e);
+        }
+        Ok(Expr::CellLit {
             rows,
             line: t.line,
             col: t.col,

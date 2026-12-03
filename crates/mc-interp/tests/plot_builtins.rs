@@ -399,7 +399,9 @@ fn subplot_validates_grid_and_index() {
 #[test]
 fn legend_entries_and_off() {
     match first_op("legend('sin', 'cos')") {
-        PlotOp::Legend { entries, position } => {
+        PlotOp::Legend {
+            entries, position, ..
+        } => {
             assert_eq!(entries, Some(vec!["sin".to_owned(), "cos".to_owned()]));
             assert_eq!(position, LegendPos::Best);
         }
@@ -808,7 +810,9 @@ fn xticklabels_standalone_gives_actionable_error() {
 #[test]
 fn legend_location_name_value() {
     match first_op("legend('a', 'b', 'Location', 'SouthWest')") {
-        PlotOp::Legend { entries, position } => {
+        PlotOp::Legend {
+            entries, position, ..
+        } => {
             assert_eq!(entries, Some(vec!["a".to_owned(), "b".to_owned()]));
             assert_eq!(position, LegendPos::SouthWest);
         }
@@ -894,7 +898,9 @@ fn user_recipe_three_lines_runs() {
     }
     assert!(matches!(ops[2], PlotOp::Hold { on: false }));
     match &ops[3] {
-        PlotOp::Legend { entries, position } => {
+        PlotOp::Legend {
+            entries, position, ..
+        } => {
             assert_eq!(
                 entries.as_deref(),
                 Some(&["sin".to_owned(), "cos".to_owned()][..])

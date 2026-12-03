@@ -1,28 +1,31 @@
-//! پالت رنگ نمودار — توکن‌های معنایی سند ۰۶ بخش ۳ و رنگ‌های نامی متلب.
+//! پالت رنگ نمودار — ColorOrder پیش‌فرض متلب و رنگ‌های نامی متلب.
 //!
-//! دو لایهٔ رنگ داریم (قرارداد v2 — بدون بازنویسی در حرفه‌ای‌شدن):
-//! - [`PALETTE`] ‏۸ توکن معنایی CDS است که **در Dart** به هگز resolve می‌شود؛
-//!   پالت‌ایندکس یعنی «رنگ سری بعدی طبق تم» — با تغییر تم، نمودار بدون
-//!   بازتولید موتور بازرنگ می‌شود.
+//! - [`PALETTE`] = **ColorOrder پیش‌فرض متلب** (۷ رنگ، سیکل می‌شود): خروجی
+//!   `plot(x, y)` بدون رنگ صریح دقیقاً همان ترتیب/مقدار متلب را دارد.
+//!   مقدار مرجع اینجاست؛ resolve در سمت Dart همان جدول را دارد
+//!   (`CdsColors.plotPalette`).
 //! - [`MATLAB_NAMED`] رنگ‌های نامی متلب (`'r'`, `'g'`, …) با مقدار **دقیق**
-//!   RGB‌اند — پارتی متلب، نه توکن تم.
+//!   RGB‌اند — پارتی متلب.
 
-/// تعداد رنگ‌های پالت دسته‌بندی (سند ۰۶ بخش ۳) — سیکل ایندکس پالت.
-pub const PALETTE_LEN: u8 = 8;
+/// تعداد رنگ‌های ColorOrder — سیکل ایندکس پالت.
+pub const PALETTE_LEN: u8 = 7;
 
-/// پالت ۸ رنگی دسته‌بندی (سند ۰۶ بخش ۳؛ deuteranopia-safe ترتیبی) —
-/// مقدار مرجع برای تست/مستند؛ resolve هگز در سمت Dart انجام می‌شود.
-/// ترتیب: cyan, amber, violet, emerald, pink, blue, amber-2, red.
+/// ColorOrder پیش‌فرض متلب: `[0 0.4470 0.7410; 0.8500 0.3250 0.0980; …]`
+/// گردشده به ۰..۲۵۵ (تولید با کد — تسک ۵۹).
 pub const PALETTE: [(u8, u8, u8); PALETTE_LEN as usize] = [
-    (0x22, 0xD3, 0xEE), // #22D3EE
-    (0xF5, 0xA5, 0x24), // #F5A524
-    (0xA7, 0x8B, 0xFA), // #A78BFA
-    (0x34, 0xD3, 0x99), // #34D399
-    (0xF4, 0x72, 0xB6), // #F472B6
-    (0x60, 0xA5, 0xFA), // #60A5FA
-    (0xFB, 0xBF, 0x24), // #FBBF24
-    (0xF8, 0x71, 0x71), // #F87171
+    (0x00, 0x72, 0xBD), // #0072BD
+    (0xD9, 0x53, 0x19), // #D95319
+    (0xED, 0xB1, 0x20), // #EDB120
+    (0x7E, 0x2F, 0x8E), // #7E2F8E
+    (0x77, 0xAC, 0x30), // #77AC30
+    (0x4D, 0xBE, 0xEE), // #4DBEEE
+    (0xA2, 0x14, 0x2F), // #A2142F
 ];
+
+/// رنگ محور/شبکهٔ پیش‌فرض متلب: `[0.15 0.15 0.15]`.
+pub const MATLAB_AXES: (u8, u8, u8) = (0x26, 0x26, 0x26);
+/// پس‌زمینهٔ شکل متلب: سفید.
+pub const MATLAB_FIGURE_BG: (u8, u8, u8) = (0xFF, 0xFF, 0xFF);
 
 /// ایندکس بعدی سیکل پالت (برای سری بدون رنگ صریح — رفتار متلب:
 /// `plot(x,y)` به ترتیب رنگ‌ها پیش می‌رود).
@@ -47,18 +50,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn palette_matches_doc06_tokens() {
-        assert_eq!(PALETTE[0], (0x22, 0xD3, 0xEE));
-        assert_eq!(PALETTE[7], (0xF8, 0x71, 0x71));
-        assert_eq!(PALETTE.len(), 8);
+    fn palette_matches_matlab_color_order() {
+        assert_eq!(PALETTE[0], (0x00, 0x72, 0xBD));
+        assert_eq!(PALETTE[1], (0xD9, 0x53, 0x19));
+        assert_eq!(PALETTE[6], (0xA2, 0x14, 0x2F));
+        assert_eq!(PALETTE.len(), 7);
+        // گردکردن از مقدار اعشاری مستند متلب
+        assert_eq!((0.4470_f64 * 255.0).round() as u8, 114);
+        assert_eq!((0.7410_f64 * 255.0).round() as u8, 189);
+        assert_eq!((0.0980_f64 * 255.0).round() as u8, 25);
     }
 
     #[test]
-    fn palette_cycle_wraps_at_eight() {
+    fn palette_cycle_wraps_at_seven() {
         assert_eq!(cycle(0), 0);
-        assert_eq!(cycle(7), 7);
-        assert_eq!(cycle(8), 0);
-        assert_eq!(cycle(19), 3);
+        assert_eq!(cycle(6), 6);
+        assert_eq!(cycle(7), 0);
+        assert_eq!(cycle(19), 5);
     }
 
     #[test]

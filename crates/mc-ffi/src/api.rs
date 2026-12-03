@@ -1292,9 +1292,28 @@ fn map_axes(a: AxesSnapshot) -> Axes2D {
         log_x: a.log_x,
         log_y: a.log_y,
         visible: a.visible,
-        x_ticks: a.x_ticks.into_iter().map(map_tick).collect(),
-        y_ticks: a.y_ticks.into_iter().map(map_tick).collect(),
+        // v3 DTO ب地带 توان ندارد: برچسب‌های مانتیس (×10^k) را به عدد کامل باز می‌کنیم
+        x_ticks: unfold_exponent(a.x_ticks, a.x_exponent),
+        y_ticks: unfold_exponent(a.y_ticks, a.y_exponent),
     }
+}
+
+/// برچسب تیک‌های خودکارِ دارای توان (۱۰۰۰۰۰ → «1» با ×10^6) را برای قرارداد v3
+/// به عدد کامل باز می‌کند — تا رندرر توان را نکشد، مقدار درست نمایش داده شود.
+fn unfold_exponent(ticks: Vec<CoreTick>, exponent: Option<i32>) -> Vec<Tick> {
+    ticks
+        .into_iter()
+        .map(|t| {
+            let label = match (exponent, t.label.as_deref()) {
+                (Some(_), Some(_)) => Some(mc_plot::ticks::format_short(t.position)),
+                _ => t.label,
+            };
+            Tick {
+                position: t.position,
+                label,
+            }
+        })
+        .collect()
 }
 
 fn map_tick(t: CoreTick) -> Tick {

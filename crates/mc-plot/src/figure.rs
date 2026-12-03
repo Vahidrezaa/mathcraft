@@ -12,8 +12,10 @@
 //!   log) را هم پاک می‌کند — پارتی متلب؛ grid/visible/hold می‌مانند.
 //! - **یک نوع نمودار در هر سلول**: mix نوع‌های غیرخطی زیر hold جایگزین
 //!   می‌شود (واگرایی مستند از متلب؛ مسیر افزودنی آینده: `Overlay`).
-//! - حدود خودکار از داده + ۵٪ حاشیه؛ `axis tight` حاشیه را حذف،
-//!   `axis([a b c d])` حدود دستی؛ تیک‌های 1-2-5 در لحظهٔ snapshot.
+//! - حدود خودکار به روش **tickaligned** متلب (داده به مضرب‌های تیک باز
+//!   می‌شود — `ticks.rs`)؛ `axis tight` چسبیده به داده، `axis([a b c d])`
+//!   حدود دستی؛ تیک‌های اصلی/فرعی و برچسب‌ها در لحظهٔ snapshot ساخته و
+//!   همراه محور منتقل می‌شوند (قرارداد v4).
 //! - دادهٔ خام هر سری در Rust می‌ماند ([`BuiltSeries::raw_x`]) و فقط
 //!   نمایشِ LTTB-کاسته انتقال می‌یابد (سند ۰۲ §7).
 
@@ -21,16 +23,20 @@ use crate::histogram::HistNorm;
 use crate::lttb;
 use crate::palette;
 use crate::spec::{
-    Colormap, DashSpec, ErrBand, LegendPos, MarkerSpec, PlotColorSpec, PlotOp, SeriesPair,
-    Shading3, StyleSpec, SurfKind, View3,
+    Colormap, DashSpec, ErrBand, HAlign, LabelStyle, LegendPos, MarkerSpec, PlotColorSpec, PlotOp,
+    SeriesPair, Shading3, StyleSpec, SurfKind, VAlign, View3,
 };
-use crate::ticks::Tick;
+use crate::ticks::{self, Tick};
 use std::collections::BTreeMap;
 
-/// عرض خط پیش‌فرض (سند ۰۶ §3 — ۲dp).
-pub const DEFAULT_WIDTH: f32 = 2.0;
-/// حاشیهٔ حدود خودکار (کسری از دامنه، هر طرف).
-const AUTO_PAD: f64 = 0.05;
+/// عرض خط پیش‌فرض (متلب: ۰.۵pt).
+pub const DEFAULT_WIDTH: f32 = 0.5;
+/// اندازهٔ مارکر پیش‌فرض (متلب: ۶pt).
+pub const DEFAULT_MARKER_SIZE: f32 = 6.0;
+/// فونت محور پیش‌فرض (متلب: ۱۰pt).
+pub const DEFAULT_FONT_SIZE: f32 = 10.0;
+/// عرض خط محور پیش‌فرض (متلب: ۰.۵pt).
+pub const DEFAULT_AXES_LINE_WIDTH: f32 = 0.5;
 
 // ---------------------------------------------------------------------------
 // Snapshot — قرینهٔ ۱:۱ از DTO انتقالی (نگاشت مکانیکی در mc-ffi)
@@ -164,22 +170,58 @@ pub struct ErrSeriesSnapshot {
     pub display_name: Option<String>,
 }
 
-/// legend حل‌شدهٔ یک سلول — ورودی‌ها + موقعیت (نگاشت به `Legend` قرارداد).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// legend حل‌شدهٔ یک سلول — ورودی‌ها + موقعیت + چیدمان.
+#[derive(Debug, Clone, PartialEq)]
 pub struct LegendSnapshot {
     pub entries: Vec<String>,
     pub position: LegendPos,
+    /// افقی (`Orientation horizontal`).
+    pub horizontal: bool,
+    /// تعداد ستون — None = تک‌ستون.
+    pub num_columns: Option<u32>,
+    /// کادر legend (پیش‌فرض روشن).
+    pub box_on: bool,
+    /// فونت (pt) — None = همان فونت محور.
+    pub font_size: Option<f32>,
 }
 
 /// استایل حل‌شده — رنگ معنایی یا دقیق؛dash/marکر معین.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StyleSnapshot {
     pub color: ColorSnapshot,
+    /// عرض خط (pt).
     pub width: f32,
     pub dash: DashSpec,
     pub marker: Option<MarkerSpec>,
-    /// اندازهٔ مارکر — None = پیش‌فرض رندرر (v3).
+    /// اندازهٔ مارکر (pt) — None = پیش‌فرض ۶.
     pub marker_size: Option<f32>,
+    /// رنگ لبهٔ مارکر — None = ارث از رنگ خط.
+    pub marker_edge_color: Option<ColorSnapshot>,
+    /// رنگ رویهٔ مارکر — None = مارکر توخالی.
+    pub marker_face_color: Option<ColorSnapshot>,
+    /// عرض لبهٔ مارکر (pt) — None = همان عرض خط.
+    pub marker_edge_width: Option<f32>,
+}
+
+/// استایل متن محور حل‌شده — None = پیش‌فرض/ارث‌بری.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LabelStyleSnapshot {
+    pub font_size: Option<f32>,
+    pub bold: Option<bool>,
+    pub italic: bool,
+    pub color: Option<ColorSnapshot>,
+}
+
+/// حاشیه‌نویسی `text(x, y, str)` حل‌شده.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextSnapshot {
+    pub x: f64,
+    pub y: f64,
+    pub text: String,
+    pub font_size: Option<f32>,
+    pub color: Option<ColorSnapshot>,
+    pub h_align: HAlign,
+    pub v_align: VAlign,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -215,7 +257,7 @@ pub struct Axes3DSnapshot {
     pub z_limits: [f64; 2],
 }
 
-/// محورهای حل‌شده — حدود مؤثر + تیک‌های 1-2-5 (یا لگاریتمی).
+/// محورهای حل‌شده — حدود مؤثر + تیک‌های اصلی/فرعی متلب (یا سفارشی).
 #[derive(Debug, Clone, PartialEq)]
 pub struct AxesSnapshot {
     pub title: Option<String>,
@@ -228,8 +270,66 @@ pub struct AxesSnapshot {
     pub log_x: bool,
     pub log_y: bool,
     pub visible: bool,
+    /// تیک‌های اصلی با برچسب (خودکار متلب یا سفارشی کاربر).
     pub x_ticks: Vec<Tick>,
     pub y_ticks: Vec<Tick>,
+    /// تیک‌های فرعی (بدون برچسب).
+    pub x_minor_ticks: Vec<f64>,
+    pub y_minor_ticks: Vec<f64>,
+    /// `grid minor`.
+    pub grid_minor: bool,
+    /// `box on` — کادر کامل چهارضلعی.
+    pub box_on: bool,
+    /// `axis square`.
+    pub square: bool,
+    /// توان دهِ بیرون‌کشیدهٔ برچسب‌ها (`×10^{k}`) — None = برچسب کامل.
+    pub x_exponent: Option<i32>,
+    pub y_exponent: Option<i32>,
+    /// تیک خودکار است (رندرر هنگام زوم دوباره می‌سازد) — false = سفارشی.
+    pub x_ticks_auto: bool,
+    pub y_ticks_auto: bool,
+    /// فونت محور (pt) — برچسب تیک‌ها؛ title/label = ۱.۱× مگر استایل جدا.
+    pub font_size: f32,
+    /// نام فونت درخواستی (`set(gca,'FontName',…)`) — None = پیش‌فرض.
+    pub font_name: Option<String>,
+    /// ضخامت خط محور (pt).
+    pub axes_line_width: f32,
+    pub title_style: LabelStyleSnapshot,
+    pub xlabel_style: LabelStyleSnapshot,
+    pub ylabel_style: LabelStyleSnapshot,
+    /// حاشیه‌نویسی‌های `text`.
+    pub texts: Vec<TextSnapshot>,
+}
+
+/// حالت داخلی legend سلول.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LegendCfg {
+    pub entries: Vec<String>,
+    pub position: LegendPos,
+    pub horizontal: bool,
+    pub num_columns: Option<u32>,
+    pub box_on: bool,
+    pub font_size: Option<f32>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct TextCfg {
+    x: f64,
+    y: f64,
+    text: String,
+    font_size: Option<f32>,
+    color: Option<PlotColorSpec>,
+    h_align: HAlign,
+    v_align: VAlign,
+}
+
+fn resolve_label_style(s: &LabelStyle) -> LabelStyleSnapshot {
+    LabelStyleSnapshot {
+        font_size: s.font_size,
+        bold: s.bold,
+        italic: s.italic,
+        color: s.color.map(ColorSnapshot::from),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -244,6 +344,8 @@ pub struct FigureState {
     next_figure: u64,
     series_counter: u64,
     touched: Vec<u64>,
+    /// شکل‌های بسته‌شده از آخرین تخلیه — سیگنال حذف برای UI (`close`).
+    closed: Vec<u64>,
 }
 
 #[derive(Debug)]
@@ -262,13 +364,6 @@ struct Cell {
     legend: Option<LegendCfg>,
     hold: bool,
     palette_cursor: u64,
-}
-
-/// legend سلول — ورودی‌ها + موقعیت (حالت داخلی).
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct LegendCfg {
-    entries: Vec<String>,
-    position: LegendPos,
 }
 
 impl Default for Cell {
@@ -296,7 +391,7 @@ struct AxesCfg {
     tight: bool,
     log_x: bool,
     log_y: bool,
-    /// تیک‌های سفارشی x (xticks) — None = خودکار (در رندرر تولید می‌شود).
+    /// تیک‌های سفارشی x (xticks) — None = خودکار (در snapshot ساخته می‌شود).
     x_ticks_custom: Option<Vec<Tick>>,
     /// تیک‌های سفارشی y (yticks).
     y_ticks_custom: Option<Vec<Tick>>,
@@ -306,12 +401,30 @@ struct AxesCfg {
     view3d: Option<View3>,
     /// جعبهٔ سه‌بعدی (box on/off).
     box3d: bool,
+    // ---- v4 (تسک ۵۹) ----
+    grid_minor: bool,
+    /// `box on` دو‌بعدی — پیش‌فرض متلب خاموش.
+    box2d: bool,
+    square: bool,
+    /// برچسب‌های سفارشی تیک (`xticklabels`) — None = خودکار.
+    x_tick_labels: Option<Vec<String>>,
+    y_tick_labels: Option<Vec<String>>,
+    font_size: f32,
+    font_name: Option<String>,
+    axes_line_width: f32,
+    title_style: LabelStyle,
+    xlabel_style: LabelStyle,
+    ylabel_style: LabelStyle,
+    zlabel_style: LabelStyle,
+    texts: Vec<TextCfg>,
 }
 
 impl AxesCfg {
     fn new() -> Self {
         Self {
             visible: true,
+            font_size: DEFAULT_FONT_SIZE,
+            axes_line_width: DEFAULT_AXES_LINE_WIDTH,
             ..Self::default()
         }
     }
@@ -522,18 +635,91 @@ impl FigureState {
                 }
                 self.push_errors(built);
             }
-            PlotOp::Legend { entries, position } => {
-                self.active_cell_mut().legend =
-                    entries.map(|entries| LegendCfg { entries, position });
+            PlotOp::Legend {
+                entries,
+                position,
+                horizontal,
+                num_columns,
+                box_on,
+                font_size,
+            } => {
+                let cell = self.active_cell_mut();
+                cell.legend = entries.map(|entries| LegendCfg {
+                    entries,
+                    position,
+                    horizontal,
+                    num_columns,
+                    box_on: box_on.unwrap_or(true),
+                    font_size,
+                });
             }
             PlotOp::Title { text } => self.active_cell_mut().axes.title = Some(text),
             PlotOp::XLabel { text } => self.active_cell_mut().axes.xlabel = Some(text),
             PlotOp::YLabel { text } => self.active_cell_mut().axes.ylabel = Some(text),
+            PlotOp::LabelStyle { target, style } => {
+                let axes = &mut self.active_cell_mut().axes;
+                match target {
+                    crate::spec::LabelTarget::Title => axes.title_style = style,
+                    crate::spec::LabelTarget::XLabel => axes.xlabel_style = style,
+                    crate::spec::LabelTarget::YLabel => axes.ylabel_style = style,
+                    crate::spec::LabelTarget::ZLabel => axes.zlabel_style = style,
+                }
+            }
             PlotOp::Grid { on } => self.active_cell_mut().axes.grid = on,
+            PlotOp::GridMinor { on } => self.active_cell_mut().axes.grid_minor = on,
             PlotOp::GridToggle => {
                 let axes = &mut self.active_cell_mut().axes;
                 axes.grid = !axes.grid;
             }
+            PlotOp::Box { on } => self.active_cell_mut().axes.box2d = on,
+            PlotOp::BoxToggle => {
+                let axes = &mut self.active_cell_mut().axes;
+                axes.box2d = !axes.box2d;
+            }
+            PlotOp::AxisSquare { on } => self.active_cell_mut().axes.square = on,
+            PlotOp::TickLabels { x, labels } => {
+                let axes = &mut self.active_cell_mut().axes;
+                let slot = if x {
+                    &mut axes.x_tick_labels
+                } else {
+                    &mut axes.y_tick_labels
+                };
+                *slot = if labels.is_empty() {
+                    None
+                } else {
+                    Some(labels)
+                };
+            }
+            PlotOp::AxesFont {
+                size,
+                name,
+                line_width,
+            } => {
+                let axes = &mut self.active_cell_mut().axes;
+                if let Some(s) = size {
+                    axes.font_size = s;
+                }
+                if name.is_some() {
+                    axes.font_name = name;
+                }
+                if let Some(w) = line_width {
+                    axes.axes_line_width = w;
+                }
+            }
+            PlotOp::Text { spec } => {
+                let color = spec.color;
+                self.active_cell_mut().axes.texts.push(TextCfg {
+                    x: spec.x,
+                    y: spec.y,
+                    text: spec.text,
+                    font_size: spec.font_size,
+                    color,
+                    h_align: spec.h_align,
+                    v_align: spec.v_align,
+                });
+            }
+            PlotOp::Clf => self.clf(),
+            PlotOp::Close { id, all } => self.close(id, all),
             PlotOp::HoldToggle => {
                 let cell = self.active_cell_mut();
                 cell.hold = !cell.hold;
@@ -703,6 +889,46 @@ impl FigureState {
         std::mem::take(&mut self.touched)
     }
 
+    /// شکل‌های بسته‌شده از آخرین تخلیه — UI آن‌ها را از فهرست حذف می‌کند.
+    pub fn take_closed(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.closed)
+    }
+
+    /// شناسهٔ شکل فعال (اگر وجود داشته باشد).
+    pub fn active_figure_id(&self) -> Option<u64> {
+        self.active_id
+    }
+
+    /// `clf` — محتوای شکل فعال پاک می‌شود (شکل و شناسه می‌مانند؛ hold
+    /// هم مثل متلب ریست می‌شود).
+    fn clf(&mut self) {
+        let fig = self.active_figure_mut();
+        fig.cells.clear();
+        self.touch_active();
+    }
+
+    /// `close` / `close(n)` / `close all` — بستن شکل؛ شکل فعال بعدی =
+    /// آخرین شکل باقی‌مانده (یا هیچ).
+    fn close(&mut self, id: Option<u64>, all: bool) {
+        let before = self.figures.len();
+        if all {
+            let ids: Vec<u64> = self.figures.iter().map(|f| f.id).collect();
+            self.figures.clear();
+            self.closed.extend(ids);
+        } else {
+            let target = id.or(self.active_id);
+            if let Some(t) = target {
+                if let Some(pos) = self.figures.iter().position(|f| f.id == t) {
+                    self.closed.push(t);
+                    self.figures.remove(pos);
+                }
+            }
+        }
+        if self.figures.len() != before {
+            self.active_id = self.figures.last().map(|f| f.id);
+        }
+    }
+
     /// snapshot کامل همهٔ شکل‌ها (به‌ترتیب ساخت).
     pub fn snapshots(&self) -> Vec<FigureSnapshot> {
         self.figures
@@ -863,9 +1089,9 @@ impl FigureState {
     /// وقتی محتوای سلول بدون hold (یا با تغییر نوع زیر hold) جایگزین
     /// می‌شود، حاشیه‌نویسی‌ها هم مثل متلب پاک می‌شوند — legend (فرزندِ
     /// محورهای قبلی)، title/xlabel/ylabel، حدود دستی، تیک‌های سفارشی،
-    /// equal/tight و پرچم‌های لگاریتمی. grid و visible و hold می‌مانند
-    /// (خودِ متلب هم اینها را بعد از plot جدید حفظ می‌کند) + سیکل پالت
-    /// از صفر شروع می‌شود.
+    /// equal/tight/square و پرچم‌های لگاریتمی و متن‌های `text`. grid،
+    /// box، فونت، visible و hold می‌مانند (خودِ متلب هم اینها را بعد از
+    /// plot جدید حفظ می‌کند) + سیکل پالت از صفر شروع می‌شود.
     fn fresh_axes(&mut self) {
         let cell = self.active_cell_mut();
         cell.palette_cursor = 0;
@@ -878,13 +1104,21 @@ impl FigureState {
         axes.limits_y = None;
         axes.x_ticks_custom = None;
         axes.y_ticks_custom = None;
+        axes.x_tick_labels = None;
+        axes.y_tick_labels = None;
         axes.equal = false;
         axes.tight = false;
+        axes.square = false;
         axes.log_x = false;
         axes.log_y = false;
         axes.zlabel = None;
         axes.view3d = None;
         axes.box3d = false;
+        axes.title_style = LabelStyle::default();
+        axes.xlabel_style = LabelStyle::default();
+        axes.ylabel_style = LabelStyle::default();
+        axes.zlabel_style = LabelStyle::default();
+        axes.texts.clear();
     }
 
     /// استایل حل‌شده: اجزای غایب از پیش‌فرض‌های موتور؛ رنگ خودکار از
@@ -907,15 +1141,25 @@ impl FigureState {
                 cell.palette_cursor
             }
         };
+        let color: ColorSnapshot = s
+            .color
+            .unwrap_or(PlotColorSpec::Palette(palette::cycle(cursor)))
+            .into();
+        // `'filled'` بدون رنگ رویه = پر با رنگ خط (پارتی متلب MarkerFaceColor auto)
+        let marker_face_color = match (s.marker_face_color, s.filled) {
+            (Some(c), _) => Some(c.into()),
+            (None, true) => Some(color),
+            (None, false) => None,
+        };
         StyleSnapshot {
-            color: s
-                .color
-                .unwrap_or(PlotColorSpec::Palette(palette::cycle(cursor)))
-                .into(),
+            color,
             width: s.width.unwrap_or(DEFAULT_WIDTH),
             dash: s.dash.unwrap_or(dash),
             marker: s.marker.or(marker),
             marker_size: s.marker_size,
+            marker_edge_color: s.marker_edge_color.map(ColorSnapshot::from),
+            marker_face_color,
+            marker_edge_width: s.marker_edge_width,
         }
     }
 
@@ -1114,13 +1358,57 @@ impl FigureState {
         }
     }
 
+    /// نام خودکار یک ورودی legend: DisplayName یا `dataN` (متلب).
+    fn legend_name(display: &Option<String>, i: u32) -> String {
+        display.clone().unwrap_or_else(|| format!("data{i}"))
+    }
+
+    /// نام‌های خودکار legend برای همهٔ سری‌های قابل‌نام‌گذاری سلول.
+    fn auto_legend_names(cell: &Cell) -> Vec<String> {
+        let mut names = Vec::new();
+        match &cell.kind {
+            CellKind::Lines { series, .. }
+            | CellKind::Bars { series, .. }
+            | CellKind::Area { series, .. }
+            | CellKind::Fills { series, .. }
+            | CellKind::Polar { series, .. } => {
+                for (i, b) in series.iter().enumerate() {
+                    names.push(Self::legend_name(&b.display_name, i as u32 + 1));
+                }
+            }
+            CellKind::Errors { series } => {
+                for (i, b) in series.iter().enumerate() {
+                    names.push(Self::legend_name(&b.display_name, i as u32 + 1));
+                }
+            }
+            CellKind::Plot3 { series } => {
+                for (i, b) in series.iter().enumerate() {
+                    names.push(Self::legend_name(&b.display_name, i as u32 + 1));
+                }
+            }
+
+            CellKind::Hist { .. } => names.push("data1".into()),
+            CellKind::Empty | CellKind::Surf { .. } | CellKind::ContourCell { .. } => {}
+        }
+        names
+    }
+
     fn cell_snapshot(&self, f: &Figure, idx: u32) -> CellSnapshot {
         let empty = Cell::default();
         let cell = f.cells.get(&idx).unwrap_or(&empty);
         let mut legend = cell.legend.clone().map(|l| LegendSnapshot {
             entries: l.entries,
             position: l.position,
+            horizontal: l.horizontal,
+            num_columns: l.num_columns,
+            box_on: l.box_on,
+            font_size: l.font_size,
         });
+        // `legend` برهنه / `legend show`: ورودی خالی → نام‌های خودکار data1..dataN
+        // (پارتی متلب؛ DisplayName سری مقدم است)
+        if let Some(l) = legend.as_mut().filter(|l| l.entries.is_empty()) {
+            l.entries = Self::auto_legend_names(cell);
+        }
         // auto-legend (v3 — حفرهٔ #4 سند ۱۳): legend صریح مقدم است؛
         // وگرنه اگر هر سری DisplayName داشته باشد، از همان‌ها ساخته می‌شود.
         if legend.is_none() {
@@ -1150,6 +1438,10 @@ impl FigureState {
                 legend = Some(LegendSnapshot {
                     entries: names,
                     position: LegendPos::Best,
+                    horizontal: false,
+                    num_columns: None,
+                    box_on: true,
+                    font_size: None,
                 });
             }
         }
@@ -1328,48 +1620,73 @@ impl FigureState {
         }
     }
 
-    /// محورهای حل‌شده: حدود مؤثر (دستی > داده + حاشیه؛ tight بدون حاشیه)
-    /// + تیک‌ها فقط وقتی سفارشی‌اند (v2.1: تولید خودکار در رندرر Dart است).
+    /// محورهای حل‌شده: حدود مؤثر (دستی > tight > خودکار tickaligned متلب)
+    /// + تیک‌های اصلی/فرعی و برچسب‌ها (سفارشی کاربر مقدم بر خودکار).
     fn axes_snapshot(&self, cell: &Cell) -> AxesSnapshot {
-        let (mut mn_x, mut mx_x, mut mn_y, mut mx_y) = self.data_bounds(cell);
-        if self.has_data(cell) {
-            pad_bounds(&mut mn_x, &mut mx_x, cell.axes.tight);
-            pad_bounds(&mut mn_y, &mut mx_y, cell.axes.tight);
-        }
-        if let Some([a, b]) = cell.axes.limits_x {
-            mn_x = a;
-            mx_x = b;
-        }
-        if let Some([c, d]) = cell.axes.limits_y {
-            mn_y = c;
-            mx_y = d;
-        }
-        // محور لگاریتمی به دادهٔ مثبت نیاز دارد
-        if cell.axes.log_x && mn_x <= 0.0 {
-            mn_x = 1e-3;
-            mx_x = mx_x.max(mn_x * 10.0);
-        }
-        if cell.axes.log_y && mn_y <= 0.0 {
-            mn_y = 1e-3;
-            mx_y = mx_y.max(mn_y * 10.0);
-        }
-        // v2.1: تیک خودکار ساطع نمی‌شود (Dart برای viewport جاری می‌سازد)؛
-        // فقط سفارشی‌های کاربر منتقل می‌شوند.
-        let x_ticks = cell.axes.x_ticks_custom.clone().unwrap_or_default();
-        let y_ticks = cell.axes.y_ticks_custom.clone().unwrap_or_default();
+        let a = &cell.axes;
+        let (mn_x, mx_x, mn_y, mx_y) = self.data_bounds(cell);
+        let has = self.has_data(cell);
+        let (x_limits, x_ticks, x_minor, x_exp, x_auto) = axis_scale(
+            a.limits_x,
+            mn_x,
+            mx_x,
+            a.log_x,
+            a.tight,
+            a.x_ticks_custom.as_deref(),
+            a.x_tick_labels.as_deref(),
+            has,
+        );
+        let (y_limits, y_ticks, y_minor, y_exp, y_auto) = axis_scale(
+            a.limits_y,
+            mn_y,
+            mx_y,
+            a.log_y,
+            a.tight,
+            a.y_ticks_custom.as_deref(),
+            a.y_tick_labels.as_deref(),
+            has,
+        );
         AxesSnapshot {
-            title: cell.axes.title.clone(),
-            xlabel: cell.axes.xlabel.clone(),
-            ylabel: cell.axes.ylabel.clone(),
-            grid: cell.axes.grid,
-            x_limits: [mn_x, mx_x],
-            y_limits: [mn_y, mx_y],
-            equal_aspect: cell.axes.equal,
-            log_x: cell.axes.log_x,
-            log_y: cell.axes.log_y,
-            visible: cell.axes.visible,
+            title: a.title.clone(),
+            xlabel: a.xlabel.clone(),
+            ylabel: a.ylabel.clone(),
+            grid: a.grid,
+            x_limits,
+            y_limits,
+            equal_aspect: a.equal,
+            log_x: a.log_x,
+            log_y: a.log_y,
+            visible: a.visible,
             x_ticks,
             y_ticks,
+            x_minor_ticks: x_minor,
+            y_minor_ticks: y_minor,
+            grid_minor: a.grid_minor,
+            box_on: a.box2d,
+            square: a.square,
+            x_exponent: x_exp,
+            y_exponent: y_exp,
+            x_ticks_auto: x_auto,
+            y_ticks_auto: y_auto,
+            font_size: a.font_size,
+            font_name: a.font_name.clone(),
+            axes_line_width: a.axes_line_width,
+            title_style: resolve_label_style(&a.title_style),
+            xlabel_style: resolve_label_style(&a.xlabel_style),
+            ylabel_style: resolve_label_style(&a.ylabel_style),
+            texts: a
+                .texts
+                .iter()
+                .map(|t| TextSnapshot {
+                    x: t.x,
+                    y: t.y,
+                    text: t.text.clone(),
+                    font_size: t.font_size,
+                    color: t.color.map(ColorSnapshot::from),
+                    h_align: t.h_align,
+                    v_align: t.v_align,
+                })
+                .collect(),
         }
     }
 
@@ -1549,21 +1866,83 @@ impl From<PlotColorSpec> for ColorSnapshot {
     }
 }
 
-fn pad_bounds(mn: &mut f64, mx: &mut f64, tight: bool) {
-    if *mx <= *mn {
-        // بازهٔ صفرعرض: ±۱ (یا ±۰.۵ حول صفر)
-        let mid = (*mn + *mx) / 2.0;
-        let half = if mid == 0.0 { 0.5 } else { mid.abs() * 0.5 };
-        *mn = mid - half;
-        *mx = mid + half;
-        return;
+/// یک محور: حدود نهایی + تیک‌های اصلی (با برچسب) + فرعی + توان برچسب +
+/// «خودکار بودن تیک». ترتیب اولویت حدود: دستی معتبر > tight > خودکار
+/// (tickaligned). محور لگاریتمی فقط دادهٔ مثبت را می‌بیند (پارتی متلب).
+#[allow(clippy::type_complexity)]
+fn axis_scale(
+    manual: Option<[f64; 2]>,
+    dmin: f64,
+    dmax: f64,
+    log: bool,
+    tight: bool,
+    custom: Option<&[Tick]>,
+    labels: Option<&[String]>,
+    has_data: bool,
+) -> ([f64; 2], Vec<Tick>, Vec<f64>, Option<i32>, bool) {
+    let manual = manual.filter(|[lo, hi]| lo.is_finite() && hi.is_finite() && lo < hi);
+    // دادهٔ مثبت برای لگاریتمی
+    let (pmin, pmax) = if log {
+        if dmin > 0.0 {
+            (dmin, dmax.max(dmin))
+        } else if dmax > 0.0 {
+            (1e-3_f64.min(dmax), dmax)
+        } else {
+            (0.1, 10.0)
+        }
+    } else {
+        (dmin, dmax)
+    };
+    let base = if log {
+        match manual {
+            Some(l) if l[0] > 0.0 => ticks::scale_for_limits(l, true),
+            Some(l) => ticks::scale_for_limits([pmin.min(l[1]), l[1]], true),
+            None if tight && has_data => ticks::scale_for_limits([pmin, pmax], true),
+            None if has_data => ticks::auto_scale(pmin, pmax, true),
+            None => ticks::auto_scale(0.1, 10.0, true),
+        }
+    } else {
+        match manual {
+            Some(l) => ticks::scale_for_limits(l, false),
+            None if tight && has_data => ticks::scale_for_limits([dmin, dmax], false),
+            None if has_data => ticks::auto_scale(dmin, dmax, false),
+            None => ticks::auto_scale(0.0, 1.0, false),
+        }
+    };
+    let (mut major, mut minor, mut exponent, auto) = (base.major, base.minor, base.exponent, true);
+    if let Some(custom) = custom {
+        // تیک‌های سفارشی: برچسب کاربر، وگرنه قالب خودکار متلب
+        let positions: Vec<f64> = custom.iter().map(|t| t.position).collect();
+        let user_labels: Vec<String> = custom.iter().filter_map(|t| t.label.clone()).collect();
+        let mut ticks: Vec<Tick> = if user_labels.len() == custom.len() {
+            custom.to_vec()
+        } else {
+            ticks::label_ticks(&positions, log)
+        };
+        if let Some(ls) = labels {
+            for (i, t) in ticks.iter_mut().enumerate() {
+                t.label = Some(ls[i % ls.len()].clone());
+            }
+            exponent = None;
+        } else {
+            exponent = if log {
+                None
+            } else {
+                ticks::tick_exponent(&positions)
+            };
+        }
+        major = ticks;
+        minor = Vec::new();
+        return (base.limits, major, minor, exponent, false);
     }
-    if tight {
-        return;
+    if let Some(ls) = labels {
+        // `xticklabels` روی تیک‌های خودکار: چرخشی (پارتی متلب)
+        for (i, t) in major.iter_mut().enumerate() {
+            t.label = Some(ls[i % ls.len()].clone());
+        }
+        exponent = None;
     }
-    let pad = (*mx - *mn) * AUTO_PAD;
-    *mn -= pad;
-    *mx += pad;
+    (base.limits, major, minor, exponent, auto)
 }
 
 #[cfg(test)]
@@ -1609,9 +1988,14 @@ mod tests {
         assert_eq!(series[0].raw_len, 10);
         assert_eq!(series[0].style.color, ColorSnapshot::Palette(0));
         assert_eq!(series[0].style.dash, DashSpec::Solid);
-        // v2.1: تیک خودکار ساطع نمی‌شود — تولید در رندرر Dart است
-        assert!(axes.x_ticks.is_empty());
-        assert!(axes.y_ticks.is_empty());
+        // v4: تیک‌های خودکار متلب در موتور ساخته می‌شوند
+        assert!(axes.x_ticks_auto && axes.y_ticks_auto);
+        assert!(!axes.x_ticks.is_empty());
+        assert!(!axes.y_ticks.is_empty());
+        // x داده 0..9 → tickaligned [0 10] با تیک‌های 0..10 گام ۲
+        assert_eq!(axes.x_limits, [0.0, 10.0]);
+        let xt: Vec<f64> = axes.x_ticks.iter().map(|t| t.position).collect();
+        assert_eq!(xt, vec![0.0, 2.0, 4.0, 6.0, 8.0, 10.0]);
     }
 
     /// گام 3.5.2 — باگ کاربر: semilogx بعد از نشست قبلی با legend،
@@ -1626,6 +2010,10 @@ mod tests {
             PlotOp::Legend {
                 entries: Some(vec!["sin".into(), "cos".into()]),
                 position: LegendPos::SouthWest,
+                horizontal: false,
+                num_columns: None,
+                box_on: None,
+                font_size: None,
             },
             PlotOp::Title { text: "old".into() },
             PlotOp::XLabel { text: "t".into() },
@@ -1656,7 +2044,7 @@ mod tests {
         assert!(axes.title.is_none());
         assert!(axes.xlabel.is_none());
         assert!(!axes.log_x, "stale log flag must be cleared");
-        assert!(axes.x_ticks.is_empty(), "custom ticks back to auto");
+        assert!(axes.x_ticks_auto, "custom ticks back to auto");
         assert!(axes.grid, "grid persists across replace (MATLAB parity)");
     }
 
@@ -1670,6 +2058,10 @@ mod tests {
             PlotOp::Legend {
                 entries: Some(vec!["a".into()]),
                 position: LegendPos::Best,
+                horizontal: false,
+                num_columns: None,
+                box_on: None,
+                font_size: None,
             },
             PlotOp::Hold { on: true },
             PlotOp::Line {
@@ -2020,6 +2412,10 @@ mod tests {
             PlotOp::Legend {
                 entries: Some(vec!["صریح".into()]),
                 position: LegendPos::North,
+                horizontal: false,
+                num_columns: None,
+                box_on: None,
+                font_size: None,
             },
         ]);
         let CellSnapshot::Plot3 { legend, .. } = &st.snapshots()[0].spec else {
@@ -2092,6 +2488,10 @@ mod tests {
             PlotOp::Legend {
                 entries: Some(vec!["sin".into(), "cos".into()]),
                 position: LegendPos::SouthWest,
+                horizontal: false,
+                num_columns: None,
+                box_on: None,
+                font_size: None,
             },
         ]);
         let CellSnapshot::Line { legend, .. } = &st.snapshots()[0].spec else {
@@ -2104,6 +2504,10 @@ mod tests {
         let st = apply_all(vec![PlotOp::Legend {
             entries: Some(vec!["a".into()]),
             position: LegendPos::Best,
+            horizontal: false,
+            num_columns: None,
+            box_on: None,
+            font_size: None,
         }]);
         let CellSnapshot::Line { legend, .. } = &st.snapshots()[0].spec else {
             panic!()
@@ -2450,8 +2854,9 @@ mod tests {
             panic!()
         };
         assert_eq!(axes.x_limits, [0.0, 1.0]);
-        // y خودکار: دادهٔ sin (بیشینه ≈0.783) + حاشیه ۵٪
-        assert!(axes.y_limits[1] > 0.79, "y خودکار: {:?}", axes.y_limits);
+        // y خودکار (tickaligned متلب): بیشینهٔ sin(0.9) ≈ 0.783 → [0 0.8]
+        assert_eq!(axes.y_limits, [0.0, 0.8], "y خودکار");
+        assert!(axes.y_ticks_auto);
         // xlim('auto'): بازگشت به خودکار
         let st = apply_all(vec![
             PlotOp::Line {
@@ -2465,7 +2870,9 @@ mod tests {
         let CellSnapshot::Line { axes, .. } = &st.snapshots()[0].spec else {
             panic!()
         };
-        assert!(axes.x_limits[0] < 0.0, "auto باید حاشیه بدهد: {:?}", axes);
+        // xlim('auto'): داده 0..9 → tickaligned [0 10] (پارتی متلب)
+        assert_eq!(axes.x_limits, [0.0, 10.0], "auto: {:?}", axes.x_limits);
+        assert!(axes.x_ticks_auto);
     }
 
     #[test]
@@ -2515,7 +2922,8 @@ mod tests {
             panic!()
         };
         assert_eq!(axes.x_ticks, ticks);
-        assert!(axes.y_ticks.is_empty());
+        assert!(!axes.x_ticks_auto);
+        assert!(axes.y_ticks_auto && !axes.y_ticks.is_empty());
         // xticks([]) = پاک‌کردن به خودکار
         let st = apply_all(vec![
             PlotOp::XTicks { ticks },
@@ -2524,6 +2932,6 @@ mod tests {
         let CellSnapshot::Line { axes, .. } = &st.snapshots()[0].spec else {
             panic!()
         };
-        assert!(axes.x_ticks.is_empty());
+        assert!(axes.x_ticks_auto && !axes.x_ticks.is_empty());
     }
 }
