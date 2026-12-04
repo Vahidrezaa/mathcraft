@@ -1220,6 +1220,17 @@ fn bi_prod(args: &[Value], _n: usize) -> Result<Value, McError> {
 }
 
 fn bi_max(args: &[Value], _n: usize) -> Result<Value, McError> {
+    // max(A, B) عنصری (تسک ۶۰) — گسترش ضمنی؛ NaN مثل متلب «برنده» است
+    if let Some(b) = elem_pair_arg(args) {
+        let a = need_matrix(args, 0)?;
+        return elem_pair(&a, b, "max", |x, y| {
+            if x.is_nan() || y.is_nan() {
+                f64::NAN
+            } else {
+                x.max(y)
+            }
+        });
+    }
     let m = need_matrix(args, 0)?;
     let dim = parse_dim_arg(args, "max")?;
     // NaN نادیده (رفتار متلب — سند ۰۳ §11 بند 5)
@@ -1240,6 +1251,17 @@ fn bi_max(args: &[Value], _n: usize) -> Result<Value, McError> {
 }
 
 fn bi_min(args: &[Value], _n: usize) -> Result<Value, McError> {
+    // min(A, B) عنصری (تسک ۶۰) — همان قرارداد max
+    if let Some(b) = elem_pair_arg(args) {
+        let a = need_matrix(args, 0)?;
+        return elem_pair(&a, b, "min", |x, y| {
+            if x.is_nan() || y.is_nan() {
+                f64::NAN
+            } else {
+                x.min(y)
+            }
+        });
+    }
     let m = need_matrix(args, 0)?;
     let dim = parse_dim_arg(args, "min")?;
     Ok(reduce_dim(
@@ -1256,6 +1278,57 @@ fn bi_min(args: &[Value], _n: usize) -> Result<Value, McError> {
         },
         dim,
     ))
+}
+
+/// آرگومان دومِ «جفت عنصری» — بردار/ماتریس/اسکالر عددی (نه dim عددی).
+/// ابهام متلب: عدد اسکالر ساده = آرگومان B هم معنا دارد؛ کاربرد فرمولی
+/// غالب (max(x-L/2, 0)) همین است — dim صریح با [] می‌آید: max(A,[],dim).
+fn elem_pair_arg(args: &[Value]) -> Option<Value> {
+    match args.get(1) {
+        Some(v @ Value::Double(_)) if args.len() == 2 => Some(v.clone()),
+        _ => None,
+    }
+}
+
+/// عنصری روی جفت با گسترش ضمنی ۱-عنصری (رفتار متلب).
+fn elem_pair(a: &Matrix, b: Value, name: &str, op: fn(f64, f64) -> f64) -> Result<Value, McError> {
+    let bm = match b {
+        Value::Double(m) => m,
+        _ => return Err(type_err(name)),
+    };
+    // شکل‌های سازگار با گسترش: برابر، یا یکی 1x1
+    let (r, c) = (a.rows(), a.cols());
+    let (br, bc) = (bm.rows(), bm.cols());
+    let compat = (r == br && c == bc)
+        || (br == 1 && bc == 1)
+        || (r == br && bc == 1 && c == bm.numel())
+        || (br == 1 && c == bc);
+    if !compat {
+        return Err(McError::new(
+            ids::SIZE_MISMATCH,
+            0,
+            0,
+            format!(
+                "{name}: arrays have incompatible sizes {}x{} and {}x{}.",
+                r, c, br, bc
+            ),
+            format!("{name}: اندازه‌های ناسازگار {}x{} و {}x{}.", r, c, br, bc),
+        ));
+    }
+    let mut out = a.clone();
+    for i in 0..r {
+        for j in 0..c {
+            let y = if br == 1 && bc == 1 {
+                bm.get(0, 0)
+            } else if bc == 1 {
+                bm.get(i, 0)
+            } else {
+                bm.get(i % br.max(1), j)
+            };
+            out.set(i, j, op(a.get(i, j), y));
+        }
+    }
+    Ok(Value::Double(out))
 }
 
 fn bi_mean(args: &[Value], _n: usize) -> Result<Value, McError> {

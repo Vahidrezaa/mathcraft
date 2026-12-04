@@ -199,12 +199,22 @@ fn v_cols(v: &Value) -> usize {
 
 /// `clear` / `clear all` / `clear a b` — تعداد پاک‌شده‌ها. توابع ثبت‌شده
 /// دست نمی‌خورند (برای آن‌ها مسیر جدا؛ دلتای مستند: clear name فقط متغیر).
+/// `MC_INPUTS` (صف input تسک ۶۰) پاک نمی‌شود — ورودی‌های ازپیش‌دادهٔ
+/// کاربرند نه متغیرِ محاسباتی (مثل persistent متلب).
 pub fn clear_apply(env: &mut Environment, names: &[String]) -> usize {
     if names.is_empty() || names.iter().any(|n| n == "all") {
-        return env.clear();
+        let queue = env.get("MC_INPUTS").cloned();
+        let n = env.clear();
+        if let Some(q) = queue {
+            env.set("MC_INPUTS", q);
+        }
+        return n;
     }
     let mut n = 0;
     for name in names {
+        if name == "MC_INPUTS" {
+            continue; // صف ورودی صریحاً پاک نمی‌شود
+        }
         if env.remove(name).is_some() {
             n += 1;
         }
