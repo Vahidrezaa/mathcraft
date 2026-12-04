@@ -95,7 +95,14 @@ fn plot_linespec_r_dashed_is_exact_red() {
     match first_op("plot(1:10, 'r--')") {
         PlotOp::Line { series } => {
             let s = &series[0].style;
-            assert_eq!(s.color, Some(PlotColorSpec::Rgb { r: 255, g: 0, b: 0 }));
+            assert_eq!(
+                s.color,
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
+            );
             assert_eq!(s.dash, Some(DashSpec::Dashed));
             assert_eq!(s.marker, None);
         }
@@ -285,7 +292,11 @@ fn fill_pairs_with_trailing_color() {
             assert!(polys[0].style.color.is_none());
             assert_eq!(
                 polys[1].style.color,
-                Some(PlotColorSpec::Rgb { r: 255, g: 0, b: 0 })
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
             );
         }
         other => panic!("expected Fill, got {other:?}"),
@@ -350,6 +361,63 @@ fn errorbar_forms() {
 }
 
 #[test]
+fn errorbar_y_e_form_and_style() {
+    // (y, e): y = آرگومان اول، x = 1:n (قبلاً اشتباهاً (x, y) خوانده می‌شد)
+    match first_op("errorbar([5 7 9], [0.1 0.2 0.3])") {
+        PlotOp::ErrorBar { series } => {
+            assert_eq!(series.len(), 1);
+            assert_eq!(series[0].data.y, vec![5.0, 7.0, 9.0]);
+            assert_eq!(series[0].data.x, vec![1.0, 2.0, 3.0]);
+            let e = series[0].y_err.clone().unwrap_or_default();
+            assert_eq!(e.neg, vec![0.1, 0.2, 0.3]);
+            assert_eq!(e.pos, vec![0.1, 0.2, 0.3]);
+            assert!(series[0].x_err.is_none());
+        }
+        other => panic!("expected ErrorBar, got {other:?}"),
+    }
+    // LineSpec + Name,Value مثل plot
+    match first_op("errorbar(1:3, [5 7 9], [1 1 1], '-o', 'MarkerFaceColor', 'r', 'MarkerSize', 8)")
+    {
+        PlotOp::ErrorBar { series } => {
+            let st = &series[0].style;
+            assert_eq!(st.marker, Some(mc_plot::spec::MarkerSpec::Circle));
+            assert_eq!(st.marker_size, Some(8.0));
+            assert_eq!(
+                st.marker_face_color,
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
+            );
+        }
+        other => panic!("expected ErrorBar, got {other:?}"),
+    }
+    // فقط مارکر ('o') = بدون خط
+    match first_op("errorbar(1:3, [5 7 9], [1 1 1], 'o')") {
+        PlotOp::ErrorBar { series } => {
+            assert_eq!(series[0].style.dash, Some(DashSpec::Invisible));
+        }
+        other => panic!("expected ErrorBar, got {other:?}"),
+    }
+    // ماتریس y: هر ستون یک سری؛ نوار ماتریسی ستون‌به‌ستون
+    match first_op("errorbar([1 2 3], [1 2; 3 4; 5 6], [1 1; 2 2; 3 3], [4 4; 5 5; 6 6])") {
+        PlotOp::ErrorBar { series } => {
+            assert_eq!(series.len(), 2);
+            let e0 = series[0].y_err.clone().unwrap_or_default();
+            assert_eq!((e0.neg[0], e0.pos[0]), (1.0, 4.0));
+            let e1 = series[1].y_err.clone().unwrap_or_default();
+            assert_eq!((e1.neg[2], e1.pos[2]), (3.0, 6.0));
+        }
+        other => panic!("expected ErrorBar, got {other:?}"),
+    }
+    // خطای منفی رد می‌شود (متلب هم رد می‌کند)
+    assert!(err_of("errorbar(1:3, [5 7 9], [1 -1 1])")
+        .message_en
+        .contains(">= 0"));
+}
+
+#[test]
 fn fplot_samples_domain_with_400_points() {
     match first_op("fplot(@(x) sin(x), [0 2*pi])") {
         PlotOp::Line { series } => {
@@ -411,7 +479,11 @@ fn legend_entries_and_off() {
         PlotOp::Legend { entries, .. } => assert!(entries.is_none()),
         other => panic!("expected Legend, got {other:?}"),
     }
-    assert!(err_of("legend()").message_en.contains("labels"));
+    // متلب: legend() بی‌ورودی = legend خودکار از نام سری‌ها (ورودی خالی = خودکار)
+    match first_op("legend()") {
+        PlotOp::Legend { entries, .. } => assert_eq!(entries, Some(Vec::new())),
+        other => panic!("expected Legend, got {other:?}"),
+    }
     assert!(err_of("legend(3)").message_en.contains("string"));
 }
 
@@ -476,7 +548,10 @@ fn labels_and_title_take_single_string() {
         PlotOp::Title { text } if text == "My Plot"
     ));
     assert!(err_of("title(3)").message_en.contains("string"));
-    assert!(err_of("title('a', 'b')").message_en.contains("exactly one"));
+    // آرگومان دوم = جفت Name,Value (متلب): نام بدون مقدار → خطای روشن
+    assert!(err_of("title('a', 'b')")
+        .message_en
+        .contains("needs a value"));
 }
 
 #[test]
@@ -586,13 +661,22 @@ fn plot_multi_group_with_per_group_linespec() {
             // گروه ۱: قرمز خط‌چین
             assert_eq!(
                 series[0].style.color,
-                Some(PlotColorSpec::Rgb { r: 255, g: 0, b: 0 })
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
             );
             assert_eq!(series[0].style.dash, Some(DashSpec::Dashed));
-            // گروه ۲: آبی نقطه‌چین با مارکر دایره (فقط مارکر → خط نامرئی)
+            // گروه ۲: آبی نقطه‌چین با مارکر دایره (فقط مارکر → خط نامرئی)؛
+            // 'b' متلب = [0 0.4470 0.7410]
             assert_eq!(
                 series[1].style.color,
-                Some(PlotColorSpec::Rgb { r: 0, g: 0, b: 255 })
+                Some(PlotColorSpec::Rgb {
+                    r: 0,
+                    g: 114,
+                    b: 189
+                })
             );
             assert_eq!(series[1].style.dash, Some(DashSpec::Dotted));
             assert_eq!(series[1].style.marker, Some(MarkerSpec::Circle));
@@ -700,7 +784,11 @@ fn stem_synthesizes_risers_and_heads() {
             assert_eq!(series[0].style.marker, None);
             assert_eq!(
                 series[0].style.color,
-                Some(PlotColorSpec::Rgb { r: 255, g: 0, b: 0 })
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
             );
             // سرها: فقط مارکر (خط نامرئی) با دایرهٔ پیش‌فرض
             assert_eq!(series[1].style.dash, Some(DashSpec::Invisible));
@@ -777,8 +865,9 @@ fn xticks_positions_and_labels() {
         PlotOp::XTicks { ticks } => {
             assert_eq!(ticks.len(), 3);
             assert_eq!(ticks[0].position, 0.0);
-            assert_eq!(ticks[0].label.as_deref(), Some("0"));
-            assert_eq!(ticks[2].label.as_deref(), Some("4"));
+            // برچسب‌های خودکار در مرحلهٔ DTO با قاعدهٔ متلب ساخته می‌شوند (توان ×10^k)
+            assert!(ticks[0].label.is_none());
+            assert!(ticks[2].label.is_none());
         }
         other => panic!("expected XTicks, got {other:?}"),
     }
@@ -802,9 +891,18 @@ fn xticks_positions_and_labels() {
 }
 
 #[test]
-fn xticklabels_standalone_gives_actionable_error() {
-    let msg = err_of("xticklabels('a')").message_en;
-    assert!(msg.contains("xticks"), "{msg}");
+fn xticklabels_standalone_sets_labels_like_matlab() {
+    // متلب: setter روی gca — بدون نمودار هم خطا نیست
+    match first_op("xticklabels({'lo', 'hi'})") {
+        PlotOp::TickLabels { x, labels } => {
+            assert!(x);
+            assert_eq!(labels, vec!["lo".to_owned(), "hi".to_owned()]);
+        }
+        other => panic!("expected TickLabels, got {other:?}"),
+    }
+    assert!(err_of("xticklabels({'a'}, {'b'})")
+        .message_en
+        .contains("one argument"));
 }
 
 #[test]
@@ -851,7 +949,11 @@ fn fill_pair_colors_per_polygon() {
             assert_eq!(polys.len(), 2);
             assert_eq!(
                 polys[0].style.color,
-                Some(PlotColorSpec::Rgb { r: 255, g: 0, b: 0 })
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
             );
             assert_eq!(
                 polys[1].style.color,
@@ -886,7 +988,11 @@ fn user_recipe_three_lines_runs() {
             // 'r--o': قرمز خط‌چین با دایره
             assert_eq!(
                 series[0].style.color,
-                Some(PlotColorSpec::Rgb { r: 255, g: 0, b: 0 })
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
             );
             assert_eq!(series[0].style.dash, Some(DashSpec::Dashed));
             assert_eq!(series[0].style.marker, Some(MarkerSpec::Circle));

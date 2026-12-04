@@ -1,16 +1,24 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../../src/rust/api.dart' as api;
-import 'plot_format.dart';
+import 'plot_layout.dart';
 import 'plot_palette.dart';
+import 'plot_text.dart';
+
+export 'plot_layout.dart';
 
 /// مدل میانی خنثی از قرارداد (freezed generated) — نقاش فقط با این کار
 /// می‌کند تا هندسه بدون canvas و بدون union-walking تست شود (سند ۰۸).
 ///
-/// گونه‌های ۳بعدی (Surface/Mesh/Contour/Plot3) و Quiver این‌جا `null`
-/// می‌شوند → صفحه حالت صادقانهٔ «به‌روزرسانی بعدی» می‌دهد (P3-b).
+/// گونه‌های ۳بعدی (Surface/Mesh/Contour/Plot3) رندر می‌شوند؛ فقط Quiver
+/// هنوز بی‌رندر است و `null` برمی‌گردد.
+///
+/// تسک ۵۹ (ظاهر متلب): تیک/برچسب/توان/فرعی‌ها در نمای خانه از موتور
+/// می‌آیند (اوراکل Octave — دقیقاً متلب)؛ در دید زوم‌شده پورت Dart
+/// (`plot_ticks.dart`) همان الگوریتم را برای بازهٔ جاری اجرا می‌کند.
 
 /// یک سری خطی‌گونه برای رسم و crosshair.
 class SeriesGeom {
@@ -23,20 +31,88 @@ class SeriesGeom {
     required this.dash,
     this.marker,
     this.markerSize,
+    this.markerEdgeColor,
+    this.markerFaceColor,
+    this.markerEdgeWidth,
   });
 
   final int id;
   final List<double> x;
   final List<double> y;
   final Color color;
-  final double width;
 
-  /// اندازهٔ مارکر (pt مفهومی) — null = پیش‌فرض رندرر (v3 — گام 3.8).
-  final double? markerSize;
+  /// ضخامت خط بر حسب pt (پیش‌فرض موتور ۰٫۵ — پیش‌فرض متلب).
+  final double width;
 
   /// null = صاف؛ خالی = بدون خط (فقط مارکر).
   final List<double>? dash;
   final api.Marker? marker;
+
+  /// اندازهٔ مارکر (pt) — null = پیش‌فرض ۶ (متلب).
+  final double? markerSize;
+
+  /// رنگ لبهٔ مارکر — null = همان رنگ خط.
+  final Color? markerEdgeColor;
+
+  /// رنگ رویهٔ مارکر — null = توخالی (پیش‌فرض `plot`، مثل متلب).
+  final Color? markerFaceColor;
+
+  /// عرض لبهٔ مارکر (pt) — null = همان عرض خط.
+  final double? markerEdgeWidth;
+
+  /// قطر مارکر برحسب پیکسل منطقی (MarkerSize متلب برحسب pt).
+  double get markerPx {
+    final s = markerSize;
+    return (s == null || s <= 0 ? 6.0 : s) * kPtToPx;
+  }
+
+  /// ضخامت خط برحسب پیکسل منطقی.
+  double get widthPx => math.max(width * kPtToPx, 0.5);
+
+  Color get edgeColor => markerEdgeColor ?? color;
+}
+
+/// سبک متن عنوان/برچسب محور — هر فیلد null = پیش‌فرض جایگاه.
+class GeomLabelStyle {
+  const GeomLabelStyle({
+    this.fontSize,
+    this.bold,
+    this.italic = false,
+    this.color,
+  });
+
+  /// pt.
+  final double? fontSize;
+  final bool? bold;
+  final bool italic;
+  final Color? color;
+}
+
+/// تراز افقی/عمودی `text` — همان ترتیب قرارداد (HAlign/VAlign).
+enum GeomHAlign { left, center, right }
+enum GeomVAlign { top, middle, bottom }
+
+/// حاشیه‌نویسی `text(x, y, str)` با مختصات داده.
+class GeomText {
+  const GeomText({
+    required this.x,
+    required this.y,
+    required this.text,
+    this.fontSize,
+    this.color,
+    this.hAlign = GeomHAlign.left,
+    this.vAlign = GeomVAlign.middle,
+  });
+
+  final double x;
+  final double y;
+  final String text;
+
+  /// pt — null = همان فونت محور.
+  final double? fontSize;
+  final Color? color;
+  final GeomHAlign hAlign;
+  final GeomVAlign vAlign;
 }
 
 /// محورهای حل‌شدهٔ یک سلول — حدود «خانه» (نمای اولیه از موتور).
@@ -54,6 +130,22 @@ class AxesData {
     required this.visible,
     required this.xTicks,
     required this.yTicks,
+    this.gridMinor = false,
+    this.boxOn = false,
+    this.square = false,
+    this.xMinorTicks = const [],
+    this.yMinorTicks = const [],
+    this.xExponent,
+    this.yExponent,
+    this.xTicksAuto = true,
+    this.yTicksAuto = true,
+    this.fontSize = 10,
+    this.fontName,
+    this.axesLineWidth = 0.5,
+    this.titleStyle = const GeomLabelStyle(),
+    this.xlabelStyle = const GeomLabelStyle(),
+    this.ylabelStyle = const GeomLabelStyle(),
+    this.texts = const [],
   });
 
   final String? title;
@@ -67,17 +159,112 @@ class AxesData {
   final bool logY;
   final bool visible;
 
-  /// تیک‌های موتور — فقط مرجع قرارداد؛ رندر تعاملی تیک‌های خودش را
-  /// برای viewport جاری می‌سازد (بازطراحی 3.4.1).
+  /// تیک‌های موتور — در نمای خانه همان‌ها رسم می‌شوند (دقیقاً متلب)؛
+  /// تیک دستی (`xTicksAuto == false`) در هر دید از همین فهرست می‌آید.
   final List<api.Tick> xTicks;
   final List<api.Tick> yTicks;
+
+  /// شبکهٔ فرعی (`grid minor`).
+  final bool gridMinor;
+
+  /// کادر کامل محور (`box on`).
+  final bool boxOn;
+
+  /// `axis square`.
+  final bool square;
+
+  /// تیک‌های فرعی (بی‌برچسب) از موتور.
+  final List<double> xMinorTicks;
+  final List<double> yMinorTicks;
+
+  /// توانِ برچسب‌های خودکار (`×10^k`) — برچسب‌ها مانتیس‌اند.
+  final int? xExponent;
+  final int? yExponent;
+
+  /// تیک‌ها خودکارند (زوم بازتولید می‌کند) یا دستی.
+  final bool xTicksAuto;
+  final bool yTicksAuto;
+
+  /// فونت محور (pt)، نام فونت، ضخامت خط محور (pt).
+  final double fontSize;
+  final String? fontName;
+  final double axesLineWidth;
+
+  final GeomLabelStyle titleStyle;
+  final GeomLabelStyle xlabelStyle;
+  final GeomLabelStyle ylabelStyle;
+
+  final List<GeomText> texts;
+
+  /// فونت برچسب تیک (px) — ۱۰۰٪ اندازهٔ فونت محور.
+  TextStyle tickStyle() =>
+      MatlabFont.style(fontSize * kPtToPx, family: fontName);
+
+  /// اندازهٔ عنوان/برچسب محور: ۱۱۰٪ فونت محور (پیش‌فرض متلب) مگر آنکه
+  /// `FontSize` آن لایه تنظیم شده باشد.
+  double titlePt() => titleStyle.fontSize ?? fontSize * 1.1;
+  double xlabelPt() => xlabelStyle.fontSize ?? fontSize * 1.1;
+  double ylabelPt() => ylabelStyle.fontSize ?? fontSize * 1.1;
+
+  TextStyle titleTextStyle() => MatlabFont.style(
+        titlePt() * kPtToPx,
+        color: titleStyle.color ?? MatlabColors.title,
+        bold: titleStyle.bold ?? true,
+        italic: titleStyle.italic,
+        family: fontName,
+      );
+
+  /// [x] = true → xlabel، false → ylabel.
+  TextStyle labelTextStyle({required bool x}) {
+    final s = x ? xlabelStyle : ylabelStyle;
+    return MatlabFont.style(
+      (x ? xlabelPt() : ylabelPt()) * kPtToPx,
+      color: s.color ?? MatlabColors.axes,
+      bold: s.bold ?? false,
+      italic: s.italic,
+      family: fontName,
+    );
+  }
 }
 
-/// ورودی legend — entries با رنگ سری‌ها به‌ترتیب zip می‌شود.
+/// ورودی legend — entries با سری‌ها به‌ترتیب zip می‌شود.
 class LegendData {
-  LegendData(this.entries, this.position);
+  LegendData(
+    this.entries,
+    this.position, {
+    this.horizontal = false,
+    this.numColumns,
+    this.boxOn = true,
+    this.fontSize,
+  });
+
   final List<String> entries;
   final api.LegendPosition position;
+
+  /// `Orientation horizontal` (چیدمان ردیفی).
+  final bool horizontal;
+
+  /// `NumColumns` — null = تک‌ستون.
+  final int? numColumns;
+
+  /// کادر legend (`box off` → بدون کادر).
+  final bool boxOn;
+
+  /// فونت legend (pt) — null = ۹ (پیش‌فرض متلب).
+  final double? fontSize;
+
+  /// بیرون از جعبهٔ محور؟ (northoutside/southoutside/eastoutside/westoutside)
+  bool get outside => switch (position) {
+        api.LegendPosition.northOutside ||
+        api.LegendPosition.southOutside ||
+        api.LegendPosition.eastOutside ||
+        api.LegendPosition.westOutside =>
+          true,
+        _ => false,
+      };
+
+  /// فونت legend (px) — پیش‌فرض ۹pt = ۱۲px.
+  double get fontPx => (fontSize ?? 9) * kPtToPx;
 }
 
 sealed class PlotCellData {
@@ -166,11 +353,14 @@ class FillCellData extends PlotCellData {
   FillCellData({
     required this.polys,
     required this.axes,
+    this.legend,
   });
 
   final List<SeriesGeom> polys;
   @override
   final AxesData axes;
+  @override
+  final LegendData? legend;
 
   @override
   List<SeriesGeom> get crosshairSeries => polys;
@@ -218,7 +408,6 @@ class SeriesWithBand {
   final SeriesGeom base;
   final List<double>? xNeg, xPos, yNeg, yPos;
 }
-
 
 /// محورهای سه‌بعدی + دوربین (v3 — گام 3.8).
 class Axes3DData {
@@ -340,6 +529,31 @@ class Plot3CellData extends PlotCellData {
   AxesData? get axes => null;
 }
 
+GeomLabelStyle _labelStyleOf(api.LabelStyle s) => GeomLabelStyle(
+      fontSize: s.fontSize,
+      bold: s.bold,
+      italic: s.italic,
+      color: s.color == null ? null : resolvePlotColor(s.color!),
+    );
+
+GeomText _textOf(api.TextAnnotation t) => GeomText(
+      x: t.x,
+      y: t.y,
+      text: t.text,
+      fontSize: t.fontSize,
+      color: t.color == null ? null : resolvePlotColor(t.color!),
+      hAlign: switch (t.hAlign) {
+        api.HAlign.left => GeomHAlign.left,
+        api.HAlign.center => GeomHAlign.center,
+        api.HAlign.right => GeomHAlign.right,
+      },
+      vAlign: switch (t.vAlign) {
+        api.VAlign.top => GeomVAlign.top,
+        api.VAlign.middle => GeomVAlign.middle,
+        api.VAlign.bottom => GeomVAlign.bottom,
+      },
+    );
+
 /// استخراج مدل میانی از قرارداد — از v3 سه‌بعدی هم رندر می‌شود (گام 3.8).
 PlotCellData? cellDataFromSpec(api.PlotSpec spec) {
   AxesData axesOf(api.Axes2D a) => AxesData(
@@ -359,9 +573,33 @@ PlotCellData? cellDataFromSpec(api.PlotSpec spec) {
         visible: a.visible,
         xTicks: a.xTicks,
         yTicks: a.yTicks,
+        gridMinor: a.gridMinor,
+        boxOn: a.boxOn,
+        square: a.square,
+        xMinorTicks: a.xMinorTicks,
+        yMinorTicks: a.yMinorTicks,
+        xExponent: a.xExponent,
+        yExponent: a.yExponent,
+        xTicksAuto: a.xTicksAuto,
+        yTicksAuto: a.yTicksAuto,
+        fontSize: a.fontSize,
+        fontName: a.fontName,
+        axesLineWidth: a.axesLineWidth,
+        titleStyle: _labelStyleOf(a.titleStyle),
+        xlabelStyle: _labelStyleOf(a.xlabelStyle),
+        ylabelStyle: _labelStyleOf(a.ylabelStyle),
+        texts: [for (final t in a.texts) _textOf(t)],
       );
-  LegendData? legendOf(api.Legend? l) =>
-      l == null ? null : LegendData(l.entries, l.position);
+  LegendData? legendOf(api.Legend? l) => l == null
+      ? null
+      : LegendData(
+          l.entries,
+          l.position,
+          horizontal: l.horizontal,
+          numColumns: l.numColumns,
+          boxOn: l.boxOn,
+          fontSize: l.fontSize,
+        );
   Axes3DData axes3dOf(api.Axes3D a) => Axes3DData(
         title: a.title,
         xlabel: a.xlabel,
@@ -374,33 +612,41 @@ PlotCellData? cellDataFromSpec(api.PlotSpec spec) {
         yLimits: (a.yLimits.min, a.yLimits.max),
         zLimits: (a.zLimits.min, a.zLimits.max),
       );
-  List<SeriesGeom> seriesOf(Iterable<api.Series2D> ss) => ss
-      .map((s) => SeriesGeom(
-            id: s.id.toInt(),
-            x: s.x.toList(),
-            y: s.y.toList(),
-            color: resolvePlotColor(s.style.color),
-            width: s.style.width,
-            dash: dashPatternFor(s.style.dash),
-            marker:
-                s.style.marker == api.Marker.none ? null : s.style.marker,
-            markerSize: s.style.markerSize,
-          ))
-      .toList();
+  SeriesGeom geomOf(BigInt id, Float64List x, Float64List y, api.LineStyle st) =>
+      SeriesGeom(
+        id: id.toInt(),
+        x: x.toList(),
+        y: y.toList(),
+        color: resolvePlotColor(st.color),
+        width: st.width,
+        dash: dashPatternFor(st.dash),
+        marker: st.marker == api.Marker.none ? null : st.marker,
+        markerSize: st.markerSize,
+        markerEdgeColor: st.markerEdgeColor == null
+            ? null
+            : resolvePlotColor(st.markerEdgeColor!),
+        markerFaceColor: st.markerFaceColor == null
+            ? null
+            : resolvePlotColor(st.markerFaceColor!),
+        markerEdgeWidth: st.markerEdgeWidth,
+      );
+  SeriesGeom seriesOf(api.Series2D s) => geomOf(s.id, s.x, s.y, s.style);
+  List<SeriesGeom> seriesOfAll(Iterable<api.Series2D> ss) =>
+      ss.map(seriesOf).toList();
 
   return switch (spec) {
     api.PlotSpec_Line2D() => LineCellData(
-        series: seriesOf(spec.series),
+        series: seriesOfAll(spec.series),
         axes: axesOf(spec.axes),
         legend: legendOf(spec.legend),
       ),
     api.PlotSpec_Scatter2D() => LineCellData(
-        series: seriesOf(spec.series),
+        series: seriesOfAll(spec.series),
         axes: axesOf(spec.axes),
         legend: legendOf(spec.legend),
       ),
     api.PlotSpec_Bar2D() => BarCellData(
-        series: seriesOf(spec.series),
+        series: seriesOfAll(spec.series),
         width: spec.width,
         horizontal: spec.horizontal,
         stacked: spec.stacked,
@@ -415,39 +661,30 @@ PlotCellData? cellDataFromSpec(api.PlotSpec spec) {
         legend: legendOf(spec.legend),
       ),
     api.PlotSpec_Area2D() => AreaCellData(
-        series: seriesOf(spec.series),
+        series: seriesOfAll(spec.series),
         baseline: spec.baseline,
         axes: axesOf(spec.axes),
         legend: legendOf(spec.legend),
       ),
     api.PlotSpec_Fill2D() => FillCellData(
-        polys: seriesOf(spec.series),
+        polys: seriesOfAll(spec.series),
         axes: axesOf(spec.axes),
       ),
     api.PlotSpec_Polar() => PolarCellData(
-        series: seriesOf(spec.series),
+        series: seriesOfAll(spec.series),
         legend: legendOf(spec.legend),
       ),
     api.PlotSpec_ErrorBar2D() => ErrorCellData(
-        series: spec.series
-            .map((s) => SeriesWithBand(
-                  base: SeriesGeom(
-                    id: s.id.toInt(),
-                    x: s.x.toList(),
-                    y: s.y.toList(),
-                    color: resolvePlotColor(s.style.color),
-                    width: s.style.width,
-                    dash: dashPatternFor(s.style.dash),
-                    marker: s.style.marker == api.Marker.none
-                        ? null
-                        : s.style.marker,
-                  ),
-                  xNeg: s.xErr?.neg.toList(),
-                  xPos: s.xErr?.pos.toList(),
-                  yNeg: s.yErr?.neg.toList(),
-                  yPos: s.yErr?.pos.toList(),
-                ))
-            .toList(),
+        series: [
+          for (final s in spec.series)
+            SeriesWithBand(
+              base: geomOf(s.id, s.x, s.y, s.style),
+              xNeg: s.xErr?.neg.toList(),
+              xPos: s.xErr?.pos.toList(),
+              yNeg: s.yErr?.neg.toList(),
+              yPos: s.yErr?.pos.toList(),
+            ),
+        ],
         axes: axesOf(spec.axes),
         legend: legendOf(spec.legend),
       ),
@@ -458,9 +695,7 @@ PlotCellData? cellDataFromSpec(api.PlotSpec spec) {
         isMesh: false,
         shading: spec.shading,
         colormap: spec.colormap,
-        caxis: spec.caxis == null
-            ? null
-            : (spec.caxis!.min, spec.caxis!.max),
+        caxis: spec.caxis == null ? null : (spec.caxis!.min, spec.caxis!.max),
         colorbar: spec.colorbar,
         vertexNormals: spec.vertexNormals.toList(),
         axes3d: axes3dOf(spec.axes),
@@ -472,8 +707,7 @@ PlotCellData? cellDataFromSpec(api.PlotSpec spec) {
         isMesh: true,
         shading: api.Shading.faceted,
         colormap: spec.colormap,
-        caxis:
-            spec.caxis == null ? null : (spec.caxis!.min, spec.caxis!.max),
+        caxis: spec.caxis == null ? null : (spec.caxis!.min, spec.caxis!.max),
         colorbar: spec.colorbar,
         vertexNormals: const [],
         axes3d: axes3dOf(spec.axes),
@@ -485,23 +719,23 @@ PlotCellData? cellDataFromSpec(api.PlotSpec spec) {
         levels: spec.levels.toList(),
         filled: spec.filled,
         colormap: spec.colormap,
-        caxis:
-            spec.caxis == null ? null : (spec.caxis!.min, spec.caxis!.max),
+        caxis: spec.caxis == null ? null : (spec.caxis!.min, spec.caxis!.max),
         colorbar: spec.colorbar,
         axes: axesOf(spec.axes),
         legend: legendOf(spec.legend),
       ),
     api.PlotSpec_Plot3() => Plot3CellData(
-        series: spec.series
-            .map((s) => Series3DGeom(
-                  x: s.x.toList(),
-                  y: s.y.toList(),
-                  z: s.z.toList(),
-                  color: resolvePlotColor(s.style.color),
-                  width: s.style.width,
-                  dash: dashPatternFor(s.style.dash),
-                ))
-            .toList(),
+        series: [
+          for (final s in spec.series)
+            Series3DGeom(
+              x: s.x.toList(),
+              y: s.y.toList(),
+              z: s.z.toList(),
+              color: resolvePlotColor(s.style.color),
+              width: s.style.width,
+              dash: dashPatternFor(s.style.dash),
+            ),
+        ],
         axes3d: axes3dOf(spec.axes),
         legend: legendOf(spec.legend),
       ),
@@ -511,119 +745,11 @@ PlotCellData? cellDataFromSpec(api.PlotSpec spec) {
 }
 
 // ---------------------------------------------------------------------------
-// تیک‌های زیبا — پورت وفادار crates/mc-plot/src/ticks.rs (آینهٔ 1-2-5)
-// ---------------------------------------------------------------------------
-
-/// گام «زیبا» از خانوادهٔ 1-2-5: کوچک‌ترین 10^k×{1,2,5,10} که ≥ آرمان است.
-double niceStep(double ideal) {
-  if (ideal <= 0 || !ideal.isFinite) return 1.0;
-  final mag = _pow10(_floorLog10(ideal));
-  for (final mult in const [1.0, 2.0, 5.0, 10.0]) {
-    if (mult * mag >= ideal - mag * 1e-9) {
-      return mult * mag;
-    }
-  }
-  return 10.0 * mag;
-}
-
-/// تیک‌های خطی 1-2-5 در بازهٔ [min, max] — مرتب و بدون تکرار مجاور.
-List<double> linearTicks(double min, double max, int maxTicks) {
-  if (!min.isFinite || !max.isFinite || max <= min) return [min];
-  final step = niceStep((max - min) / math.max(maxTicks, 2));
-  final first = (min / step).ceilToDouble();
-  final last = (max / step).floorToDouble();
-  final out = <double>[];
-  for (var k = first; k <= last + 1e-9; k += 1.0) {
-    final v = k * step;
-    if (v.isFinite) out.add(v);
-  }
-  final dedup = <double>[];
-  for (final v in out) {
-    if (dedup.isEmpty || (v - dedup.last).abs() >= step * 1e-9) {
-      dedup.add(v);
-    }
-  }
-  return dedup;
-}
-
-/// تیک‌های لگاریتمی: اصلی = توان‌های ۱۰ با برچسب `10^{k}`؛ بازهٔ باریک‌تر
-/// از یک دهه = فرعی‌های بی‌برچسب ۲..۹×دهه (پورت log_ticks).
-List<api.Tick> logTicks(double min, double max) {
-  if (!min.isFinite || !max.isFinite || max <= min || min <= 0) {
-    return const [];
-  }
-  final k0 = _ceilLog10(min);
-  final k1 = _floorLog10(max);
-  final majors = <int>[for (var k = k0; k <= k1; k++) k];
-  if (majors.length < 2) {
-    majors.clear();
-  }
-  if (majors.isNotEmpty) {
-    return [
-      for (final k in majors)
-        api.Tick(position: _pow10(k), label: '10^{$k}'),
-    ];
-  }
-  final out = <api.Tick>[];
-  var dec = _floorLog10(min);
-  final decEnd = _ceilLog10(max);
-  while (dec <= decEnd) {
-    for (var m = 2; m < 10; m++) {
-      final v = m * _pow10(dec);
-      if (v >= min && v <= max) {
-        out.add(api.Tick(position: v, label: null));
-      }
-    }
-    dec += 1;
-  }
-  return out;
-}
-
-/// تیک‌های کامل یک محور (خطی/لگاریتمی) با برچسب g4 — هم‌ارز axis_ticks.
-List<api.Tick> axisTicks(double min, double max, bool log, int maxTicks) {
-  if (log) return logTicks(min, max);
-  return [
-    for (final p in linearTicks(min, max, maxTicks))
-      api.Tick(position: p, label: formatG4(p)),
-  ];
-}
-
-/// تعداد هدف تیک از عرض پیکسلی — رفتار متلب: ~۶ تیک روی ~۳۰۰px.
-int tickCountFor(double pixelSpan, [double targetSpacing = 56]) {
-  if (!pixelSpan.isFinite || pixelSpan <= 0) return 3;
-  return (pixelSpan / targetSpacing).floor().clamp(3, 10);
-}
-
-int _floorLog10(double v) => _log10(v).floor();
-int _ceilLog10(double v) => _log10(v).ceil();
-
-/// Dart تابع log10 بومی ندارد و ln/ln10 روی توان‌های دقیق ۱۰ خطای
-/// گرد کردن دارد (مثل 1000 → 2.999…6) — به توان دقیق snap می‌کنیم تا
-/// با Rust log10 (گردشده) هم‌ارز بمانیم.
-double _log10(double v) {
-  final r = math.log(v) / math.ln10;
-  final ri = r.round();
-  if ((r - ri).abs() < 1e-12 && v == _pow10(ri)) {
-    return ri.toDouble();
-  }
-  return r;
-}
-
-double _pow10(int exp) {
-  var result = 1.0;
-  for (var i = 0; i < exp.abs(); i++) {
-    result *= 10;
-  }
-  return exp < 0 ? 1 / result : result;
-}
-
-// ---------------------------------------------------------------------------
 // viewport در فضای داده — تنها منبع حقیقت زوم/پن (بازطراحی 3.4.1)
 // ---------------------------------------------------------------------------
 
-/// پنجرهٔ دید در مختصات داده. زوم/پن این را تغییر می‌دهد و تیک‌ها در
-/// هر فریم برای همین پنجره ساخته می‌شوند — دیگر «canvas transform با
-/// تیک‌های ثابت» نداریم (عیب 3.4).
+/// پنجرهٔ دید در مختصات داده. زوم/پن این را تغییر می‌دهد و در دید
+/// زوم‌شده تیک‌ها برای همین پنجره ساخته می‌شوند (پورت Dart الگوریتم متلب).
 class PlotViewport {
   const PlotViewport({
     required this.xMin,
@@ -650,7 +776,8 @@ class PlotViewport {
   double get xCenter => (xMin + xMax) / 2;
   double get yCenter => (yMin + yMax) / 2;
 
-  bool get isValid => xSpan.isFinite && ySpan.isFinite && xSpan > 0 && ySpan > 0;
+  bool get isValid =>
+      xSpan.isFinite && ySpan.isFinite && xSpan > 0 && ySpan > 0;
 
   /// زوم حول یک نقطهٔ داده‌ای (focal) — همان نقطه زیر انگشت سر جایش
   /// می‌ماند: فاصله‌های focal با ۱/factor کوچک/بزرگ می‌شوند.
@@ -705,160 +832,11 @@ class PlotViewport {
   int get hashCode => Object.hash(xMin, xMax, yMin, yMax);
 }
 
-// ---------------------------------------------------------------------------
-// layout خالص — mapping و snap و tip (بدون canvas؛ تست‌پذیر کامل)
-// ---------------------------------------------------------------------------
-
-/// layout یک سلول ۲بعدی — تیک‌ها برای viewport جاری در Dart ساخته
-/// می‌شوند (بازطراحی 3.4.1: مقیاس همیشه با دید هم‌خوان است).
-class CellLayout {
-  CellLayout({
-    required this.plotRect,
-    required this.xTickXs,
-    required this.yTickYs,
-    required this.xGridXs,
-    required this.yGridYs,
-    required this.viewport,
-  });
-
-  /// ناحیهٔ محورها (داخل حاشیه‌های برچسب‌ها).
-  final Rect plotRect;
-
-  /// تیک‌های برچسب‌دار + موقعیت صفحه.
-  final List<(api.Tick, double)> xTickXs;
-  final List<(api.Tick, double)> yTickYs;
-
-  /// همهٔ تیک‌ها (فرعی‌های لگاریتمی هم) — فقط برای grid.
-  final List<double> xGridXs;
-  final List<double> yGridYs;
-
-  final PlotViewport viewport;
-
-  double _xToScreen(double x) => linearMap(
-      x, viewport.xMin, viewport.xMax, plotRect.left, plotRect.right);
-
-  double _yToScreen(double y) => linearMap(
-      y, viewport.yMin, viewport.yMax, plotRect.bottom, plotRect.top);
-
-  Offset dataToScreen(double x, double y) =>
-      Offset(_xToScreen(x), _yToScreen(y));
-
-  /// وارون مپینگ — مختصات داده برای crosshair/ژست‌ها.
-  (double, double) screenToData(Offset p) => (
-        linearMap(p.dx, plotRect.left, plotRect.right,
-            viewport.xMin, viewport.xMax),
-        linearMap(p.dy, plotRect.bottom, plotRect.top,
-            viewport.yMin, viewport.yMax),
-      );
-
-  /// layout کامل از مدل سلول + viewport جاری.
-  factory CellLayout.build(
-      PlotCellData cell, Size size, PlotViewport viewport) {
-    final axes = cell.axes!;
-    if (!axes.visible) {
-      // axis off — فقط داده، بدون تزئینات (حاشیهٔ حداقلی)
-      return CellLayout(
-        plotRect: Rect.fromLTWH(2, 2, size.width - 4, size.height - 4),
-        xTickXs: const [],
-        yTickYs: const [],
-        xGridXs: const [],
-        yGridYs: const [],
-        viewport: viewport,
-      );
-    }
-    // گذر ۱: تیک y از viewport (مستقل از rect) → حاشیهٔ چپ از برچسب‌ها.
-    // تیک سفارشی کاربر (v2.1: موتور فقط سفارشی‌ها را می‌فرستد) بر خودکار
-    // می‌چربد و به دید جاری فیلتر می‌شود (پارتی متلب: زوم تیک دستی را
-    // بازتولید نمی‌کند).
-    List<api.Tick> pickY() {
-      final custom = axes.yTicks
-          .where((t) => t.position >= viewport.yMin && t.position <= viewport.yMax)
-          .toList(growable: false);
-      if (custom.isNotEmpty) return custom;
-      return axisTicks(viewport.yMin, viewport.yMax, axes.logY,
-          tickCountFor(size.height - 44));
-    }
-
-    final yTicks = pickY();
-    var left = 8.0;
-    for (final t in yTicks) {
-      final label = t.label;
-      if (label != null) {
-        left = math.max(left, _measureMono(label) + 14);
-      }
-    }
-    const top = 10.0;
-    const bottom = 30.0;
-    const right = 12.0;
-    final rect = Rect.fromLTWH(
-      left,
-      top,
-      math.max(10, size.width - left - right),
-      math.max(10, size.height - top - bottom),
-    );
-    // گذر ۲: تیک x با عرض واقعی rect
-    List<api.Tick> pickX() {
-      final custom = axes.xTicks
-          .where((t) => t.position >= viewport.xMin && t.position <= viewport.xMax)
-          .toList(growable: false);
-      if (custom.isNotEmpty) return custom;
-      return axisTicks(
-          viewport.xMin, viewport.xMax, axes.logX, tickCountFor(rect.width));
-    }
-
-    final xTicks = pickX();
-
-    final probe = CellLayout(
-      plotRect: rect,
-      xTickXs: const [],
-      yTickYs: const [],
-      xGridXs: const [],
-      yGridYs: const [],
-      viewport: viewport,
-    );
-    final xTickXs = <(api.Tick, double)>[];
-    for (final t in xTicks) {
-      if (t.label != null) {
-        xTickXs.add((t, probe._xToScreen(t.position)));
-      }
-    }
-    final yTickYs = <(api.Tick, double)>[];
-    for (final t in yTicks) {
-      if (t.label != null) {
-        yTickYs.add((t, probe._yToScreen(t.position)));
-      }
-    }
-    return CellLayout(
-      plotRect: rect,
-      xTickXs: List.unmodifiable(xTickXs),
-      yTickYs: List.unmodifiable(yTickYs),
-      xGridXs: List.unmodifiable([for (final t in xTicks) t.position]),
-      yGridYs: List.unmodifiable([for (final t in yTicks) t.position]),
-      viewport: viewport,
-    );
-  }
-}
-
 /// مپینگ خطی داده→صفحه — مقدار مپ‌شدهٔ مستقیم.
-double linearMap(double d, double dMin, double dMax, double sMin, double sMax) {
+double linearMap(
+    double d, double dMin, double dMax, double sMin, double sMax) {
   final span = (dMax - dMin).abs() < 1e-12 ? 1.0 : (dMax - dMin);
   return sMin + (d - dMin) / span * (sMax - sMin);
-}
-
-/// اندازهٔ متن mono 11sp — خالص با TextPainter (سند ۰۶ §2.3).
-double _measureMono(String text) {
-  final tp = TextPainter(
-    text: TextSpan(
-      text: text,
-      style: const TextStyle(
-        fontFamily: 'JetBrainsMono',
-        fontSize: 11,
-        height: 1.0,
-      ),
-    ),
-    textDirection: TextDirection.ltr,
-  )..layout();
-  return tp.width;
 }
 
 // ---------------------------------------------------------------------------

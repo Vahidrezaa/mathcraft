@@ -44,15 +44,16 @@ pub mod ticks;
 
 /// نسخهٔ قرارداد رسم (روی DTO در `mc_ffi::api` تعریف می‌شود؛ اینجا فقط
 /// مرجع مفهومی) — با هر تغییر شکاندهٔ DTO باید بالا برود. v1 = پل P0؛
-/// v2 = فریز P3-a (رنگ معنایی/دقیق، تیک‌ها، Area/Fill/ErrorBar، …).
-pub const PLOT_CONTRACT_VERSION: u32 = 2;
+/// v2 = فریز P3-a (رنگ معنایی/دقیق، تیک‌ها، Area/Fill/ErrorBar، …)؛ v3 = تسک ۵۹
+/// (ظاهر متلب: تیک‌های tickaligned دقیق، کادر/شبکهٔ فرعی، فونت محور، سبک برچسب‌ها).
+pub const PLOT_CONTRACT_VERSION: u32 = 3;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn contract_version_is_two_after_p3a_freeze() {
-        assert_eq!(PLOT_CONTRACT_VERSION, 2);
+    fn contract_version_is_three_after_task59() {
+        assert_eq!(PLOT_CONTRACT_VERSION, 3);
     }
 }

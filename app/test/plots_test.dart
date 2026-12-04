@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' as frb;
 
 import 'package:mathcraft/core/cds/cds_tokens.dart';
 import 'package:mathcraft/core/icons/craft_icons.dart';
@@ -11,6 +12,7 @@ import 'package:mathcraft/core/rust/engine_provider.dart';
 import 'package:mathcraft/features/plots/plot_format.dart';
 import 'package:mathcraft/features/plots/plot_geometry.dart';
 import 'package:mathcraft/features/plots/plot_palette.dart';
+import 'package:mathcraft/features/plots/plot_ticks.dart';
 import 'package:mathcraft/features/plots/plot_view.dart';
 import 'package:mathcraft/features/plots/plots_page.dart';
 import 'package:mathcraft/l10n/app_localizations.dart';
@@ -20,6 +22,46 @@ import 'package:mathcraft/state/plots_state.dart';
 /// تست‌های نمایشگر نمودار (P3-a گام 3.4 — سند ۰۶ §7.3):
 /// واحدهای خالص (فرمت g4 آینهٔ Rust، پالت، هندسه، snap) + ویجت با موتور
 /// ساختگی همان الگوی console_demo_test (سند ۰۸ بخش ۶).
+
+/// سازندهٔ `api.Axes2D` با پیش‌فرض‌های متلب از قرارداد v4 (تسک ۵۹) — فیلدهای
+/// اجباری تازه را یک‌جا می‌دهد تا لیترال‌های تست کوتاه بمانند.
+api.Axes2D v4Axes({
+  bool grid = false,
+  bool equalAspect = false,
+  bool visible = true,
+  bool boxOn = false,
+  bool square = false,
+  api.Limits xLimits = const api.Limits(min: 0, max: 1),
+  api.Limits yLimits = const api.Limits(min: 0, max: 1),
+  List<api.Tick> xTicks = const [],
+  List<api.Tick> yTicks = const [],
+  bool xTicksAuto = true,
+  bool yTicksAuto = true,
+}) =>
+    api.Axes2D(
+      grid: grid,
+      equalAspect: equalAspect,
+      logX: false,
+      logY: false,
+      visible: visible,
+      xLimits: xLimits,
+      yLimits: yLimits,
+      xTicks: xTicks,
+      yTicks: yTicks,
+      gridMinor: false,
+      boxOn: boxOn,
+      square: square,
+      xMinorTicks: Float64List(0),
+      yMinorTicks: Float64List(0),
+      xTicksAuto: xTicksAuto,
+      yTicksAuto: yTicksAuto,
+      fontSize: 10,
+      axesLineWidth: 0.5,
+      titleStyle: const api.LabelStyle(italic: false),
+      xlabelStyle: const api.LabelStyle(italic: false),
+      ylabelStyle: const api.LabelStyle(italic: false),
+      texts: const [],
+    );
 
 // ---------- فرمت %.4g — جدول هم‌ارز با Rust ticks.rs ----------
 
@@ -60,15 +102,15 @@ void main() {
   });
 
   group('palette resolution (two-layer contract)', () {
-    test('palette token resolves to CDS swatch', () {
+    test('palette token resolves to the MATLAB ColorOrder', () {
       expect(
         resolvePlotColor(const api.PlotColor_Palette(3)),
-        CdsColors.plotPalette[3],
+        matlabColorOrder[3],
       );
-      // سیکل محافظت‌شده — ایندکس خارج 0..7 clamp می‌شود
+      // سیکل مثل متلب — ایندکس ۹ ≡ ۲ (پیمانهٔ ۷ رنگ)
       expect(
         resolvePlotColor(const api.PlotColor_Palette(9)),
-        CdsColors.plotPalette[7],
+        matlabColorOrder[2],
       );
     });
 
@@ -115,12 +157,8 @@ void main() {
     api.Axes2D axes({
       List<double> xTicks = const [1, 2, 3],
     }) =>
-        api.Axes2D(
+        v4Axes(
           grid: true,
-          equalAspect: false,
-          logX: false,
-          logY: false,
-          visible: true,
           xLimits: const api.Limits(min: 1, max: 3),
           yLimits: const api.Limits(min: 0, max: 3),
           xTicks: [
@@ -139,7 +177,8 @@ void main() {
       );
       expect(cell, isA<LineCellData>());
       final line = cell! as LineCellData;
-      expect(line.series.single.color, CdsColors.plotPalette[2]);
+      // رنگ سری = ColorOrder متلب (نه پالت تم تاریک)
+      expect(line.series.single.color, matlabColorOrder[2]);
       expect(line.crosshairSeries, hasLength(1));
       expect(line.axes.xLimits, (1.0, 3.0));
     });
@@ -232,14 +271,18 @@ void main() {
           ),
         );
 
-    test('generates nice 1-2-5 ticks for the home viewport', () {
+    test('home view without engine ticks uses the MATLAB tick step', () {
       final cell = line();
       final layout =
           CellLayout.build(cell, const Size(320, 240), PlotViewport.home(cell.axes));
-      // y: بازهٔ [-1,1] و ۳ تیک هدف → گام ۱ → [-1, 0, 1]
-      expect(layout.yTickYs.map((t) => t.$1.label).toList(), ['-1', '0', '1']);
-      // x: بازهٔ [0,10] و ۴ تیک هدف → گام ۵ → [0, 5, 10]
-      expect(layout.xTickXs.map((t) => t.$1.label).toList(), ['0', '5', '10']);
+      // y: (1-(-1))/5 = 0.4 → magform 4×10⁻¹ < √50 → گام ۰٫۵
+      expect(layout.yTickYs.map((t) => t.$1.label).toList(),
+          ['-1', '-0.5', '0', '0.5', '1']);
+      // x: 10/5 = 2 → 2 < √10 → گام ۲
+      expect(layout.xTickXs.map((t) => t.$1.label).toList(),
+          ['0', '2', '4', '6', '8', '10']);
+      // ۴ تیک فرعی بین هر دو اصلی
+      expect(layout.xMinorXs, hasLength(5 * 4));
       expect(layout.plotRect.left, greaterThan(8));
     });
 
@@ -248,11 +291,12 @@ void main() {
       final zoomed = const PlotViewport(
           xMin: 0, xMax: 1, yMin: -1, yMax: 1);
       final layout = CellLayout.build(cell, const Size(320, 240), zoomed);
-      // دید به [0,1] → گام ۰.۵ → برچسب‌های جدید، نه تیک‌های ثابت خانه
+      // دید به [0,1] → 1/5 = 0.2 → گام ۰٫۲ → برچسب‌های جدید، نه تیک‌های خانه
       expect(
         layout.xTickXs.map((t) => t.$1.label).toList(),
-        ['0', '0.5', '1'],
+        ['0', '0.2', '0.4', '0.6', '0.8', '1'],
       );
+      expect(layout.atHome, isFalse);
     });
 
     test('mapping and inverse roundtrip on current viewport', () {
@@ -322,6 +366,9 @@ void main() {
             visible: true,
             xTicks: xt,
             yTicks: yt,
+            // تیک دستی: زوم آن را بازتولید نمی‌کند (پارتی متلب)
+            xTicksAuto: xt.isEmpty,
+            yTicksAuto: yt.isEmpty,
           ),
         );
 
@@ -377,65 +424,128 @@ void main() {
     });
   });
 
-  group('nice ticks (mirror of crates/mc-plot/src/ticks.rs)', () {
-    test('nice_step follows 1-2-5 ladder', () {
-      expect(niceStep(0.3), 0.5);
-      expect(niceStep(0.7), 1.0);
-      expect(niceStep(1.1), 2.0);
-      expect(niceStep(3.0), 5.0);
-      expect(niceStep(6.0), 10.0);
-      expect(niceStep(17.0), 20.0);
-      // ورودی غیرمثبت → ۱ (دفاعی)
-      expect(niceStep(0.0), 1.0);
-      expect(niceStep(-3.0), 1.0);
+  group('auto ticks at home view come from the engine (v4)', () {
+    LineCellData cellWithEngineTicks() => LineCellData(
+          series: [
+            SeriesGeom(
+              id: 1,
+              x: const [0, 2, 4],
+              y: const [-1, 0, 1],
+              color: matlabColorOrder[0],
+              width: 0.5,
+              dash: null,
+            ),
+          ],
+          axes: AxesData(
+            title: null,
+            xlabel: null,
+            ylabel: null,
+            grid: false,
+            xLimits: (0, 4),
+            yLimits: (-1, 1),
+            equalAspect: false,
+            logX: false,
+            logY: false,
+            visible: true,
+            // موتور (اوراکل Octave) تیک و فرعی را فرستاده — رندرر عیناً می‌کشد
+            xTicks: const [
+              api.Tick(position: 0, label: '0'),
+              api.Tick(position: 2, label: '2'),
+              api.Tick(position: 4, label: '4'),
+            ],
+            yTicks: const [],
+            xMinorTicks: const [0.4, 0.8, 1.2, 1.6],
+            xExponent: 4,
+          ),
+        );
+
+    test('engine ticks/minors/exponent are used verbatim at home', () {
+      final cell = cellWithEngineTicks();
+      final layout = CellLayout.build(
+          cell, const Size(320, 240), PlotViewport.home(cell.axes));
+      expect(layout.xTickXs.map((t) => t.$1.label).toList(), ['0', '2', '4']);
+      expect(layout.xMinorXs, hasLength(4));
+      expect(layout.xExponent, 4);
+      expect(layout.atHome, isTrue);
+      // y خودکار و خالی از موتور → الگوریتم متلب
+      expect(layout.yTickYs.map((t) => t.$1.label).toList(),
+          ['-1', '-0.5', '0', '0.5', '1']);
     });
 
-    test('linear_ticks cover unit interval', () {
-      final t = linearTicks(0.0, 1.0, 8);
-      expect(t.first, 0.0);
-      expect(t.last, 1.0);
-      expect(t.length, inInclusiveRange(5, 9), reason: 'got $t');
-      for (var i = 1; i < t.length; i++) {
-        expect(t[i], greaterThan(t[i - 1]));
-      }
-    });
-
-    test('linear_ticks degenerate ranges return single', () {
-      expect(linearTicks(2.0, 2.0, 8), [2.0]);
-      expect(linearTicks(5.0, 1.0, 8), [5.0]);
-    });
-
-    test('log_ticks major decades with tex labels', () {
-      final t = logTicks(0.01, 100.0);
+    test('zoom regenerates automatic ticks and drops the home exponent', () {
+      final cell = cellWithEngineTicks();
+      final zoomed = const PlotViewport(xMin: 0, xMax: 1, yMin: -1, yMax: 1);
+      final layout = CellLayout.build(cell, const Size(320, 240), zoomed);
       expect(
-        t.map((x) => x.label).toList(),
+        layout.xTickXs.map((t) => t.$1.label).toList(),
+        ['0', '0.2', '0.4', '0.6', '0.8', '1'],
+      );
+      expect(layout.xExponent, isNull);
+    });
+  });
+
+  group('MATLAB ticks (mirror of crates/mc-plot/src/ticks.rs)', () {
+    test('calcTickSep follows the magform ladder (√2 / √10 / √50)', () {
+      // (hi-lo)/5 = 0.4 → 4×10⁻¹ < √50 → 5×10⁻¹
+      expect(calcTickSep(0.0, 2.0), 0.5);
+      // 2 < √10 → 2
+      expect(calcTickSep(0.0, 10.0), 2.0);
+      // 7 < √50 → 5
+      expect(calcTickSep(0.0, 35.0), 5.0);
+      // 1.4×10 < √2×10 → 10
+      expect(calcTickSep(0.0, 70.0), 10.0);
+    });
+
+    test('scaleForLimits keeps the bounds and only inner major ticks', () {
+      // تست خودِ Octave (bug #45356): xlim([4.75 8.5]) → تیک‌های 5..8
+      final s = scaleForLimits((4.75, 8.5), log: false);
+      expect(s.limits, (4.75, 8.5));
+      expect([for (final t in s.major) t.label], ['5', '6', '7', '8']);
+      final fine = scaleForLimits((0.0, 0.1), log: false);
+      expect(
+        [for (final t in fine.major) t.label],
+        ['0', '0.02', '0.04', '0.06', '0.08', '0.1'],
+      );
+    });
+
+    test('minor ticks sit between majors and run up to the limits', () {
+      final s = scaleForLimits((-1.0, 11.0), log: false);
+      expect([for (final t in s.major) t.position], [0, 2, 4, 6, 8, 10]);
+      expect(s.minor.first, closeTo(-0.8, 1e-9));
+      expect(s.minor, contains(closeTo(0.4, 1e-9)));
+      expect(s.minor.last, closeTo(10.8, 1e-9));
+    });
+
+    test('log scale uses decades with TeX labels; sub-decade → minors', () {
+      final s = scaleForLimits((0.01, 100.0), log: true);
+      expect(
+        [for (final t in s.major) t.label],
         ['10^{-2}', '10^{-1}', '10^{0}', '10^{1}', '10^{2}'],
       );
-      expect(t[0].position, 0.01);
-      expect(t[4].position, 100.0);
+      expect(s.minor, hasLength(8 * 4));
+      final sub = scaleForLimits((2.0, 8.0), log: true);
+      expect(sub.major, isEmpty);
+      expect(sub.minor, containsAll([3, 4, 5, 6, 7]));
     });
 
-    test('log_ticks narrow range falls back to minors', () {
-      final t = logTicks(2.0, 8.0);
-      expect(t.every((x) => x.label == null), isTrue, reason: 'all minor: $t');
-      expect(t.any((x) => x.position == 3.0), isTrue);
-      expect(t.any((x) => x.position == 5.0), isTrue);
-      expect(logTicks(-1.0, 10.0), isEmpty);
+    test('exponent is pulled out only at ≥10⁴ or <10⁻⁴ (MATLAB rule)', () {
+      final big = scaleForLimits((0.0, 2e4), log: false);
+      expect(big.exponent, 4);
+      expect([for (final t in big.major) t.label],
+          ['0', '0.5', '1', '1.5', '2']);
+      final mid = scaleForLimits((0.0, 8e3), log: false);
+      expect(mid.exponent, isNull);
+      expect([for (final t in mid.major) t.label],
+          ['0', '2000', '4000', '6000', '8000']);
     });
 
-    test('axis_ticks dispatches by log flag', () {
-      final lin = axisTicks(0.0, 10.0, false, 8);
-      expect(lin.every((t) => t.label != null), isTrue);
-      expect(lin[0].label, '0');
-      final lg = axisTicks(1.0, 1000.0, true, 8);
-      expect(lg, hasLength(4)); // 10^0..10^3
-    });
-
-    test('tick_count_for adapts to pixel span', () {
-      expect(tickCountFor(60), 1.clamp(3, 10)); // کمینهٔ ۳
-      expect(tickCountFor(60), 3);
-      expect(tickCountFor(280), 5);
-      expect(tickCountFor(1200), 10); // سقف
+    test('formatShort uses five significant digits', () {
+      expect(formatShort(0.1 + 0.2), '0.3');
+      expect(formatShort(123.456), '123.46');
+      expect(formatShort(12345.678), '12346');
+      expect(formatShort(3.141592653589793), '3.1416');
+      expect(formatShort(-0.0), '0');
+      expect(formatShort(100.0), '100');
     });
   });
 
@@ -449,19 +559,33 @@ void main() {
       expect(z.xMax, closeTo(4.75, 1e-12));
       expect(z.yMin, closeTo(-0.25, 1e-12));
       expect(z.yMax, closeTo(0.25, 1e-12));
-      // و وارون: دادهٔ زیر «انگشت» (پیکسل ثابت) در layout جدید همان
-      // focal است. با زوم y هم برچسب‌های y و حاشیهٔ چپ عوض می‌شود و
-      // نقطهٔ پیکسلی می‌لغزد (رفتار متلب هم همین است) — پس ناوردایی را
-      // با دیدی که فقط x آن زوم شده (حاشیهٔ پایدار) می‌سنجیم
-      final cell = _lineCell();
-      final xZoom = const PlotViewport(
-          xMin: 2.25, xMax: 4.75, yMin: -1, yMax: 1);
-      final before = CellLayout.build(cell, const Size(320, 240), home);
-      final after = CellLayout.build(cell, const Size(320, 240), xZoom);
+      // و وارون: با یک جعبهٔ رسم ثابت، دادهٔ زیر «انگشت» (پیکسل ثابت) در
+      // دید زوم‌شده همان focal است. سیاست متلب: حاشیه‌ها از پهنای برچسب‌های
+      // دید جاری ساخته می‌شوند (PositionConstraint = outerposition)، پس با
+      // عوض‌شدن برچسب‌ها جعبه چند پیکسل جابه‌جا می‌شود — ناوردایی مپینگ را
+      // با layout هم‌مبنا می‌سنجیم.
+      CellLayout sameBox(PlotViewport v) => CellLayout(
+            plotRect: const Rect.fromLTWH(40, 20, 200, 160),
+            xTickXs: const [],
+            yTickYs: const [],
+            xGridXs: const [],
+            yGridYs: const [],
+            viewport: v,
+          );
+      final before = sameBox(home);
+      final after = sameBox(z);
       final fingerPx = before.dataToScreen(3.0, 0.0);
       final (fx, fy) = after.screenToData(fingerPx);
       expect(fx, closeTo(3.0, 1e-6));
       expect(fy, closeTo(0.0, 1e-6));
+      // با layout واقعی: دید زوم‌شده تیک‌های تازه دارد و دیگر خانه نیست
+      final zoomed =
+          CellLayout.build(_lineCell(), const Size(320, 240), z);
+      expect(zoomed.atHome, isFalse);
+      expect(
+        [for (final t in zoomed.xTickXs) t.$1.label],
+        ['2.5', '3', '3.5', '4', '4.5'],
+      );
     });
 
     test('zoomAt guards invalid factor', () {
@@ -584,8 +708,9 @@ void main() {
   });
 
   group('plots state (pull/push/merge)', () {
-    api.PlotFigure fig(int id) => api.PlotFigure(
+    api.PlotFigure fig(int id, {int? touch}) => api.PlotFigure(
           figureId: BigInt.from(id),
+          touchSeq: BigInt.from(touch ?? id),
           spec: api.PlotSpec_Line2D(
             series: [
               api.Series2D(
@@ -601,17 +726,7 @@ void main() {
                 ),
               ),
             ],
-            axes: api.Axes2D(
-              grid: false,
-              equalAspect: false,
-              logX: false,
-              logY: false,
-              visible: true,
-              xLimits: const api.Limits(min: 0, max: 1),
-              yLimits: const api.Limits(min: 0, max: 1),
-              xTicks: const [],
-              yTicks: const [],
-            ),
+            axes: v4Axes(),
             legend: null,
           ),
         );
@@ -639,6 +754,39 @@ void main() {
       notifier.applyResult([fig(1)]);
       notifier.applyResult(const []);
       expect(container.read(plotsProvider).figures, hasLength(1));
+    });
+
+    test('applyEvalResult removes closed figures (close / close all)', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(plotsProvider.notifier);
+      notifier.applyResult([fig(1), fig(2), fig(3)]);
+      notifier.applyEvalResult(
+        api.EvalResult(
+          jobId: BigInt.from(7),
+          consoleEvents: const [],
+          plots: const [],
+          closedFigures: frb.Uint64List.fromList([1, 3]),
+          workspaceDelta: const api.WorkspaceDelta(changed: []),
+          status: api.JobStatus.done,
+          durationMs: BigInt.one,
+          filesWritten: const [],
+        ),
+      );
+      expect(
+        container.read(plotsProvider).figures.map((f) => f.figureId),
+        [BigInt.two],
+      );
+    });
+
+    test('latestFigureId follows touchSeq, not list order', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(plotsProvider.notifier);
+      notifier.applyResult([fig(1, touch: 9), fig(2, touch: 4)]);
+      expect(container.read(plotsProvider).latestFigureId, BigInt.one);
+      notifier.applyResult([fig(2, touch: 10)]);
+      expect(container.read(plotsProvider).latestFigureId, BigInt.two);
     });
   });
 
@@ -790,22 +938,13 @@ void main() {
       await tester.pumpWidget(_Harness([
         api.PlotFigure(
           figureId: BigInt.from(3),
+          touchSeq: BigInt.from(3),
           spec: api.PlotSpec_Quiver(
             x: Float64List.fromList([0, 1]),
             y: Float64List.fromList([0, 1]),
             u: Float64List.fromList([1, 1]),
             v: Float64List.fromList([0, 1]),
-            axes: api.Axes2D(
-              grid: false,
-              equalAspect: false,
-              logX: false,
-              logY: false,
-              visible: true,
-              xLimits: const api.Limits(min: 0, max: 1),
-              yLimits: const api.Limits(min: 0, max: 1),
-              xTicks: const [],
-              yTicks: const [],
-            ),
+            axes: v4Axes(),
           ),
         ),
       ]));
@@ -863,6 +1002,7 @@ Widget _plotViewHarness(PlotCellData cell) => MaterialApp(
 
 api.PlotFigure _lineFigure() => api.PlotFigure(
       figureId: BigInt.one,
+      touchSeq: BigInt.one,
       spec: api.PlotSpec_Line2D(
         series: [
           api.Series2D(
@@ -878,15 +1018,8 @@ api.PlotFigure _lineFigure() => api.PlotFigure(
             ),
           ),
         ],
-        axes: api.Axes2D(
-          title: 'T',
-          xlabel: 'x',
-          ylabel: 'y',
+        axes: v4Axes(
           grid: true,
-          equalAspect: false,
-          logX: false,
-          logY: false,
-          visible: true,
           xLimits: const api.Limits(min: 0, max: 2),
           yLimits: const api.Limits(min: 0, max: 1),
           xTicks: const [
@@ -918,6 +1051,7 @@ api.Axes3D _axes3d() => api.Axes3D(
 
 api.PlotFigure _surfaceFigure() => api.PlotFigure(
       figureId: BigInt.two,
+      touchSeq: BigInt.two,
       spec: api.PlotSpec_Surface(
         x: Float64List.fromList([0, 1]),
         y: Float64List.fromList([0, 1]),
@@ -955,6 +1089,7 @@ class _FakeEngine implements EngineClient {
         jobId: BigInt.one,
         consoleEvents: const [],
         plots: const [],
+        closedFigures: frb.Uint64List(0),
         workspaceDelta: const api.WorkspaceDelta(changed: []),
         status: api.JobStatus.done,
         durationMs: BigInt.one,

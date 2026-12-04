@@ -4,6 +4,7 @@ import 'dart:convert' show utf8;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' as frb;
 import 'package:mathcraft/app.dart';
 import 'package:mathcraft/core/io/mathcraft_dir.dart';
 import 'package:mathcraft/core/rust/engine_client.dart';
@@ -83,6 +84,7 @@ class _RecordingEngine implements EngineClient {
   }
 
   EvalResult _result(String code) => EvalResult(
+    closedFigures: frb.Uint64List(0),
         jobId: BigInt.from(1),
         consoleEvents: const [],
         plots: const [],

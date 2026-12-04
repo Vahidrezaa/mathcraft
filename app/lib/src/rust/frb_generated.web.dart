@@ -46,6 +46,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Axes3D dco_decode_box_autoadd_axes_3_d(dynamic raw);
 
   @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
+
+  @protected
   ErrorBand dco_decode_box_autoadd_error_band(dynamic raw);
 
   @protected
@@ -53,6 +56,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double dco_decode_box_autoadd_f_32(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
   Legend dco_decode_box_autoadd_legend(dynamic raw);
@@ -65,6 +71,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   McError dco_decode_box_autoadd_mc_error(dynamic raw);
+
+  @protected
+  PlotColor dco_decode_box_autoadd_plot_color(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
@@ -97,6 +109,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileWrite dco_decode_file_write(dynamic raw);
 
   @protected
+  HAlign dco_decode_h_align(dynamic raw);
+
+  @protected
   HistNorm dco_decode_hist_norm(dynamic raw);
 
   @protected
@@ -104,6 +119,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   JobStatus dco_decode_job_status(dynamic raw);
+
+  @protected
+  LabelStyle dco_decode_label_style(dynamic raw);
 
   @protected
   Legend dco_decode_legend(dynamic raw);
@@ -148,6 +166,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
+  Uint64List dco_decode_list_prim_u_64_strict(dynamic raw);
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
@@ -161,6 +182,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<SubplotCell> dco_decode_list_subplot_cell(dynamic raw);
+
+  @protected
+  List<TextAnnotation> dco_decode_list_text_annotation(dynamic raw);
 
   @protected
   List<Tick> dco_decode_list_tick(dynamic raw);
@@ -181,10 +205,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
   ErrorBand? dco_decode_opt_box_autoadd_error_band(dynamic raw);
 
   @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
 
   @protected
   Legend? dco_decode_opt_box_autoadd_legend(dynamic raw);
@@ -194,6 +224,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   McError? dco_decode_opt_box_autoadd_mc_error(dynamic raw);
+
+  @protected
+  PlotColor? dco_decode_opt_box_autoadd_plot_color(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
@@ -226,6 +262,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SubplotCell dco_decode_subplot_cell(dynamic raw);
 
   @protected
+  TextAnnotation dco_decode_text_annotation(dynamic raw);
+
+  @protected
   Tick dco_decode_tick(dynamic raw);
 
   @protected
@@ -242,6 +281,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
+
+  @protected
+  VAlign dco_decode_v_align(dynamic raw);
 
   @protected
   VarSummary dco_decode_var_summary(dynamic raw);
@@ -278,6 +320,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Axes3D sse_decode_box_autoadd_axes_3_d(SseDeserializer deserializer);
 
   @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   ErrorBand sse_decode_box_autoadd_error_band(SseDeserializer deserializer);
 
   @protected
@@ -285,6 +330,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
   Legend sse_decode_box_autoadd_legend(SseDeserializer deserializer);
@@ -297,6 +345,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   McError sse_decode_box_autoadd_mc_error(SseDeserializer deserializer);
+
+  @protected
+  PlotColor sse_decode_box_autoadd_plot_color(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
@@ -329,6 +383,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileWrite sse_decode_file_write(SseDeserializer deserializer);
 
   @protected
+  HAlign sse_decode_h_align(SseDeserializer deserializer);
+
+  @protected
   HistNorm sse_decode_hist_norm(SseDeserializer deserializer);
 
   @protected
@@ -336,6 +393,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   JobStatus sse_decode_job_status(SseDeserializer deserializer);
+
+  @protected
+  LabelStyle sse_decode_label_style(SseDeserializer deserializer);
 
   @protected
   Legend sse_decode_legend(SseDeserializer deserializer);
@@ -384,6 +444,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
+  Uint64List sse_decode_list_prim_u_64_strict(SseDeserializer deserializer);
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
@@ -397,6 +460,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<SubplotCell> sse_decode_list_subplot_cell(SseDeserializer deserializer);
+
+  @protected
+  List<TextAnnotation> sse_decode_list_text_annotation(
+      SseDeserializer deserializer);
 
   @protected
   List<Tick> sse_decode_list_tick(SseDeserializer deserializer);
@@ -417,11 +484,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   ErrorBand? sse_decode_opt_box_autoadd_error_band(
       SseDeserializer deserializer);
 
   @protected
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
   Legend? sse_decode_opt_box_autoadd_legend(SseDeserializer deserializer);
@@ -431,6 +504,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   McError? sse_decode_opt_box_autoadd_mc_error(SseDeserializer deserializer);
+
+  @protected
+  PlotColor? sse_decode_opt_box_autoadd_plot_color(
+      SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
@@ -463,6 +543,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SubplotCell sse_decode_subplot_cell(SseDeserializer deserializer);
 
   @protected
+  TextAnnotation sse_decode_text_annotation(SseDeserializer deserializer);
+
+  @protected
   Tick sse_decode_tick(SseDeserializer deserializer);
 
   @protected
@@ -479,6 +562,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
+
+  @protected
+  VAlign sse_decode_v_align(SseDeserializer deserializer);
 
   @protected
   VarSummary sse_decode_var_summary(SseDeserializer deserializer);
@@ -516,6 +602,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_axes_3_d(Axes3D self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_error_band(
       ErrorBand self, SseSerializer serializer);
 
@@ -525,6 +614,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_legend(Legend self, SseSerializer serializer);
@@ -538,6 +630,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_mc_error(McError self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_plot_color(
+      PlotColor self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
@@ -571,6 +670,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_file_write(FileWrite self, SseSerializer serializer);
 
   @protected
+  void sse_encode_h_align(HAlign self, SseSerializer serializer);
+
+  @protected
   void sse_encode_hist_norm(HistNorm self, SseSerializer serializer);
 
   @protected
@@ -578,6 +680,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_job_status(JobStatus self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_label_style(LabelStyle self, SseSerializer serializer);
 
   @protected
   void sse_encode_legend(Legend self, SseSerializer serializer);
@@ -632,6 +737,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       Uint32List self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_prim_u_64_strict(
+      Uint64List self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
@@ -649,6 +758,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_subplot_cell(
       List<SubplotCell> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_text_annotation(
+      List<TextAnnotation> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_tick(List<Tick> self, SseSerializer serializer);
@@ -671,11 +784,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_error_band(
       ErrorBand? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_legend(
@@ -688,6 +807,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_mc_error(
       McError? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_plot_color(
+      PlotColor? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
@@ -721,6 +847,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_subplot_cell(SubplotCell self, SseSerializer serializer);
 
   @protected
+  void sse_encode_text_annotation(
+      TextAnnotation self, SseSerializer serializer);
+
+  @protected
   void sse_encode_tick(Tick self, SseSerializer serializer);
 
   @protected
@@ -737,6 +867,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_v_align(VAlign self, SseSerializer serializer);
 
   @protected
   void sse_encode_var_summary(VarSummary self, SseSerializer serializer);

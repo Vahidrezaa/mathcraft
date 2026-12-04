@@ -1293,91 +1293,104 @@ fn bi_polarplot(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
 
 fn bi_errorbar(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     // errorbar(y, e) | errorbar(x, y, e) | errorbar(x, y, yneg, ypos)
-    // | errorbar(x, y, xneg, xpos, yneg, ypos)
-    let (x, ycols, _) = xy_args(args, "errorbar", line, col)?;
-    if ycols.len() != 1 {
+    // | errorbar(x, y, xneg, xpos, yneg, ypos)   [+ LineSpec + Name, Value مثل plot]
+    // بخش عددی = آرگومان‌های عددیِ ابتدای فراخوانی؛ بقیه استایل.
+    // هر ستون y یک سری است (مثل متلب)؛ نوارها بردار (همان برای همهٔ ستون‌ها)
+    // یا ماتریس هم‌شکل y.
+    const NAME: &str = "errorbar";
+    const FORMS_EN: &str =
+        "errorbar: supported forms are (y,e), (x,y,e), (x,y,yneg,ypos), (x,y,xneg,xpos,yneg,ypos).";
+    const FORMS_FA: &str =
+        "errorbar: شکل‌های مجاز: (y,e) و (x,y,e) و (x,y,yneg,ypos) و (x,y,xneg,xpos,yneg,ypos).";
+    let num = args.iter().take_while(|v| is_numeric(v)).count();
+    let style = style_from_trailing(args, num, NAME, line, col)?.style;
+    let (x_src, y_src, bands): (Option<&Value>, &Value, &[Value]) = match &args[..num] {
+        [y, e] => (None, y, std::slice::from_ref(e)),
+        [x, y, rest @ ..] => (Some(x), y, rest),
+        _ => return Err(perr(line, col, FORMS_EN.into(), FORMS_FA.into())),
+    };
+    let ycols = columns_of(y_src, NAME, line, col)?;
+    let n = ycols.first().map_or(0, Vec::len);
+    let x = match x_src {
+        Some(xv) => numeric_vec(xv, NAME, line, col)?,
+        None => (1..=n).map(|k| k as f64).collect(),
+    };
+    if !x.is_empty() && x.len() != n {
         return Err(perr(
             line,
             col,
-            "errorbar: a single y vector is supported (one call per series).".into(),
-            "errorbar: یک بردار y در هر فراخوانی پشتیبانی می‌شود.".into(),
+            format!(
+                "errorbar: x has {} points but y has {} — lengths must match.",
+                x.len(),
+                n
+            ),
+            format!(
+                "errorbar: طول x برابر {} است ولی y برابر {} — باید یکی باشند.",
+                x.len(),
+                n
+            ),
         ));
     }
-    let y = ycols.into_iter().next().unwrap_or_default();
-    let n = y.len();
-    let x = x_or_default(&x, n);
-    let (x_err, y_err): (Option<ErrBand>, Option<ErrBand>) = match args.len() {
-        2 | 3 => {
-            // (y, e) یا (x, y, e): متقارن y
-            let e = numeric_vec(&args[args.len() - 1], "errorbar", line, col)?;
-            if e.len() == n && e.iter().all(|v| v.is_finite() && *v >= 0.0) {
-                (
-                    None,
-                    Some(ErrBand {
-                        neg: e.clone(),
-                        pos: e,
-                    }),
-                )
-            } else {
-                return Err(perr(
-                    line,
-                    col,
-                    "errorbar: error lengths must be >= 0 and match the data length.".into(),
-                    "errorbar: طول‌های خطا باید ≥ 0 و هم‌طول داده باشند.".into(),
-                ));
-            }
-        }
-        4 => {
-            // (x, y, yneg, ypos)
-            let neg = numeric_vec(&args[2], "errorbar", line, col)?;
-            let pos = numeric_vec(&args[3], "errorbar", line, col)?;
-            if neg.len() == n && pos.len() == n {
-                (None, Some(ErrBand { neg, pos }))
-            } else {
-                return Err(perr(
-                    line,
-                    col,
-                    "errorbar: error vectors must match the data length.".into(),
-                    "errorbar: وکتورهای خطا باید هم‌طول داده باشند.".into(),
-                ));
-            }
-        }
-        6 => {
-            let xn = numeric_vec(&args[2], "errorbar", line, col)?;
-            let xp = numeric_vec(&args[3], "errorbar", line, col)?;
-            let yn = numeric_vec(&args[4], "errorbar", line, col)?;
-            let yp = numeric_vec(&args[5], "errorbar", line, col)?;
-            if xn.len() == n && xp.len() == n && yn.len() == n && yp.len() == n {
-                (
-                    Some(ErrBand { neg: xn, pos: xp }),
-                    Some(ErrBand { neg: yn, pos: yp }),
-                )
-            } else {
-                return Err(perr(
-                    line,
-                    col,
-                    "errorbar: error vectors must match the data length.".into(),
-                    "errorbar: وکتورهای خطا باید هم‌طول داده باشند.".into(),
-                ));
-            }
-        }
-        _ => {
+    // یک آرگومان نوار → یک بردار برای هر ستون y
+    let per_column = |v: &Value| -> Result<Vec<Vec<f64>>, McError> {
+        let cols = columns_of(v, NAME, line, col)?;
+        Ok(if cols.len() == 1 && ycols.len() > 1 {
+            vec![cols[0].clone(); ycols.len()]
+        } else {
+            cols
+        })
+    };
+    // جفت (neg, pos) برای هر ستون — متناهی، ≥ ۰ و هم‌طول داده (متلب هم رد می‌کند)
+    let pair = |neg: &Value, pos: &Value| -> Result<Vec<ErrBand>, McError> {
+        let (neg, pos) = (per_column(neg)?, per_column(pos)?);
+        let shape_ok = neg.len() == ycols.len() && pos.len() == ycols.len();
+        let values_ok = shape_ok
+            && (0..ycols.len()).all(|c| {
+                neg[c].len() == ycols[c].len()
+                    && pos[c].len() == ycols[c].len()
+                    && neg[c]
+                        .iter()
+                        .chain(&pos[c])
+                        .all(|v| v.is_finite() && *v >= 0.0)
+            });
+        if !values_ok {
             return Err(perr(
                 line,
                 col,
-                "errorbar: supported forms are (y,e), (x,y,e), (x,y,yneg,ypos), (x,y,xneg,xpos,yneg,ypos).".into(),
-                "errorbar: شکل‌های مجاز: (y,e) و (x,y,e) و (x,y,yneg,ypos) و (x,y,xneg,xpos,yneg,ypos).".into(),
+                "errorbar: error vectors must be finite, >= 0 and match the data length.".into(),
+                "errorbar: وکتورهای خطا باید متناهی، ≥ ۰ و هم‌طول داده باشند.".into(),
             ));
         }
+        Ok((0..ycols.len())
+            .map(|c| ErrBand {
+                neg: neg[c].clone(),
+                pos: pos[c].clone(),
+            })
+            .collect())
     };
-    session::emit(PlotOp::ErrorBar {
-        series: vec![mc_plot::spec::ErrorPair {
-            data: SeriesData { x, y },
-            x_err,
-            y_err,
-            style: StyleSpec::default(),
-        }],
-    });
+    let (y_err, x_err): (Vec<ErrBand>, Option<Vec<ErrBand>>) = match bands {
+        // (y, e) / (x, y, e): خطای قرینهٔ y
+        [e] => (pair(e, e)?, None),
+        // (x, y, yneg, ypos)
+        [yn, yp] => (pair(yn, yp)?, None),
+        // (x, y, xneg, xpos, yneg, ypos)
+        [xn, xp, yn, yp] => (pair(yn, yp)?, Some(pair(xn, xp)?)),
+        _ => return Err(perr(line, col, FORMS_EN.into(), FORMS_FA.into())),
+    };
+    let series = ycols
+        .iter()
+        .enumerate()
+        .map(|(c, y)| mc_plot::spec::ErrorPair {
+            data: SeriesData {
+                x: x.clone(),
+                y: y.clone(),
+            },
+            x_err: x_err.as_ref().map(|b| b[c].clone()),
+            y_err: Some(y_err[c].clone()),
+            style: style.clone(),
+        })
+        .collect();
+    session::emit(PlotOp::ErrorBar { series });
     Ok(())
 }
 
@@ -1483,7 +1496,7 @@ fn bi_legend(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     // `legend off` / `legend hide` → خاموش (پارتی متلب)
     if args.len() == 1 {
         if let Value::Char(s) = &args[0] {
-            if s == "off" || s.eq_ignore_ascii_case("hide") {
+            if s.eq_ignore_ascii_case("off") || s.eq_ignore_ascii_case("hide") {
                 session::emit(PlotOp::Legend {
                     entries: None,
                     position: LegendPos::Best,
@@ -2058,7 +2071,7 @@ fn bi_close(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
 /// `set(gca, 'Prop', value, ...)` — زیرمجموعهٔ پرکاربرد ویژگی‌های محور.
 /// مقصد (`gca`) در eval.rs ارزیابی نمی‌شود؛ `args` مقادیر بعد از آن است.
 pub fn apply_set(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
-    if args.len() < 2 || args.len() % 2 != 0 {
+    if args.len() < 2 || !args.len().is_multiple_of(2) {
         return Err(perr(
             line,
             col,
@@ -2628,6 +2641,14 @@ fn legend_pos(s: &str) -> Option<LegendPos> {
         "northwest" => LegendPos::NorthWest,
         "southeast" => LegendPos::SouthEast,
         "southwest" => LegendPos::SouthWest,
+        // بیرون از جعبهٔ محور (گوشه‌ای‌ها به نزدیک‌ترین ضلع بالا/پایین)
+        "northoutside" => LegendPos::NorthOutside,
+        "southoutside" => LegendPos::SouthOutside,
+        "eastoutside" => LegendPos::EastOutside,
+        "westoutside" => LegendPos::WestOutside,
+        "bestoutside" => LegendPos::BestOutside,
+        "northeastoutside" | "northwestoutside" => LegendPos::NorthOutside,
+        "southeastoutside" | "southwestoutside" => LegendPos::SouthOutside,
         _ => return None,
     })
 }

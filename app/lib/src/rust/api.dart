@@ -8,9 +8,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'api.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `build_delta`, `clear_active`, `engine`, `eval_core`, `from_value`, `map_axes3d`, `map_axes`, `map_cell`, `map_color`, `map_colormap`, `map_err_band`, `map_err_series`, `map_figure`, `map_hist_norm`, `map_legend`, `map_series`, `map_shading`, `map_style`, `map_tick`, `new`, `panic_error`, `set_active`, `vfs_drain_outputs`, `vfs_sync_from_engine`
+// These functions are ignored because they are not marked as `pub`: `build_delta`, `clear_active`, `engine`, `eval_core`, `from_value`, `map_axes3d`, `map_axes`, `map_cell`, `map_color`, `map_colormap`, `map_err_band`, `map_err_series`, `map_figure`, `map_hist_norm`, `map_label_style`, `map_legend`, `map_series`, `map_shading`, `map_style`, `map_text`, `map_tick`, `new`, `panic_error`, `set_active`, `vfs_drain_outputs`, `vfs_sync_from_engine`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Engine`, `JobGuard`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 /// نسخه قرارداد — UI در startup چک می‌کند (سند ۰۲ بخش ۳ بند ۴).
 Future<int> apiVersion() => RustLib.instance.api.crateApiApiVersion();
@@ -110,6 +110,40 @@ class Axes2D {
   final List<Tick> xTicks;
   final List<Tick> yTicks;
 
+  /// شبکهٔ فرعی (`grid minor` — v4).
+  final bool gridMinor;
+
+  /// کادر کامل محور (`box on`؛ پیش‌فرض خاموش مثل متلب — v4).
+  final bool boxOn;
+
+  /// `axis square` (v4).
+  final bool square;
+
+  /// تیک‌های فرعی (بی‌برچسب) — v4.
+  final Float64List xMinorTicks;
+  final Float64List yMinorTicks;
+
+  /// توانِ برچسب‌های خودکار (`×10^k`) — برچسب تیک‌ها مانتیس‌اند (v4).
+  final int? xExponent;
+  final int? yExponent;
+
+  /// تیک‌ها خودکارند (زوم آن‌ها را بازتولید می‌کند) یا دستی (v4).
+  final bool xTicksAuto;
+  final bool yTicksAuto;
+
+  /// فونت محور (pt — پیش‌فرض ۱۰)، نام فونت اختیاری، ضخامت خط محور (pt — پیش‌فرض ۰٫۵)؛ v4.
+  final double fontSize;
+  final String? fontName;
+  final double axesLineWidth;
+
+  /// سبک عنوان/برچسب محورها (v4).
+  final LabelStyle titleStyle;
+  final LabelStyle xlabelStyle;
+  final LabelStyle ylabelStyle;
+
+  /// حاشیه‌نویسی‌های `text(x, y, str)` (v4).
+  final List<TextAnnotation> texts;
+
   const Axes2D({
     this.title,
     this.xlabel,
@@ -123,6 +157,22 @@ class Axes2D {
     required this.visible,
     required this.xTicks,
     required this.yTicks,
+    required this.gridMinor,
+    required this.boxOn,
+    required this.square,
+    required this.xMinorTicks,
+    required this.yMinorTicks,
+    this.xExponent,
+    this.yExponent,
+    required this.xTicksAuto,
+    required this.yTicksAuto,
+    required this.fontSize,
+    this.fontName,
+    required this.axesLineWidth,
+    required this.titleStyle,
+    required this.xlabelStyle,
+    required this.ylabelStyle,
+    required this.texts,
   });
 
   static Future<Axes2D> default_() =>
@@ -141,7 +191,23 @@ class Axes2D {
       logY.hashCode ^
       visible.hashCode ^
       xTicks.hashCode ^
-      yTicks.hashCode;
+      yTicks.hashCode ^
+      gridMinor.hashCode ^
+      boxOn.hashCode ^
+      square.hashCode ^
+      xMinorTicks.hashCode ^
+      yMinorTicks.hashCode ^
+      xExponent.hashCode ^
+      yExponent.hashCode ^
+      xTicksAuto.hashCode ^
+      yTicksAuto.hashCode ^
+      fontSize.hashCode ^
+      fontName.hashCode ^
+      axesLineWidth.hashCode ^
+      titleStyle.hashCode ^
+      xlabelStyle.hashCode ^
+      ylabelStyle.hashCode ^
+      texts.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -159,7 +225,23 @@ class Axes2D {
           logY == other.logY &&
           visible == other.visible &&
           xTicks == other.xTicks &&
-          yTicks == other.yTicks;
+          yTicks == other.yTicks &&
+          gridMinor == other.gridMinor &&
+          boxOn == other.boxOn &&
+          square == other.square &&
+          xMinorTicks == other.xMinorTicks &&
+          yMinorTicks == other.yMinorTicks &&
+          xExponent == other.xExponent &&
+          yExponent == other.yExponent &&
+          xTicksAuto == other.xTicksAuto &&
+          yTicksAuto == other.yTicksAuto &&
+          fontSize == other.fontSize &&
+          fontName == other.fontName &&
+          axesLineWidth == other.axesLineWidth &&
+          titleStyle == other.titleStyle &&
+          xlabelStyle == other.xlabelStyle &&
+          ylabelStyle == other.ylabelStyle &&
+          texts == other.texts;
 }
 
 class Axes3D {
@@ -351,6 +433,10 @@ class EvalResult {
   /// شکل‌های دست‌خوردهٔ این اجرا (سند ۰۴ §8 — push؛ لیست کامل با get_plots).
   final List<PlotFigure> plots;
 
+  /// شکل‌های بسته‌شدهٔ این اجرا (`close` / `close all`) — میزبان آن‌ها را از
+  /// فهرست برمی‌دارد (v4).
+  final Uint64List closedFigures;
+
   /// فقط متغیرهای تغییرکرده — نه کل workspace (سند ۰۲ بخش ۳).
   final WorkspaceDelta workspaceDelta;
   final JobStatus status;
@@ -361,6 +447,7 @@ class EvalResult {
     required this.filesWritten,
     required this.consoleEvents,
     required this.plots,
+    required this.closedFigures,
     required this.workspaceDelta,
     required this.status,
     required this.durationMs,
@@ -375,6 +462,7 @@ class EvalResult {
       filesWritten.hashCode ^
       consoleEvents.hashCode ^
       plots.hashCode ^
+      closedFigures.hashCode ^
       workspaceDelta.hashCode ^
       status.hashCode ^
       durationMs.hashCode;
@@ -388,6 +476,7 @@ class EvalResult {
           filesWritten == other.filesWritten &&
           consoleEvents == other.consoleEvents &&
           plots == other.plots &&
+          closedFigures == other.closedFigures &&
           workspaceDelta == other.workspaceDelta &&
           status == other.status &&
           durationMs == other.durationMs;
@@ -415,6 +504,17 @@ class FileWrite {
           bytes == other.bytes;
 }
 
+/// تراز افقی `text` (v4).
+enum HAlign {
+  left,
+  center,
+  right,
+  ;
+
+  static Future<HAlign> default_() =>
+      RustLib.instance.api.crateApiHAlignDefault();
+}
+
 /// نرمال‌سازی هیستوگرام (پارتی 'Normalization' متلب).
 enum HistNorm {
   count,
@@ -436,17 +536,76 @@ enum JobStatus {
       RustLib.instance.api.crateApiJobStatusDefault();
 }
 
+/// سبک متن عنوان/برچسب محور — هر فیلد None = پیش‌فرض رندرر (v4).
+class LabelStyle {
+  final double? fontSize;
+
+  /// Some(true) = bold، Some(false) = normal، None = پیش‌فرض جایگاه.
+  final bool? bold;
+  final bool italic;
+  final PlotColor? color;
+
+  const LabelStyle({
+    this.fontSize,
+    this.bold,
+    required this.italic,
+    this.color,
+  });
+
+  static Future<LabelStyle> default_() =>
+      RustLib.instance.api.crateApiLabelStyleDefault();
+
+  @override
+  int get hashCode =>
+      fontSize.hashCode ^ bold.hashCode ^ italic.hashCode ^ color.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LabelStyle &&
+          runtimeType == other.runtimeType &&
+          fontSize == other.fontSize &&
+          bold == other.bold &&
+          italic == other.italic &&
+          color == other.color;
+}
+
 class Legend {
   final List<String> entries;
   final LegendPosition position;
 
+  /// `Orientation horizontal` (v4).
+  final bool horizontal;
+
+  /// `NumColumns` — None = تک‌ستون (v4).
+  final int? numColumns;
+
+  /// کادر legend (پیش‌فرض روشن — v4).
+  final bool boxOn;
+
+  /// فونت legend (pt) — None = همان فونت محور (v4).
+  final double? fontSize;
+
   const Legend({
     required this.entries,
     required this.position,
+    required this.horizontal,
+    this.numColumns,
+    required this.boxOn,
+    this.fontSize,
   });
 
+  static Future<Legend> default_() =>
+      RustLib.instance.api.crateApiLegendDefault();
+
   @override
-  int get hashCode => entries.hashCode ^ position.hashCode;
+  int get hashCode =>
+      entries.hashCode ^
+      position.hashCode ^
+      horizontal.hashCode ^
+      numColumns.hashCode ^
+      boxOn.hashCode ^
+      fontSize.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -454,7 +613,11 @@ class Legend {
       other is Legend &&
           runtimeType == other.runtimeType &&
           entries == other.entries &&
-          position == other.position;
+          position == other.position &&
+          horizontal == other.horizontal &&
+          numColumns == other.numColumns &&
+          boxOn == other.boxOn &&
+          fontSize == other.fontSize;
 }
 
 enum LegendPosition {
@@ -467,6 +630,11 @@ enum LegendPosition {
   northWest,
   southEast,
   southWest,
+  northOutside,
+  southOutside,
+  eastOutside,
+  westOutside,
+  bestOutside,
   ;
 
   static Future<LegendPosition> default_() =>
@@ -502,13 +670,22 @@ class Limits {
 class LineStyle {
   final PlotColor color;
 
-  /// ضخامت dp (پیش‌فرض ۲ — سند ۰۶ §3).
+  /// ضخامت خط بر حسب pt (پیش‌فرض ۰٫۵ — پیش‌فرض `LineWidth` متلب؛ v4).
   final double width;
   final DashStyle dash;
   final Marker marker;
 
-  /// اندازهٔ مارکر — None = پیش‌فرض رندرر (v3).
+  /// اندازهٔ مارکر بر حسب pt — None = پیش‌فرض ۶ (متلب).
   final double? markerSize;
+
+  /// رنگ لبهٔ مارکر — None = ارث از رنگ خط (v4).
+  final PlotColor? markerEdgeColor;
+
+  /// رنگ رویهٔ مارکر — None = مارکر توخالی (v4).
+  final PlotColor? markerFaceColor;
+
+  /// عرض لبهٔ مارکر (pt) — None = همان عرض خط (v4).
+  final double? markerEdgeWidth;
 
   const LineStyle({
     required this.color,
@@ -516,6 +693,9 @@ class LineStyle {
     required this.dash,
     required this.marker,
     this.markerSize,
+    this.markerEdgeColor,
+    this.markerFaceColor,
+    this.markerEdgeWidth,
   });
 
   @override
@@ -524,7 +704,10 @@ class LineStyle {
       width.hashCode ^
       dash.hashCode ^
       marker.hashCode ^
-      markerSize.hashCode;
+      markerSize.hashCode ^
+      markerEdgeColor.hashCode ^
+      markerFaceColor.hashCode ^
+      markerEdgeWidth.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -535,7 +718,10 @@ class LineStyle {
           width == other.width &&
           dash == other.dash &&
           marker == other.marker &&
-          markerSize == other.markerSize;
+          markerSize == other.markerSize &&
+          markerEdgeColor == other.markerEdgeColor &&
+          markerFaceColor == other.markerFaceColor &&
+          markerEdgeWidth == other.markerEdgeWidth;
 }
 
 /// خلاصه یک تابع/اسکریپت ثبت‌شده — برای فهرست تعریف‌ها در UI و `whos`.
@@ -656,15 +842,19 @@ sealed class PlotColor with _$PlotColor {
 /// هدفمند در UI؛ شناسهٔ سری‌ها هم پایهٔ درخواست re-decimation زوم است.
 class PlotFigure {
   final BigInt figureId;
+
+  /// شمارهٔ آخرین لمس (صعودی) — UI تازه‌ترین شکل را انتخاب می‌کند (v4).
+  final BigInt touchSeq;
   final PlotSpec spec;
 
   const PlotFigure({
     required this.figureId,
+    required this.touchSeq,
     required this.spec,
   });
 
   @override
-  int get hashCode => figureId.hashCode ^ spec.hashCode;
+  int get hashCode => figureId.hashCode ^ touchSeq.hashCode ^ spec.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -672,6 +862,7 @@ class PlotFigure {
       other is PlotFigure &&
           runtimeType == other.runtimeType &&
           figureId == other.figureId &&
+          touchSeq == other.touchSeq &&
           spec == other.spec;
 }
 
@@ -980,6 +1171,50 @@ class SubplotCell {
           spec == other.spec;
 }
 
+/// حاشیه‌نویسی `text(x, y, str)` با مختصات داده (v4).
+class TextAnnotation {
+  final double x;
+  final double y;
+  final String text;
+  final double? fontSize;
+  final PlotColor? color;
+  final HAlign hAlign;
+  final VAlign vAlign;
+
+  const TextAnnotation({
+    required this.x,
+    required this.y,
+    required this.text,
+    this.fontSize,
+    this.color,
+    required this.hAlign,
+    required this.vAlign,
+  });
+
+  @override
+  int get hashCode =>
+      x.hashCode ^
+      y.hashCode ^
+      text.hashCode ^
+      fontSize.hashCode ^
+      color.hashCode ^
+      hAlign.hashCode ^
+      vAlign.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TextAnnotation &&
+          runtimeType == other.runtimeType &&
+          x == other.x &&
+          y == other.y &&
+          text == other.text &&
+          fontSize == other.fontSize &&
+          color == other.color &&
+          hAlign == other.hAlign &&
+          vAlign == other.vAlign;
+}
+
 /// یک تیک — `label: None` = فرعی (minor) بدون برچسب؛ برچسب‌های لگاریتمی
 /// به شکل `10^{k}` (TeX سبک؛ رندر superscript در Dart).
 class Tick {
@@ -1001,6 +1236,17 @@ class Tick {
           runtimeType == other.runtimeType &&
           position == other.position &&
           label == other.label;
+}
+
+/// تراز عمودی `text` (v4).
+enum VAlign {
+  top,
+  middle,
+  bottom,
+  ;
+
+  static Future<VAlign> default_() =>
+      RustLib.instance.api.crateApiVAlignDefault();
 }
 
 class VarSummary {

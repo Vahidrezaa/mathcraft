@@ -41,7 +41,14 @@ pub struct FileWrite {
 /// `Series2D/Series3D.display_name` (auto-legend زیر hold — حفرهٔ #4
 /// سند ۱۳) و `LineStyle.marker_size` (هر دو از داربست‌های «فعلاً نیست»
 /// v2 فعال شدند). UI قدیمی فیلدهای نو را نادیده می‌گیرد — افزودنی.
-pub const PLOT_CONTRACT_VERSION: u32 = 3;
+///
+/// v4 (تسک ۵۹ — ظاهر متلب): `Axes2D` کادر/شبکهٔ فرعی/`axis square`/تیک‌های فرعی/
+/// توان برچسب‌ها (`x_exponent`, `y_exponent` — برچسب‌ها مانتیس‌اند و رندرر
+/// `×10^k` را می‌کشد)/`*_ticks_auto`/فونت و ضخامت محور/سبک عنوان و برچسب‌ها/
+/// `texts`؛ `LineStyle` رنگ لبه و رویه و عرض لبهٔ مارکر (همهٔ عرض‌ها pt)؛
+/// `Legend` چیدمان (`horizontal`, `num_columns`, `box_on`, `font_size`)؛
+/// `EvalResult.closed_figures`.
+pub const PLOT_CONTRACT_VERSION: u32 = 4;
 
 // ---------------------------------------------------------------------------
 // انواع قرارداد (سند ۰۲ بخش ۳ — «قرارداد داده اصلی»)
@@ -58,6 +65,9 @@ pub struct EvalResult {
     pub console_events: Vec<ConsoleEvent>,
     /// شکل‌های دست‌خوردهٔ این اجرا (سند ۰۴ §8 — push؛ لیست کامل با get_plots).
     pub plots: Vec<PlotFigure>,
+    /// شکل‌های بسته‌شدهٔ این اجرا (`close` / `close all`) — میزبان آن‌ها را از
+    /// فهرست برمی‌دارد (v4).
+    pub closed_figures: Vec<u64>,
     /// فقط متغیرهای تغییرکرده — نه کل workspace (سند ۰۲ بخش ۳).
     pub workspace_delta: WorkspaceDelta,
     pub status: JobStatus,
@@ -172,6 +182,8 @@ impl VarSummary {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlotFigure {
     pub figure_id: u64,
+    /// شمارهٔ آخرین لمس (صعودی) — UI تازه‌ترین شکل را انتخاب می‌کند (v4).
+    pub touch_seq: u64,
     pub spec: PlotSpec,
 }
 
@@ -335,12 +347,18 @@ pub struct Series3D {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LineStyle {
     pub color: PlotColor,
-    /// ضخامت dp (پیش‌فرض ۲ — سند ۰۶ §3).
+    /// ضخامت خط بر حسب pt (پیش‌فرض ۰٫۵ — پیش‌فرض `LineWidth` متلب؛ v4).
     pub width: f32,
     pub dash: DashStyle,
     pub marker: Marker,
-    /// اندازهٔ مارکر — None = پیش‌فرض رندرر (v3).
+    /// اندازهٔ مارکر بر حسب pt — None = پیش‌فرض ۶ (متلب).
     pub marker_size: Option<f32>,
+    /// رنگ لبهٔ مارکر — None = ارث از رنگ خط (v4).
+    pub marker_edge_color: Option<PlotColor>,
+    /// رنگ رویهٔ مارکر — None = مارکر توخالی (v4).
+    pub marker_face_color: Option<PlotColor>,
+    /// عرض لبهٔ مارکر (pt) — None = همان عرض خط (v4).
+    pub marker_edge_width: Option<f32>,
 }
 
 /// رنگ قراردادی — دو لایه (حرفه‌ای‌شدن بدون بازنویسی):
@@ -400,6 +418,31 @@ pub struct Axes2D {
     pub visible: bool,
     pub x_ticks: Vec<Tick>,
     pub y_ticks: Vec<Tick>,
+    /// شبکهٔ فرعی (`grid minor` — v4).
+    pub grid_minor: bool,
+    /// کادر کامل محور (`box on`؛ پیش‌فرض خاموش مثل متلب — v4).
+    pub box_on: bool,
+    /// `axis square` (v4).
+    pub square: bool,
+    /// تیک‌های فرعی (بی‌برچسب) — v4.
+    pub x_minor_ticks: Vec<f64>,
+    pub y_minor_ticks: Vec<f64>,
+    /// توانِ برچسب‌های خودکار (`×10^k`) — برچسب تیک‌ها مانتیس‌اند (v4).
+    pub x_exponent: Option<i32>,
+    pub y_exponent: Option<i32>,
+    /// تیک‌ها خودکارند (زوم آن‌ها را بازتولید می‌کند) یا دستی (v4).
+    pub x_ticks_auto: bool,
+    pub y_ticks_auto: bool,
+    /// فونت محور (pt — پیش‌فرض ۱۰)، نام فونت اختیاری، ضخامت خط محور (pt — پیش‌فرض ۰٫۵)؛ v4.
+    pub font_size: f32,
+    pub font_name: Option<String>,
+    pub axes_line_width: f32,
+    /// سبک عنوان/برچسب محورها (v4).
+    pub title_style: LabelStyle,
+    pub xlabel_style: LabelStyle,
+    pub ylabel_style: LabelStyle,
+    /// حاشیه‌نویسی‌های `text(x, y, str)` (v4).
+    pub texts: Vec<TextAnnotation>,
 }
 
 impl Default for Axes2D {
@@ -417,8 +460,64 @@ impl Default for Axes2D {
             visible: true,
             x_ticks: Vec::new(),
             y_ticks: Vec::new(),
+            grid_minor: false,
+            box_on: false,
+            square: false,
+            x_minor_ticks: Vec::new(),
+            y_minor_ticks: Vec::new(),
+            x_exponent: None,
+            y_exponent: None,
+            x_ticks_auto: true,
+            y_ticks_auto: true,
+            font_size: 10.0,
+            font_name: None,
+            axes_line_width: 0.5,
+            title_style: LabelStyle::default(),
+            xlabel_style: LabelStyle::default(),
+            ylabel_style: LabelStyle::default(),
+            texts: Vec::new(),
         }
     }
+}
+
+/// سبک متن عنوان/برچسب محور — هر فیلد None = پیش‌فرض رندرر (v4).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct LabelStyle {
+    pub font_size: Option<f32>,
+    /// Some(true) = bold، Some(false) = normal، None = پیش‌فرض جایگاه.
+    pub bold: Option<bool>,
+    pub italic: bool,
+    pub color: Option<PlotColor>,
+}
+
+/// تراز افقی `text` (v4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+/// تراز عمودی `text` (v4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VAlign {
+    Top,
+    #[default]
+    Middle,
+    Bottom,
+}
+
+/// حاشیه‌نویسی `text(x, y, str)` با مختصات داده (v4).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextAnnotation {
+    pub x: f64,
+    pub y: f64,
+    pub text: String,
+    pub font_size: Option<f32>,
+    pub color: Option<PlotColor>,
+    pub h_align: HAlign,
+    pub v_align: VAlign,
 }
 
 /// یک تیک — `label: None` = فرعی (minor) بدون برچسب؛ برچسب‌های لگاریتمی
@@ -477,10 +576,18 @@ pub struct Limits {
     pub max: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Legend {
     pub entries: Vec<String>,
     pub position: LegendPosition,
+    /// `Orientation horizontal` (v4).
+    pub horizontal: bool,
+    /// `NumColumns` — None = تک‌ستون (v4).
+    pub num_columns: Option<u32>,
+    /// کادر legend (پیش‌فرض روشن — v4).
+    pub box_on: bool,
+    /// فونت legend (pt) — None = همان فونت محور (v4).
+    pub font_size: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -495,6 +602,11 @@ pub enum LegendPosition {
     NorthWest,
     SouthEast,
     SouthWest,
+    NorthOutside,
+    SouthOutside,
+    EastOutside,
+    WestOutside,
+    BestOutside,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -630,11 +742,12 @@ fn eval_core(
     env: &mut Environment,
     code: &str,
     figures: &mut mc_plot::figure::FigureState,
-) -> (Vec<ConsoleEvent>, JobStatus, Vec<PlotFigure>) {
+) -> (Vec<ConsoleEvent>, JobStatus, Vec<PlotFigure>, Vec<u64>) {
     match parse(code) {
         Err(e) => (
             vec![ConsoleEvent::Error { err: e.into() }],
             JobStatus::Failed,
+            Vec::new(),
             Vec::new(),
         ),
         Ok(program) => {
@@ -667,6 +780,7 @@ fn eval_core(
                 figures.apply(op);
             }
             let touched = figures.take_touched();
+            let closed = figures.take_closed();
             let mut events: Vec<ConsoleEvent> = outcome
                 .outputs
                 .into_iter()
@@ -691,7 +805,7 @@ fn eval_core(
                 .filter(|f| touched.contains(&f.figure_id))
                 .map(map_figure)
                 .collect();
-            (events, status, plots)
+            (events, status, plots, closed)
         }
     }
 }
@@ -736,7 +850,7 @@ pub fn evaluate_line(code: String) -> EvalResult {
     // اندروید). به خطای موتور نگاشت می‌شود؛ وضعیت env بعد از panic ناسازگار
     // ممکن است بماند — نشست باید ادامه یابد (بند ۱۵ گزارش ممیزی خارجی).
     let _guard = JobGuard::new(job_id);
-    let (mut events, status, plots) =
+    let (mut events, status, plots, closed_figures) =
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             {
                 // یک deref صریح تا دو قرضِ گسسته از Engine ممکن شود (MutexGuard)
@@ -750,6 +864,7 @@ pub fn evaluate_line(code: String) -> EvalResult {
                     err: panic_error(payload).into(),
                 }],
                 JobStatus::Failed,
+                Vec::new(),
                 Vec::new(),
             ),
         };
@@ -767,6 +882,7 @@ pub fn evaluate_line(code: String) -> EvalResult {
         job_id,
         console_events: events,
         plots,
+        closed_figures,
         workspace_delta,
         files_written,
         status,
@@ -847,7 +963,7 @@ pub fn run_script(code: String, sink: StreamSink<ScriptEvent>) -> EvalResult {
             .ok() // بدون ticker هم پیشرفت از دست نمی‌رود؛ نتیجهٔ نهایی سالم است
     };
 
-    let (mut events, status, plots) =
+    let (mut events, status, plots, closed_figures) =
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             {
                 // یک deref صریح تا دو قرضِ گسسته از Engine ممکن شود (MutexGuard)
@@ -861,6 +977,7 @@ pub fn run_script(code: String, sink: StreamSink<ScriptEvent>) -> EvalResult {
                     err: panic_error(payload).into(),
                 }],
                 JobStatus::Failed,
+                Vec::new(),
                 Vec::new(),
             ),
         };
@@ -886,6 +1003,7 @@ pub fn run_script(code: String, sink: StreamSink<ScriptEvent>) -> EvalResult {
         job_id,
         console_events: events,
         plots,
+        closed_figures,
         workspace_delta: build_delta(&before, &engine.env),
         files_written: vfs_drain_outputs(&mut engine),
         status,
@@ -984,6 +1102,7 @@ use mc_plot::ticks::Tick as CoreTick;
 fn map_figure(f: FigureSnapshot) -> PlotFigure {
     PlotFigure {
         figure_id: f.figure_id,
+        touch_seq: f.touch_seq,
         spec: map_cell(f.spec),
     }
 }
@@ -1199,6 +1318,9 @@ fn map_style(st: StyleSnapshot) -> LineStyle {
         color: map_color(st.color),
         width: st.width,
         marker_size: st.marker_size,
+        marker_edge_color: st.marker_edge_color.map(map_color),
+        marker_face_color: st.marker_face_color.map(map_color),
+        marker_edge_width: st.marker_edge_width,
         dash: match st.dash {
             DashSpec::Solid => DashStyle::Solid,
             DashSpec::Dashed => DashStyle::Dashed,
@@ -1293,27 +1415,55 @@ fn map_axes(a: AxesSnapshot) -> Axes2D {
         log_y: a.log_y,
         visible: a.visible,
         // v3 DTO ب地带 توان ندارد: برچسب‌های مانتیس (×10^k) را به عدد کامل باز می‌کنیم
-        x_ticks: unfold_exponent(a.x_ticks, a.x_exponent),
-        y_ticks: unfold_exponent(a.y_ticks, a.y_exponent),
+        x_ticks: a.x_ticks.into_iter().map(map_tick).collect(),
+        y_ticks: a.y_ticks.into_iter().map(map_tick).collect(),
+        grid_minor: a.grid_minor,
+        box_on: a.box_on,
+        square: a.square,
+        x_minor_ticks: a.x_minor_ticks,
+        y_minor_ticks: a.y_minor_ticks,
+        x_exponent: a.x_exponent,
+        y_exponent: a.y_exponent,
+        x_ticks_auto: a.x_ticks_auto,
+        y_ticks_auto: a.y_ticks_auto,
+        font_size: a.font_size,
+        font_name: a.font_name,
+        axes_line_width: a.axes_line_width,
+        title_style: map_label_style(a.title_style),
+        xlabel_style: map_label_style(a.xlabel_style),
+        ylabel_style: map_label_style(a.ylabel_style),
+        texts: a.texts.into_iter().map(map_text).collect(),
     }
 }
 
-/// برچسب تیک‌های خودکارِ دارای توان (۱۰۰۰۰۰ → «1» با ×10^6) را برای قرارداد v3
-/// به عدد کامل باز می‌کند — تا رندرر توان را نکشد، مقدار درست نمایش داده شود.
-fn unfold_exponent(ticks: Vec<CoreTick>, exponent: Option<i32>) -> Vec<Tick> {
-    ticks
-        .into_iter()
-        .map(|t| {
-            let label = match (exponent, t.label.as_deref()) {
-                (Some(_), Some(_)) => Some(mc_plot::ticks::format_short(t.position)),
-                _ => t.label,
-            };
-            Tick {
-                position: t.position,
-                label,
-            }
-        })
-        .collect()
+fn map_label_style(s: mc_plot::figure::LabelStyleSnapshot) -> LabelStyle {
+    LabelStyle {
+        font_size: s.font_size,
+        bold: s.bold,
+        italic: s.italic,
+        color: s.color.map(map_color),
+    }
+}
+
+fn map_text(t: mc_plot::figure::TextSnapshot) -> TextAnnotation {
+    use mc_plot::spec::{HAlign as CoreH, VAlign as CoreV};
+    TextAnnotation {
+        x: t.x,
+        y: t.y,
+        text: t.text,
+        font_size: t.font_size,
+        color: t.color.map(map_color),
+        h_align: match t.h_align {
+            CoreH::Left => HAlign::Left,
+            CoreH::Center => HAlign::Center,
+            CoreH::Right => HAlign::Right,
+        },
+        v_align: match t.v_align {
+            CoreV::Top => VAlign::Top,
+            CoreV::Middle => VAlign::Middle,
+            CoreV::Bottom => VAlign::Bottom,
+        },
+    }
 }
 
 fn map_tick(t: CoreTick) -> Tick {
@@ -1333,6 +1483,10 @@ fn map_hist_norm(n: CoreHistNorm) -> HistNorm {
 
 fn map_legend(l: mc_plot::figure::LegendSnapshot) -> Legend {
     Legend {
+        horizontal: l.horizontal,
+        num_columns: l.num_columns,
+        box_on: l.box_on,
+        font_size: l.font_size,
         entries: l.entries,
         position: match l.position {
             mc_plot::spec::LegendPos::Best => LegendPosition::Best,
@@ -1344,6 +1498,11 @@ fn map_legend(l: mc_plot::figure::LegendSnapshot) -> Legend {
             mc_plot::spec::LegendPos::NorthWest => LegendPosition::NorthWest,
             mc_plot::spec::LegendPos::SouthEast => LegendPosition::SouthEast,
             mc_plot::spec::LegendPos::SouthWest => LegendPosition::SouthWest,
+            mc_plot::spec::LegendPos::NorthOutside => LegendPosition::NorthOutside,
+            mc_plot::spec::LegendPos::SouthOutside => LegendPosition::SouthOutside,
+            mc_plot::spec::LegendPos::EastOutside => LegendPosition::EastOutside,
+            mc_plot::spec::LegendPos::WestOutside => LegendPosition::WestOutside,
+            mc_plot::spec::LegendPos::BestOutside => LegendPosition::BestOutside,
         },
     }
 }
@@ -1600,9 +1759,9 @@ mod tests {
         let r = evaluate_line("matrixish = ans * 1".to_owned());
         assert!(r.workspace_delta.changed[0].preview.len() <= 256);
 
-        // -- ثبات نسخه‌های قرارداد (رسم: v3 از گام 3.8 — P3-b سه‌بعدی)
+        // -- ثبات نسخه‌های قرارداد (رسم: v4 از تسک ۵۹ — ظاهر متلب)
         assert_eq!(api_version(), 3);
-        assert_eq!(plot_contract_version(), 3);
+        assert_eq!(plot_contract_version(), 4);
 
         // -- بازرسی نشست (P0.1): workspace_vars مرتب و clear_workspace سمانتیک clear
         let _ = evaluate_line("zv = 9".to_owned());
@@ -1715,7 +1874,7 @@ mod tests {
         assert_eq!(axes.view.az, -45.0);
         assert_eq!(axes.view.el, 25.0);
         assert_eq!(axes.zlabel.as_deref(), Some("z"));
-        assert_eq!(PLOT_CONTRACT_VERSION, 3);
+        assert_eq!(PLOT_CONTRACT_VERSION, 4);
     }
 
     #[test]
@@ -1976,10 +2135,10 @@ mod tests {
 
     // ----- قرارداد رسم (P3-a فریز v2 → گام 3.8 فریز v3) -----
 
-    /// نسخهٔ قرارداد پس از فریز P3-b (سه‌بعدی + DisplayName/MarkerSize).
+    /// نسخهٔ قرارداد پس از تسک ۵۹ (ظاهر متلب: تیک/کادر/فونت/legend/touch).
     #[test]
-    fn plot_contract_version_is_three_after_p3b() {
-        assert_eq!(plot_contract_version(), 3);
+    fn plot_contract_version_is_four_after_task59() {
+        assert_eq!(plot_contract_version(), 4);
     }
 
     /// رفت‌وبرگشت کامل: گزارهٔ plot → PlotOp → FigureState → snapshot → DTO.
@@ -1999,11 +2158,16 @@ mod tests {
                 assert_eq!(series[0].x.len(), 63); // زیر آستانهٔ LTTB — دست‌نخورده
                 assert_eq!(series[0].style.color, PlotColor::Palette(0));
                 assert_eq!(series[0].style.dash, DashStyle::Solid);
-                // v2.1: تیک خودکار ساطع نمی‌شود (تولید در رندرر Dart)؛
-                // فقط سفارشیِ کاربر منتقل می‌شود
-                assert!(axes.x_ticks.is_empty());
-                assert!(axes.y_ticks.is_empty());
+                // v4 (تسک ۵۹): موتور تیک‌های خودکارِ دقیق متلب را می‌فرستد
+                // (برچسب‌دار) و رندرر در نمای خانه همان‌ها را می‌کشد.
+                assert!(axes.x_ticks_auto && axes.y_ticks_auto);
+                assert!(!axes.x_ticks.is_empty() && !axes.y_ticks.is_empty());
+                assert!(axes.x_ticks.iter().all(|t| t.label.is_some()));
                 assert!(axes.visible); // پیش‌فرض
+                assert!(!axes.box_on && !axes.grid && !axes.grid_minor);
+                assert_eq!(axes.font_size, 10.0);
+                assert_eq!(axes.axes_line_width, 0.5);
+                assert_eq!(series[0].style.width, 0.5); // pt — پیش‌فرض متلب
             }
             other => panic!("expected Line2D, got {other:?}"),
         }
@@ -2048,9 +2212,9 @@ mod tests {
                 assert_eq!(
                     series[1].style.color,
                     PlotColor::Rgba {
-                        r: 255,
-                        g: 0,
-                        b: 0,
+                        r: 217,
+                        g: 83,
+                        b: 25,
                         a: 255
                     }
                 );

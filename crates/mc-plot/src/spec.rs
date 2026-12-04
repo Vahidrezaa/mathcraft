@@ -165,6 +165,11 @@ pub enum LegendPos {
     NorthWest,
     SouthEast,
     SouthWest,
+    NorthOutside,
+    SouthOutside,
+    EastOutside,
+    WestOutside,
+    BestOutside,
 }
 
 /// یک سری سه‌بعدی `plot3(x, y, z)` — هم‌طول، ترتیب نقاط معتبر منحنی است.

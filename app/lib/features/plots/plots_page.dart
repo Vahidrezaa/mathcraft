@@ -9,6 +9,7 @@ import '../../src/rust/api.dart' as api;
 import 'plot_export.dart';
 import 'plot_geometry.dart';
 import 'plot_painter.dart';
+import 'plot_render.dart';
 import 'plot_view.dart';
 
 /// تب نمودار — مشخصات سند ۰۶ §5.1 و §7.3:
@@ -26,8 +27,9 @@ class PlotsTab extends ConsumerStatefulWidget {
 }
 
 class _PlotsTabState extends ConsumerState<PlotsTab> {
-  final _boundaryKey = GlobalKey();
-  int _selected = 0;
+  /// شکل انتخاب‌شدهٔ کاربر (chip) — null = دنبال‌کردن تازه‌ترین شکل
+  /// (`touchSeq` موتور)، مثل پنجرهٔ جاری متلب.
+  BigInt? _pinnedId;
   bool _showList = false;
 
   @override
@@ -44,12 +46,28 @@ class _PlotsTabState extends ConsumerState<PlotsTab> {
     }
   }
 
+  /// شکل جاری: انتخاب سنجاق‌شدهٔ کاربر، وگرنه تازه‌ترین (بیشترین touchSeq).
+  api.PlotFigure? _pick(List<api.PlotFigure> figures) {
+    if (figures.isEmpty) return null;
+    final pinned = _pinnedId;
+    if (pinned != null) {
+      for (final f in figures) {
+        if (f.figureId == pinned) return f;
+      }
+      _pinnedId = null; // بسته شده (close) → دنبال تازه‌ترین
+    }
+    var latest = figures.first;
+    for (final f in figures) {
+      if (f.touchSeq > latest.touchSeq) latest = f;
+    }
+    return latest;
+  }
+
   /// خروجی PDF برداری از موتور (گام 3.8) — دکمهٔ جدا از PNG.
   Future<void> _exportPdf() async {
     final l10n = AppLocalizations.of(context)!;
-    final figures = ref.read(plotsProvider).figures;
-    if (figures.isEmpty) return;
-    final fig = figures[_selected.clamp(0, figures.length - 1)];
+    final fig = _pick(ref.read(plotsProvider).figures);
+    if (fig == null) return;
     try {
       final path = await exportFigurePdf(
         fig.figureId,
@@ -69,12 +87,12 @@ class _PlotsTabState extends ConsumerState<PlotsTab> {
 
   Future<void> _export({required bool share}) async {
     final l10n = AppLocalizations.of(context)!;
-    final figures = ref.read(plotsProvider).figures;
-    if (figures.isEmpty) return;
-    final fig = figures[_selected.clamp(0, figures.length - 1)];
+    final fig = _pick(ref.read(plotsProvider).figures);
+    if (fig == null) return;
     final fileName = 'mathcraft-plot-${fig.figureId}.png';
     try {
-      final image = await captureBoundaryToImage(_boundaryKey);
+      // رندر مستقل از ویجت روی بوم ۵۶۰×۴۲۰ (ظاهر متلب) — نه اسکرین‌شات.
+      final image = await renderFigureToImage(fig.spec);
       final png = await imageToPng(image);
       if (!mounted) return;
       if (share) {
@@ -184,8 +202,7 @@ class _PlotsTabState extends ConsumerState<PlotsTab> {
       );
     }
 
-    final index = _selected.clamp(0, state.figures.length - 1);
-    final fig = state.figures[index];
+    final fig = _pick(state.figures)!;
     final brightness = Theme.of(context).brightness;
 
     return Stack(
@@ -214,9 +231,9 @@ class _PlotsTabState extends ConsumerState<PlotsTab> {
                         label: l10n.plotsFigureLabel(
                           state.figures[i].figureId.toInt(),
                         ),
-                        selected: i == index,
+                        selected: state.figures[i].figureId == fig.figureId,
                         onTap: () => setState(() {
-                          _selected = i;
+                          _pinnedId = state.figures[i].figureId;
                           _showList = false;
                         }),
                       ),
@@ -251,8 +268,11 @@ class _PlotsTabState extends ConsumerState<PlotsTab> {
       return _NotYet3D();
     }
     return RepaintBoundary(
-      key: _boundaryKey,
-      child: PlotView(cell: cell, brightness: brightness),
+      child: PlotView(
+        key: ValueKey(fig.figureId),
+        cell: cell,
+        brightness: brightness,
+      ),
     );
   }
 }
@@ -568,9 +588,7 @@ class _SubplotCellView extends StatelessWidget {
     return CustomPaint(
       painter: PlotPainter(
         cell: cell,
-        viewport: cell is PolarCellData
-            ? PlotViewport.any
-            : PlotViewport.home(cell.axes!),
+        viewport: homeViewportOf(cell),
         brightness: brightness,
       ),
       child: const SizedBox.expand(),

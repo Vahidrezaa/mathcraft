@@ -17,14 +17,14 @@ String formatG4(double v) {
   String body;
   if (exp < -4 || exp >= 4) {
     final mantissa = a / _pow10(exp);
-    var ms = _fixedHalfEven(mantissa, 3);
+    var ms = fixedHalfEven(mantissa, 3);
     ms = _stripTrailingZeros(ms);
     final sign = exp < 0 ? '-' : '+';
     final absExp = exp.abs().toString().padLeft(2, '0');
     body = '${ms}e$sign$absExp';
   } else {
     final precision = (3 - exp).clamp(0, 20);
-    var fs = _fixedHalfEven(a, precision);
+    var fs = fixedHalfEven(a, precision);
     fs = _stripTrailingZeros(fs);
     body = fs;
   }
@@ -42,7 +42,8 @@ double _pow10(int exp) {
 /// قالب اعشار با گرد نیم‌به‌زوج — هم‌ارز `{:.p}` Rust/C (رفتار متلب):
 /// Dart's toStringAsFixed نیم‌به‌بالا است و در گرهٔ دقیق (مثل 1234.5) از
 /// Rust منحرف می‌شود؛ این‌جا مقیاس‌کردن دقیق + قاعدهٔ زوج.
-String _fixedHalfEven(double a, int p) {
+/// عمومی (تسک ۵۹): برچسب تیک‌های دید زوم‌شده (plot_ticks) هم از آن استفاده می‌کنند.
+String fixedHalfEven(double a, int p) {
   final scaled = a * _pow10(p);
   final fl = scaled.floorToDouble();
   final diff = scaled - fl;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../state/plots_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -186,6 +187,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         },
       );
       if (result == null) return; // جریان بدون Done — finally تمیز می‌کند
+      // تسک ۵۹: push فوری شکل‌ها (plots + closedFigures) — تب نمودار
+      // همان لحظهٔ Done به‌روز می‌شود و تازه‌ترین شکل را نشان می‌دهد.
+      ref.read(plotsProvider.notifier).applyEvalResult(result);
       final fresh = <EditorEntry>[];
       for (final event in result.consoleEvents) {
         switch (event) {

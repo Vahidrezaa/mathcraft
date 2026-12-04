@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' as frb;
 
 import 'package:mathcraft/app.dart';
 import 'package:mathcraft/core/rust/engine_client.dart';
@@ -30,6 +31,7 @@ class ControllableFakeEngine implements EngineClient {
   void _emit(ScriptEvent event) => controller.add(event);
 
   static EvalResult _cancelledResult() => EvalResult(
+    closedFigures: frb.Uint64List(0),
         jobId: BigInt.one,
         consoleEvents: [
           ConsoleEvent_Error(

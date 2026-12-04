@@ -43,13 +43,15 @@ fn marker_char(c: char) -> Option<MarkerSpec> {
 
 /// رنگ تک‌حرفی متلب → مقدار دقیق RGB (سند ۰۴ §8.1 — پارتی متلب).
 pub fn color_char(c: char) -> Option<PlotColorSpec> {
+    // رنگ‌های کوتاه LineSpec = مقادیر R2014b+ متلب (نه RGB خالص):
+    // 'r' [0.8500 0.3250 0.0980]، 'b' [0 0.4470 0.7410]، … (تسک ۵۹)
     let (r, g, b) = match c {
-        'r' => (255, 0, 0),
-        'g' => (0, 255, 0),
-        'b' => (0, 0, 255),
-        'c' => (0, 255, 255),
-        'm' => (255, 0, 255),
-        'y' => (255, 255, 0),
+        'r' => (217, 83, 25),
+        'g' => (119, 172, 48),
+        'b' => (0, 114, 189),
+        'c' => (77, 190, 238),
+        'm' => (126, 47, 142),
+        'y' => (237, 177, 32),
         'k' => (0, 0, 0),
         'w' => (255, 255, 255),
         _ => return None,
@@ -156,12 +158,26 @@ mod tests {
     fn parity_table_matlab_doc04() {
         // جدول پارتی سند ۰۴ §8.1
         let r = parse("r--").expect("valid");
-        assert_eq!(r.color, Some(PlotColorSpec::Rgb { r: 255, g: 0, b: 0 }));
+        assert_eq!(
+            r.color,
+            Some(PlotColorSpec::Rgb {
+                r: 217,
+                g: 83,
+                b: 25
+            })
+        );
         assert_eq!(r.dash, Some(DashSpec::Dashed));
         assert_eq!(r.marker, None);
 
         let b = parse("b*").expect("valid");
-        assert_eq!(b.color, Some(PlotColorSpec::Rgb { r: 0, g: 0, b: 255 }));
+        assert_eq!(
+            b.color,
+            Some(PlotColorSpec::Rgb {
+                r: 0,
+                g: 114,
+                b: 189
+            })
+        );
         assert_eq!(b.dash, None);
         assert_eq!(b.marker, Some(MarkerSpec::Star));
 
@@ -184,7 +200,14 @@ mod tests {
     #[test]
     fn order_independent_and_full_triple() {
         let p = parse("or-").expect("valid");
-        assert_eq!(p.color, Some(PlotColorSpec::Rgb { r: 255, g: 0, b: 0 }));
+        assert_eq!(
+            p.color,
+            Some(PlotColorSpec::Rgb {
+                r: 217,
+                g: 83,
+                b: 25
+            })
+        );
         assert_eq!(p.marker, Some(MarkerSpec::Circle));
         assert_eq!(p.dash, Some(DashSpec::Solid));
     }

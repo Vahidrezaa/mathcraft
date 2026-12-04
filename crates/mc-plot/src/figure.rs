@@ -46,6 +46,8 @@ pub const DEFAULT_AXES_LINE_WIDTH: f32 = 0.5;
 #[derive(Debug, Clone, PartialEq)]
 pub struct FigureSnapshot {
     pub figure_id: u64,
+    /// شمارهٔ آخرین لمس (صعودی) — بزرگ‌ترین = تازه‌ترین شکل.
+    pub touch_seq: u64,
     pub spec: CellSnapshot,
 }
 
@@ -344,6 +346,8 @@ pub struct FigureState {
     next_figure: u64,
     series_counter: u64,
     touched: Vec<u64>,
+    /// ساعت لمس — هر touch یک شمارهٔ صعودی می‌دهد (انتخاب «آخرین شکل» در UI).
+    touch_clock: u64,
     /// شکل‌های بسته‌شده از آخرین تخلیه — سیگنال حذف برای UI (`close`).
     closed: Vec<u64>,
 }
@@ -351,6 +355,7 @@ pub struct FigureState {
 #[derive(Debug)]
 struct Figure {
     id: u64,
+    touch_seq: u64,
     rows: u32,
     cols: u32,
     active_cell: u32,
@@ -880,6 +885,7 @@ impl FigureState {
         let f = self.figures.iter().find(|f| f.id == id)?;
         Some(FigureSnapshot {
             figure_id: f.id,
+            touch_seq: f.touch_seq,
             spec: self.cell_grid(f),
         })
     }
@@ -935,6 +941,7 @@ impl FigureState {
             .iter()
             .map(|f| FigureSnapshot {
                 figure_id: f.id,
+                touch_seq: f.touch_seq,
                 spec: self.cell_grid(f),
             })
             .collect()
@@ -945,6 +952,11 @@ impl FigureState {
     fn touch(&mut self, id: u64) {
         if !self.touched.contains(&id) {
             self.touched.push(id);
+        }
+        self.touch_clock = self.touch_clock.saturating_add(1);
+        let seq = self.touch_clock;
+        if let Some(f) = self.figures.iter_mut().find(|f| f.id == id) {
+            f.touch_seq = seq;
         }
     }
 
@@ -965,6 +977,7 @@ impl FigureState {
         if !self.figures.iter().any(|f| f.id == id) {
             self.figures.push(Figure {
                 id,
+                touch_seq: 0,
                 rows: 1,
                 cols: 1,
                 active_cell: 1,
@@ -1002,6 +1015,7 @@ impl FigureState {
             }
             self.figures.push(Figure {
                 id,
+                touch_seq: 0,
                 rows: 1,
                 cols: 1,
                 active_cell: 1,
@@ -1016,6 +1030,7 @@ impl FigureState {
             None => {
                 self.figures.push(Figure {
                     id,
+                    touch_seq: 0,
                     rows: 1,
                     cols: 1,
                     active_cell: 1,
@@ -1869,7 +1884,7 @@ impl From<PlotColorSpec> for ColorSnapshot {
 /// یک محور: حدود نهایی + تیک‌های اصلی (با برچسب) + فرعی + توان برچسب +
 /// «خودکار بودن تیک». ترتیب اولویت حدود: دستی معتبر > tight > خودکار
 /// (tickaligned). محور لگاریتمی فقط دادهٔ مثبت را می‌بیند (پارتی متلب).
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn axis_scale(
     manual: Option<[f64; 2]>,
     dmin: f64,

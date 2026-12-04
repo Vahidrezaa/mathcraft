@@ -40,6 +40,19 @@ flutter:
     - assets/icons/
 
   fonts:
+    # رندرر نمودار (تسک ۵۹): فونت پیش‌فرض محورهای متلب = Helvetica؛
+    # MathCraft Sans = زیرمجموعهٔ Liberation Sans (متریک‌سازگار با Helvetica، OFL)
+    # زیر نام خانوادهٔ Helvetica — لایسنس: assets/fonts/matlab/LICENSE-MathCraftSans.txt
+    - family: Helvetica
+      fonts:
+        - asset: assets/fonts/matlab/MathCraftSans-Regular.ttf
+        - asset: assets/fonts/matlab/MathCraftSans-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/matlab/MathCraftSans-Italic.ttf
+          style: italic
+        - asset: assets/fonts/matlab/MathCraftSans-BoldItalic.ttf
+          weight: 700
+          style: italic
     - family: Vazirmatn
       fonts:
         - asset: assets/fonts/Vazirmatn-Regular.ttf

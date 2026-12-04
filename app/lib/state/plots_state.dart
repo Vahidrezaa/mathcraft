@@ -21,6 +21,17 @@ class PlotsState {
   final Object? error;
 
   static const empty = PlotsState(figures: [], error: null);
+
+  /// id شکل تازه‌ترین (بیشترین `touchSeq` موتور) — همان که متلب «جاری»
+  /// می‌داند و صفحه پیش‌فرض نشان می‌دهد (رفع عیب «شکل قدیمی می‌ماند»).
+  BigInt? get latestFigureId {
+    if (figures.isEmpty) return null;
+    var best = figures.first;
+    for (final f in figures) {
+      if (f.touchSeq > best.touchSeq) best = f;
+    }
+    return best.figureId;
+  }
 }
 
 class PlotsNotifier extends Notifier<PlotsState> {
@@ -38,10 +49,17 @@ class PlotsNotifier extends Notifier<PlotsState> {
     }
   }
 
-  /// push محلی نتیجهٔ یک اجرا — بدون رفت‌وبرگشت FFI (EvalResult.plots).
-  void applyResult(List<api.PlotFigure> plots) {
-    if (plots.isEmpty) return;
+  /// push محلی نتیجهٔ یک اجرا — بدون رفت‌وبرگشت FFI (EvalResult.plots و
+  /// `closedFigures` از `close`/`close all`).
+  void applyResult(
+    List<api.PlotFigure> plots, {
+    List<BigInt> closedFigures = const [],
+  }) {
+    if (plots.isEmpty && closedFigures.isEmpty) return;
     final merged = {...state.figures};
+    for (final id in closedFigures) {
+      merged.removeWhere((f) => f.figureId == id);
+    }
     for (final p in plots) {
       merged.removeWhere((f) => f.figureId == p.figureId);
       merged.add(p);
@@ -50,6 +68,13 @@ class PlotsNotifier extends Notifier<PlotsState> {
       ..sort((a, b) => a.figureId.compareTo(b.figureId));
     state = PlotsState(figures: ordered, error: null);
   }
+
+  /// push از نتیجهٔ یک اجرا — `EvalResult.plots` + `closedFigures`
+  /// (همان لحظهٔ Done، پیش از آنکه کاربر تب نمودار را ببیند).
+  void applyEvalResult(api.EvalResult result) => applyResult(
+        result.plots,
+        closedFigures: result.closedFigures.toList(),
+      );
 }
 
 final plotsProvider =

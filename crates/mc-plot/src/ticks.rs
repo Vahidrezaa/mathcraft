@@ -399,7 +399,7 @@ pub fn pow10(k: i32) -> f64 {
 /// `floor(log10(x))` مقاوم در برابر خطای آخرین بیتِ `log10` لیب‌م: پس از
 /// `log10`، نتیجه با مقایسهٔ جدول توان‌ها اصلاح می‌شود.
 pub fn floor_log10(x: f64) -> i32 {
-    if !(x > 0.0) || !x.is_finite() {
+    if !x.is_finite() || x <= 0.0 {
         return 0;
     }
     let mut e = x.log10().floor() as i32;
@@ -562,7 +562,7 @@ pub fn calc_ticks_linear(
             i2 -= 1.0;
         }
     }
-    let count = (i2 - i1 + 1.0).max(0.0).min(4096.0) as usize;
+    let count = (i2 - i1 + 1.0).clamp(0.0, 4096.0) as usize;
     let mut ticks = Vec::with_capacity(count);
     for i in 0..count {
         ticks.push(tick_sep * (i as f64 + i1));
@@ -602,7 +602,7 @@ pub fn calc_ticks_log(
         }
         ([lo_lim, hi_lim], first, last)
     };
-    let count = (i2 - i1 + 1).max(0).min(4096) as usize;
+    let count = (i2 - i1 + 1).clamp(0, 4096) as usize;
     let mut ticks = Vec::with_capacity(count);
     for i in 0..count {
         ticks.push(pow10(i1 + i as i32));

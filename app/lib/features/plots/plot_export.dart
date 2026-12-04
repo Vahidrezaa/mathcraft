@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -10,20 +10,31 @@ import '../../core/io/mathcraft_dir.dart';
 import '../../src/rust/api.dart' as api;
 import 'package:share_plus/share_plus.dart';
 
+import 'plot_render.dart';
+
 /// خروجی PNG و اشتراک — سند ۰۶ §7.3 (نوار شناور: ذخیره PNG، اشتراک).
 ///
-/// بدون وابستگی به موتور: capture از RepaintBoundary خود نمودار با
-/// pixelRatio ۳ (کیفیت چاپ)، PNG خالص با toByteData.
-Future<ui.Image> captureBoundaryToImage(
-  GlobalKey boundaryKey, {
+/// تسک ۵۹: خروجی دیگر اسکرین‌شات ویجت نیست — شکل **مستقل از ویجت** روی
+/// بوم ۵۶۰×۴۲۰ (اندازهٔ پیش‌فرض figure متلب) با تم روشن و pixelRatio ۳
+/// (۱۶۸۰×۱۲۶۰) رندر می‌شود؛ نتیجه در هر اندازهٔ صفحه یکسان و متلب‌مانند
+/// است و chip/لایه‌های تعاملی/زووم کاربر وارد آن نمی‌شوند.
+Future<ui.Image> renderFigureToImage(
+  api.PlotSpec spec, {
+  ui.Size size = kMatlabFigureSize,
   double pixelRatio = 3.0,
 }) async {
-  final boundary = boundaryKey.currentContext?.findRenderObject()
-      as RenderRepaintBoundary?;
-  if (boundary == null) {
-    throw StateError('plot boundary not mounted');
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..scale(pixelRatio);
+  paintFigureSpec(canvas, size, spec, brightness: ui.Brightness.light);
+  final picture = recorder.endRecording();
+  try {
+    return await picture.toImage(
+      (size.width * pixelRatio).round(),
+      (size.height * pixelRatio).round(),
+    );
+  } finally {
+    picture.dispose();
   }
-  return boundary.toImage(pixelRatio: pixelRatio);
 }
 
 Future<Uint8List> imageToPng(ui.Image image) async {
@@ -53,7 +64,6 @@ Future<void> sharePng(Uint8List png, String fileName) async {
     ),
   ]);
 }
-
 
 /// خروجی PDF برداری (گام 3.8 — سند ۰۴ §8): رندر همان شکل در **موتور**
 /// (mc-plot::pdf) — نه اسکرین‌شات؛ ذخیره در سندباکس MathCraft (مثل

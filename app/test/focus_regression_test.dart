@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' as frb;
 
 import 'package:mathcraft/app.dart';
 import 'package:mathcraft/core/rust/engine_client.dart';
@@ -31,6 +32,7 @@ class FakeEngineClient implements EngineClient {
 
   api.PlotFigure _fig() => api.PlotFigure(
         figureId: BigInt.one,
+        touchSeq: BigInt.one,
         spec: api.PlotSpec_Line2D(
           series: [
             api.Series2D(
@@ -56,6 +58,19 @@ class FakeEngineClient implements EngineClient {
             yLimits: const api.Limits(min: 0, max: 1),
             xTicks: const [],
             yTicks: const [],
+            gridMinor: false,
+            boxOn: false,
+            square: false,
+            xMinorTicks: Float64List(0),
+            yMinorTicks: Float64List(0),
+            xTicksAuto: true,
+            yTicksAuto: true,
+            fontSize: 10,
+            axesLineWidth: 0.5,
+            titleStyle: const api.LabelStyle(italic: false),
+            xlabelStyle: const api.LabelStyle(italic: false),
+            ylabelStyle: const api.LabelStyle(italic: false),
+            texts: const [],
           ),
           legend: null,
         ),
@@ -63,6 +78,7 @@ class FakeEngineClient implements EngineClient {
 
   @override
   Future<EvalResult> evaluateLine(String code) async => EvalResult(
+    closedFigures: frb.Uint64List(0),
         jobId: BigInt.one,
         consoleEvents: const [],
         plots: const [],

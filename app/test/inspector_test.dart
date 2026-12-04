@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' as frb;
 
 import 'package:mathcraft/core/rust/engine_client.dart';
 import 'package:mathcraft/core/rust/engine_provider.dart';
@@ -57,6 +58,7 @@ class _InspectorFake implements EngineClient {
 }
 
 EvalResult _emptyResult() => EvalResult(
+  closedFigures: frb.Uint64List(0),
       jobId: BigInt.from(1),
       consoleEvents: const [],
       plots: const [],

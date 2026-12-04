@@ -79,6 +79,7 @@ mod tests {
             files_written: Vec::new(),
             console_events: events,
             plots: Vec::new(),
+            closed_figures: Vec::new(),
             workspace_delta: WorkspaceDelta::default(),
             status,
             duration_ms: 0,

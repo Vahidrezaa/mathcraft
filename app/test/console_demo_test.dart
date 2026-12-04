@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' as frb;
 
 import 'package:mathcraft/app.dart';
 import 'package:mathcraft/core/rust/engine_client.dart';
@@ -23,6 +24,7 @@ class FakeEngineClient implements EngineClient {
   EvalResult _resultFor(String code) {
     if (code.trim() == '1+1') {
       return EvalResult(
+        closedFigures: frb.Uint64List(0),
         jobId: BigInt.from(1),
         consoleEvents: [
           ConsoleEvent_Print(text: 'ans = 2'),
@@ -35,6 +37,7 @@ class FakeEngineClient implements EngineClient {
       );
     }
     return EvalResult(
+      closedFigures: frb.Uint64List(0),
       jobId: BigInt.from(2),
       consoleEvents: [
         ConsoleEvent_Error(
