@@ -44,6 +44,9 @@ fn render_event(event: &ConsoleEvent, lang: Lang) -> Vec<(Stream, String)> {
         ConsoleEvent::Warning { text, .. } => {
             vec![(Stream::Err, format!("Warning: {text}"))]
         }
+        // حالت دسته‌ای/غیرتعاملی (مثل `-batch` متلب): `clc` خروجی را حذف
+        // نمی‌کند — خروجی هدایت‌شده به فایل/پایپ باید کامل بماند.
+        ConsoleEvent::ClearConsole => Vec::new(),
     }
 }
 
@@ -97,6 +100,31 @@ mod tests {
         assert_eq!(
             render_result(&r, Lang::En),
             vec![(Stream::Out, "ans =\n     2\n".to_owned())]
+        );
+    }
+
+    /// `clc` در حالت دسته‌ای هیچ سطری تولید نمی‌کند و خروجی‌ها را هم حذف
+    /// نمی‌کند (خروجی هدایت‌شده به فایل/پایپ کامل می‌ماند).
+    #[test]
+    fn clear_console_event_is_silent_and_drops_nothing() {
+        let r = sample_result(
+            vec![
+                ConsoleEvent::Print {
+                    text: "before\n".to_owned(),
+                },
+                ConsoleEvent::ClearConsole,
+                ConsoleEvent::Print {
+                    text: "after\n".to_owned(),
+                },
+            ],
+            JobStatus::Done,
+        );
+        assert_eq!(
+            render_result(&r, Lang::En),
+            vec![
+                (Stream::Out, "before\n".to_owned()),
+                (Stream::Out, "after\n".to_owned()),
+            ]
         );
     }
 

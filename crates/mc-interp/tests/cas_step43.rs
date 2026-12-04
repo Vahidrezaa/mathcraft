@@ -3,8 +3,9 @@
 //! پوشش: `int` دو-وجه نیست — فقط نمادین (عددیش `integral`) — با فرم‌های
 //! int(S)، int(S,x)، int(S,x,a,b)؛ شکست نامعین → گرهٔ unevaluated که
 //! diff آن با قضیهٔ بنیادی حسابان کار می‌کند؛ شکست معین → خطای صادقانه با
-//! اشارهٔ integral(). `solve` همیشه list (cell) برمی‌گرداند (سند ۰۵ §۸):
-//! تک‌معادله و دستگاه خطی یکتا/پارامتریک و غیرخطی ۲×۲. مجموعهٔ مرجع ۱۲۰
+//! اشارهٔ integral(). `solve` برای تک‌معادله list (cell) برمی‌گرداند و برای
+//! دستگاه با متغیرهای صریح Struct به ترتیب متغیرها (رفتار متلب — تسک ۶۰)؛
+//! ریشهٔ عددی ورفی‌شده جای فرم بسته ممکن نمی‌آید. مجموعهٔ مرجع ۱۲۰
 //! انتگرال همه با «موتور خودش ورفای می‌کند» (diff-check بعد از int) —
 //! تست فقط موفقیت/شکست می‌شمارد (DoD ≥ ۱۰۸/۱۲۰). Value::List (cell) —
 //! کلاس/شکل/whos/نمایش و خطاهای صادقانهٔ مسیرهای هنوز-بسته.
@@ -157,9 +158,11 @@ fn solve_system_linear_unique_and_parametric() {
     // { x+y=3, x-y=1 } → x=2, y=1 (ترتیب متغیرها مرتب: x, y)
     let env = run("syms x y; s = solve(x + y - 3, x - y - 1);");
     assert_eq!(list_strs(&env, "s"), vec!["2", "1"]);
-    // متغیرهای صریح با ترتیب کاربر: solve(e1, e2, y, x) → اول y بعد x
-    let env2 = run("syms x y; s = solve(x + y - 3, x - y - 1, y, x);");
-    assert_eq!(list_strs(&env2, "s"), vec!["1", "2"]);
+    // متغیرهای صریح با ترتیب کاربر: solve(e1, e2, y, x) → Struct به ترتیب
+    // متغیرها (رفتار متلب از تسک ۶۰ — s.y = 1، s.x = 2)
+    let env2 = run("syms x y; s = solve(x + y - 3, x - y - 1, y, x); sy = s.y; sx = s.x;");
+    assert_eq!(sym_str(&env2, "sy"), "1");
+    assert_eq!(sym_str(&env2, "sx"), "2");
     // زیرمقرر خطی: تک‌معادله دو متغیر → پارامتری با _t (فضای پوچی)
     let env3 = run("syms x y; s = solve(x + y - 2);");
     let sols = list_strs(&env3, "s");
@@ -178,13 +181,17 @@ fn solve_system_linear_unique_and_parametric() {
 
 #[test]
 fn solve_honest_failures() {
-    // مختلط → خطای صادقانه (x^2+1=0)
+    // مختلط → خطای صادقانه (x^2+1=0) — ریشهٔ مختلط در CAS نیست
     assert!(format!("{:?}", run_err("syms x; solve(x^2 + 1);")).len() > 10);
-    // فراتر از جدول انتقالی → خطا نه [] (درس exp·sin: لیست ناقص = دروغ)
-    assert!(format!("{:?}", run_err("syms x; solve(exp(x) + sin(x));")).len() > 10);
-    // x·log(x) = 0 → فراتر از جدول وارون‌ها → خطای صادقانه، نه ریشهٔ 0
-    // که دامنه را می‌شکند (پین mc-cas: domain_guard_log)
-    assert!(format!("{:?}", run_err("syms x; solve(x*log(x));")).len() > 10);
+    // فراتر از فرم بسته → ریشه‌های عددیِ ورفی‌شده (رفتار متلب از تسک ۶۰):
+    // exp(x)+sin(x)=0 در x ≤ 0 بی‌شمار ریشه دارد (exp→0 و sin نوسانی)؛
+    // بزرگ‌ترین = −0.5885327439818611 (تأیید brentq/scipy)
+    let env = run("syms x; r = solve(exp(x) + sin(x)); n = numel(r); d = double(r{n});");
+    assert!((scalar(&env, "d") - (-0.5885327439818611)).abs() < 1e-9);
+    // x·log(x) = 0 → ریشهٔ ورفی‌شدهٔ ۱؛ ریشهٔ ۰ نیازمند یابِ آگاه از دامنه است
+    // (باقی‌ماندهٔ تسک ۶۰ — MATLAB [0;1] می‌دهد)
+    let env = run("syms x; r = solve(x*log(x)); d = double(r{1});");
+    assert!((scalar(&env, "d") - 1.0).abs() < 1e-9);
     // معادله بدون متغیر سمبولیک
     assert!(format!("{:?}", run_err("solve(1, x);")).len() > 10);
     // بدون آرگومان
@@ -217,12 +224,16 @@ fn cell_indexing_brace_and_paren() {
         Value::List(vs) => assert_eq!(vs.len(), 1),
         other => panic!("r(1) باید ۱×۱ cell باشد: {other:?}"),
     }
-    // خطاهای صادقانه: بیرون از بازه، چند زیرنویس، آکولاد روی غیر-cell،
-    // انتساب به عضو cell (هنوز نه)
+    // خطاهای صادقانه: بیرون از بازه، چند زیرنویس، آکولاد روی غیر-cell؛
+    // انتساب به عضو cell از تسک ۶۰ پشتیبانی می‌شود (رفتار متلب)
     assert!(format!("{:?}", run_err("syms x; r = solve(x^2 - 4); r{3};")).len() > 10);
     assert!(format!("{:?}", run_err("syms x; r = solve(x^2 - 4); r{1, 2};")).len() > 10);
     assert!(format!("{:?}", run_err("syms x; x{1};")).len() > 10);
-    assert!(format!("{:?}", run_err("syms x; r = solve(x^2 - 4); r{1} = 5;")).len() > 10);
+    let env2 = run("syms x; r = solve(x^2 - 4); r{1} = 5; v = r{1};");
+    match value(&env2, "v") {
+        Value::Double(m) => assert_eq!(m.get(0, 0), 5.0),
+        other => panic!("عضو cell عددی نیست: {other:?}"),
+    }
     // اندیس غیرصحیح/غیرمثبت
     assert!(format!("{:?}", run_err("syms x; r = solve(x^2 - 4); r{0};")).len() > 10);
     assert!(format!("{:?}", run_err("syms x; r = solve(x^2 - 4); r{1.5};")).len() > 10);

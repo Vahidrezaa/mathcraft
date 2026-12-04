@@ -1174,6 +1174,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           code: dco_decode_String(raw[1]),
           text: dco_decode_String(raw[2]),
         );
+      case 3:
+        return ConsoleEvent_ClearConsole();
       default:
         throw Exception("unreachable");
     }
@@ -2124,6 +2126,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_code = sse_decode_String(deserializer);
         var var_text = sse_decode_String(deserializer);
         return ConsoleEvent_Warning(code: var_code, text: var_text);
+      case 3:
+        return ConsoleEvent_ClearConsole();
       default:
         throw UnimplementedError('');
     }
@@ -3216,6 +3220,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(2, serializer);
         sse_encode_String(code, serializer);
         sse_encode_String(text, serializer);
+      case ConsoleEvent_ClearConsole():
+        sse_encode_i_32(3, serializer);
     }
   }
 

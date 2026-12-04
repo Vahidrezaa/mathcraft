@@ -151,6 +151,8 @@ impl Value {
     /// نام کلاس به سبک متلب — برای بازرس متغیرها و `workspace_delta` (سند ۰۲ بخش ۳).
     pub fn class_name(&self) -> &'static str {
         match self {
+            // کلاس logical متلب (تسک ۶۰) — داده همان double با برچسب
+            Value::Double(m) if m.is_logical() => "logical",
             // مختلط هم کلاس double است (رفتار متلب)
             Value::Double(_) | Value::Complex(_) => "double",
             Value::Char(_) => "char",
@@ -158,6 +160,15 @@ impl Value {
             Value::Struct(_) => "struct",
             Value::Sym(_) => "sym",
             Value::List(_) => "cell",
+        }
+    }
+
+    /// برچسب کلاس `logical` روی مقدار عددی — سازندهٔ fluent نتایج گزاره‌ای
+    /// (`is*`، `all`/`any`، `isequal`، `true`/`false`)؛ بقیهٔ کلاس‌ها دست‌نخورده.
+    pub fn as_logical(self) -> Self {
+        match self {
+            Value::Double(m) => Value::Double(m.as_logical()),
+            other => other,
         }
     }
 

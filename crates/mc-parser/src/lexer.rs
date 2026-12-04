@@ -49,6 +49,10 @@ pub enum Tok {
     Ge,
     AndAnd,
     OrOr,
+    /// `&` / `|` تک‌نویسی — and/or عنصری (برداری) متلب؛ اولویت زیر `&&`/`||`
+    /// و بالای مقایسه (تسک ۶۰).
+    Amp,
+    Pipe,
     Not,
     At,
     LParen,
@@ -101,6 +105,8 @@ impl Token {
             Tok::Ge => "'>='".to_owned(),
             Tok::AndAnd => "'&&'".to_owned(),
             Tok::OrOr => "'||'".to_owned(),
+            Tok::Amp => "'&'".to_owned(),
+            Tok::Pipe => "'|'".to_owned(),
             Tok::Not => "'~'".to_owned(),
             Tok::At => "'@'".to_owned(),
             Tok::LParen => "'('".to_owned(),
@@ -328,12 +334,9 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, McError> {
                     lx.advance();
                     lx.advance();
                 } else {
-                    // & تک‌نویسی (and برداری) — P2؛ فعلاً خطای صریح
-                    return Err(lx.err_here(
-                        ids::UNSUPPORTED,
-                        "Single '&' (elementwise and) arrives in a later milestone; use '&&'.",
-                        "«&» تکی (and عنصری) در مایل‌استون بعدی می‌آید؛ از '&&' استفاده کنید.",
-                    ));
+                    // & تک‌نویسی = and عنصری (تسک ۶۰ — قبلاً خطای «مایل‌استون بعدی» بود)
+                    out.push(lx.make(Tok::Amp));
+                    lx.advance();
                 }
                 lx.last_was_operand_end = false;
             }
@@ -343,11 +346,8 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, McError> {
                     lx.advance();
                     lx.advance();
                 } else {
-                    return Err(lx.err_here(
-                        ids::UNSUPPORTED,
-                        "Single '|' (elementwise or) arrives in a later milestone; use '||'.",
-                        "«|» تکی (or عنصری) در مایل‌استون بعدی می‌آید؛ از '||' استفاده کنید.",
-                    ));
+                    out.push(lx.make(Tok::Pipe));
+                    lx.advance();
                 }
                 lx.last_was_operand_end = false;
             }
@@ -845,10 +845,19 @@ mod tests {
     }
 
     #[test]
-    fn unknown_char_is_explicitly_unsupported() {
-        let err = tokenize("1 & 2").unwrap_err();
-        assert_eq!(err.id, ids::UNSUPPORTED);
-        assert!(err.message_en.contains('&'));
+    fn amp_pipe_tokens_since_task60() {
+        // تسک ۶۰: & و | تکی توکن عنصری‌اند (قبلاً خطای UNSUPPORTED می‌دادند)
+        assert_eq!(
+            toks("1 & 2"),
+            vec![Tok::Num(1.0), Tok::Amp, Tok::Num(2.0), Tok::Eof]
+        );
+        assert_eq!(
+            toks("a | b"),
+            vec![Tok::Ident("a".into()), Tok::Pipe, Tok::Ident("b".into()), Tok::Eof]
+        );
+        let toks = tokenize("x && y || z").unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(toks.iter().any(|t| matches!(t.tok, Tok::AndAnd)));
+        assert!(toks.iter().any(|t| matches!(t.tok, Tok::OrOr)));
     }
 
     #[test]
@@ -863,8 +872,9 @@ mod tests {
     #[test]
     fn unicode_positions_are_codepoint_based() {
         // کامنت فارسی قبل از خط دوم؛ موقعیت توکن بعدی باید درست باشد.
-        let err = tokenize("% سلام\n1 & 2").unwrap_err();
-        assert_eq!(err.line, 2);
+        let toks = tokenize("% سلام\n1 & 2").unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(toks[1].line, 2);
+        assert_eq!(toks[1].col, 1);
     }
 
     // ---- تست‌های P1 ----

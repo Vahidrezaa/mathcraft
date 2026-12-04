@@ -36,6 +36,7 @@
 )]
 
 pub mod assume;
+pub mod classical;
 pub mod diff;
 pub mod dsolve;
 #[cfg(feature = "egraph")]

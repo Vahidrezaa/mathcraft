@@ -1348,6 +1348,9 @@ impl SseDecode for crate::api::ConsoleEvent {
                     text: var_text,
                 };
             }
+            3 => {
+                return crate::api::ConsoleEvent::ClearConsole;
+            }
             _ => {
                 unimplemented!("");
             }
@@ -2622,6 +2625,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::ConsoleEvent {
                 text.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::ConsoleEvent::ClearConsole => [3.into_dart()].into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -3533,6 +3537,9 @@ impl SseEncode for crate::api::ConsoleEvent {
                 <i32>::sse_encode(2, serializer);
                 <String>::sse_encode(code, serializer);
                 <String>::sse_encode(text, serializer);
+            }
+            crate::api::ConsoleEvent::ClearConsole => {
+                <i32>::sse_encode(3, serializer);
             }
             _ => {
                 unimplemented!("");

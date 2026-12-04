@@ -121,6 +121,10 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
       // همان لحظهٔ Done به‌روز می‌شود و تازه‌ترین شکل را نشان می‌دهد.
       ref.read(plotsProvider.notifier).applyEvalResult(result);
       final newEntries = <ConsoleEntry>[];
+      // `clc` (تسک ۶۰): کنسول تا جای این رویداد پاک می‌شود — تاریخچهٔ قبلی و
+      // خط فرمانِ همین اجرا هم می‌رود (رفتار متلب: پنجرهٔ فرمان کاملاً خالی
+      // می‌شود)؛ خروجی/خطای بعد از clc در کنسولِ خالی نمایش داده می‌شود.
+      var cleared = false;
       for (final event in result.consoleEvents) {
         switch (event) {
           case ConsoleEvent_Print(:final text):
@@ -129,6 +133,9 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
             newEntries.add(ErrorEntry(err));
           case ConsoleEvent_Warning():
             break; // هشدارهای ساختاریافته در P2 (سند ۰۲ بخش ۳)
+          case ConsoleEvent_ClearConsole():
+            cleared = true;
+            newEntries.clear();
         }
       }
       if (result.status == JobStatus.done) {
@@ -159,7 +166,10 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
         }
       }
       if (!mounted) return;
-      setState(() => _entries.addAll(newEntries));
+      setState(() {
+        if (cleared) _entries.clear();
+        _entries.addAll(newEntries);
+      });
     } catch (e) {
       // موتور بوت نشده (مثلاً بدون بیلد Rust) — پیام واضح، نه کرش (سند ۰۲ §3).
       setState(

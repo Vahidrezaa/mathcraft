@@ -199,6 +199,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             fresh.add(ErrEntry(err));
           case ConsoleEvent_Warning():
             break; // هشدارهای ساختاریافته در P2 (سند ۰۲ بخش ۳)
+          case ConsoleEvent_ClearConsole():
+            // `clc` (تسک ۶۰): خروجیِ پیش از آن در همین اجرا کنار گذاشته می‌شود
+            fresh.clear();
         }
       }
       if (result.status == JobStatus.done) {

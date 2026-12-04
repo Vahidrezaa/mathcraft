@@ -22,12 +22,19 @@ pub mod format;
 pub mod io_builtins;
 pub mod plot_builtins;
 pub mod registry;
+pub mod registry_mo;
 pub mod registry_p2;
+pub mod registry_t60_num;
+pub mod registry_t60_stats;
+pub mod registry_t60_util;
 pub mod source;
 pub mod stdio;
 pub mod sym_ops;
+pub mod sym_t60;
 
 pub use env::Environment;
-pub use eval::{eval_program, EvalOutcome, StmtOutput};
+pub use eval::{
+    eval_program, eval_program_lenient, EvalOutcome, LenientOutcome, OutputKind, StmtOutput,
+};
 pub use format::{format_short, format_value, DisplaySpec, NumFormat};
 pub use source::{register_source, SourceReport};

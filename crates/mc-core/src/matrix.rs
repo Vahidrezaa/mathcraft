@@ -11,11 +11,25 @@ use thin_vec::ThinVec;
 use crate::budget;
 use crate::error::McError;
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Matrix {
     rows: usize,
     cols: usize,
     data: Arc<ThinVec<f64>>,
+    /// کلاس `logical` متلب (تسک ۶۰ — بند «logical کامل» سند ۰۳ §3): نتیجهٔ
+    /// مقایسه‌ها، `&`/`|`/`~`، `true/false` و گزاره‌های `is*` این پرچم را
+    /// می‌گیرند؛ فقط همین پرچم است که اندیس‌گذاری منطقی (`A(A > 0)`) را از
+    /// اندیس عددی (`A([1 0 1])` = خطا در متلب) جدا می‌کند. داده همیشه 0/1
+    /// در `f64` است (نوع logical زبان = همان doubles با این برچسب).
+    logical: bool,
+}
+
+/// برابری ساختاری بدون توجه به پرچم logical — `1 == true` در حساب داخلی
+/// (isequal متلب کلاس‌ها را جدا می‌کند؛ انحراف مستند COMPATIBILITY).
+impl PartialEq for Matrix {
+    fn eq(&self, other: &Self) -> bool {
+        self.rows == other.rows && self.cols == other.cols && self.data == other.data
+    }
 }
 
 impl Matrix {
@@ -29,6 +43,7 @@ impl Matrix {
             rows,
             cols,
             data: Arc::new(vec![value; rows * cols].into()),
+            logical: false,
         }
     }
 
@@ -43,6 +58,7 @@ impl Matrix {
             rows,
             cols,
             data: Arc::new(vec![value; n].into()),
+            logical: false,
         })
     }
 
@@ -66,7 +82,25 @@ impl Matrix {
             rows,
             cols,
             data: Arc::new(ThinVec::from_iter(data)),
+            logical: false,
         }
+    }
+
+    /// این ماتریس کلاس `logical` است؟ (نتیجهٔ مقایسه/`&`/`|`/`~`/`true`)
+    pub fn is_logical(&self) -> bool {
+        self.logical
+    }
+
+    /// برچسب کلاس `logical` — سازندهٔ fluent برای نتایج عملگرهای منطقی.
+    pub fn as_logical(mut self) -> Self {
+        self.logical = true;
+        self
+    }
+
+    /// همان داده با کلاس `logical` / بدون آن (تبدیل `logical(x)` / `double(x)`)
+    pub fn with_logical(mut self, on: bool) -> Self {
+        self.logical = on;
+        self
     }
 
     pub fn rows(&self) -> usize {
@@ -103,7 +137,7 @@ impl Matrix {
                 }
             }
         }
-        Matrix::from_columns(new_rows, self.cols, data)
+        Matrix::from_columns(new_rows, self.cols, data).with_logical(self.logical)
     }
 
     /// حذف ستون‌ها (اندیس‌های ۰-پایه) — `A(:,j)=[]` و حذف المان بردار سطری.
@@ -119,7 +153,7 @@ impl Matrix {
                 data.push(self.data[c * self.rows + r]);
             }
         }
-        Matrix::from_columns(self.rows, new_cols, data)
+        Matrix::from_columns(self.rows, new_cols, data).with_logical(self.logical)
     }
 
     /// دسترسی با subscripts — اندیس‌ها ۰-پایه داخلی‌اند (لایه زبان ۱-پایه را می‌سازد).

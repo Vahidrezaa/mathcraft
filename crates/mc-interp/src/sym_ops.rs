@@ -60,7 +60,7 @@ pub fn cas_err(e: CasError, line: u32, col: u32) -> McError {
 }
 
 /// تبدیل عملوند به درخت Sym: خود Sym، یا اسکالر عددی (دقیق اگر دودویی مرتب).
-fn operand_sym(v: &Value, line: u32, col: u32) -> Result<Sym, McError> {
+pub(crate) fn operand_sym(v: &Value, line: u32, col: u32) -> Result<Sym, McError> {
     match v {
         Value::Sym(s) => Ok((**s).clone()),
         Value::Double(m) if m.is_scalar() => Ok(Sym::from_f64(m.get(0, 0))),
@@ -206,7 +206,7 @@ pub fn subs_core(
 /// هستهٔ داخلی `double(x)` روی مقدار سمبولیک — عددی کامل → Double؛
 /// نماد مانده → خطای صادقانه (هرگز حدس نمی‌زنیم).
 pub fn double_sym(v: &Value, line: u32, col: u32) -> Result<Value, McError> {
-    let e = operand_sym(v, line, col)?;
+    let e = mc_cas::classical::with_numeric_constants(&operand_sym(v, line, col)?);
     match e.to_f64() {
         Ok(x) => Ok(Value::Double(mc_core::Matrix::scalar(x))),
         Err(err) => Err(cas_err(err, line, col)),
@@ -428,7 +428,12 @@ pub fn sym_from_mcws_payload(payload: &str, line: u32, col: u32) -> Result<Value
 
 /// آرگومان متغیر (نماد سمبولیک یا char) — برای int/solve. عدد و عبارت
 /// دیگر خطای صادقانه است (برخلاف diff که مرتبهٔ عددی هم می‌پذیرد).
-fn var_name_arg(v: &Value, fn_name: &str, line: u32, col: u32) -> Result<String, McError> {
+pub(crate) fn var_name_arg(
+    v: &Value,
+    fn_name: &str,
+    line: u32,
+    col: u32,
+) -> Result<String, McError> {
     match v {
         Value::Sym(s) => match &**s {
             Sym::Symbol(n) => Ok(n.to_string()),
@@ -1169,4 +1174,30 @@ pub fn factor_sym(args: &[Value], line: u32, col: u32) -> Result<Value, McError>
             "factor: آرگومان باید عبارت سمبولیک یا اسکالر صحیح باشد.",
         )),
     }
+}
+
+/// مقایسه (`==`، `~=`، `<`، …) وقتی دست‌کم یک سمت سمبولیک است — متلب گرهٔ
+/// «رابطهٔ سمبولیک» می‌سازد (کلاس sym)؛ `solve(x^2 - 1 == 0, x)` همین را
+/// می‌گیرد. فراخوان: `apply_compare` در eval.rs باید پیش از مسیر عددی، وقتی
+/// یکی از عملوندها `Value::Sym` است، به این‌جا بدهد (الگوی apply_binary).
+pub fn compare_sym(
+    op: mc_parser::CmpOp,
+    l: &Value,
+    r: &Value,
+    line: u32,
+    col: u32,
+) -> Result<Value, McError> {
+    let name = match op {
+        mc_parser::CmpOp::Eq => "eq",
+        mc_parser::CmpOp::Ne => "ne",
+        mc_parser::CmpOp::Lt => "lt",
+        mc_parser::CmpOp::Le => "le",
+        mc_parser::CmpOp::Gt => "gt",
+        mc_parser::CmpOp::Ge => "ge",
+    };
+    let a = operand_sym(l, line, col)?;
+    let b = operand_sym(r, line, col)?;
+    Ok(Value::Sym(Arc::new(mc_cas::classical::relation(
+        name, a, b,
+    ))))
 }

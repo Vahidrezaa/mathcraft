@@ -24,6 +24,7 @@ pub mod lexer;
 pub mod parser;
 
 pub use ast::{
-    AssignTarget, BinOp, CmpOp, Expr, FieldName, LogicOp, OutTarget, Program, Stmt, UnOp,
+    AssignTarget, BinOp, CmpOp, Expr, FieldName, IGNORE_OUT, LogicOp, OutTarget, Program, Stmt,
+    UnOp,
 };
 pub use parser::parse;

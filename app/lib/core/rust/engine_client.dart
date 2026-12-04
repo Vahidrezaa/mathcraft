@@ -14,6 +14,7 @@ export '../../src/rust/api.dart'
         ConsoleEvent_Print,
         ConsoleEvent_Error,
         ConsoleEvent_Warning,
+        ConsoleEvent_ClearConsole,
         ScriptEvent,
         ScriptEvent_Progress,
         ScriptEvent_Cancelled,

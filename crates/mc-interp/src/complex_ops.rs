@@ -85,23 +85,49 @@ pub fn complex_broadcast(
     let (ar, ac, br, bc) = (a.rows(), a.cols(), b.rows(), b.cols());
     let a_scalar = a.is_scalar();
     let b_scalar = b.is_scalar();
-    if !a_scalar && !b_scalar && (ar, ac) != (br, bc) {
+    // گسترش ضمنی متلب R2016b+ (تسک ۶۰): در هر بعد برابر یا یکی ۱
+    let compatible = |x: usize, y: usize| x == y || x == 1 || y == 1;
+    if !compatible(ar, br) || !compatible(ac, bc) {
         return Err(McError::new(
             mc_core::error::ids::SIZE_MISMATCH,
             0,
             0,
-            format!("{op_name}: sizes must agree or one scalar, got {ar}x{ac} and {br}x{bc}."),
+            format!("{op_name}: arrays have incompatible sizes for this operation, got {ar}x{ac} and {br}x{bc}."),
             format!(
-                "{op_name}: ابعاد باید هم‌خوان یا یکی اسکالر باشد؛ دریافت شد {ar}×{ac} و {br}×{bc}."
+                "{op_name}: ابعاد آرایه‌ها برای این عملیات ناسازگار است؛ دریافت شد {ar}×{ac} و {br}×{bc}."
             ),
         ));
     }
-    let (rows, cols) = if a_scalar { (br, bc) } else { (ar, ac) };
+    let extent = |x: usize, y: usize| if x == 0 || y == 0 { 0 } else { x.max(y) };
+    let (rows, cols) = if a_scalar {
+        (br, bc)
+    } else if b_scalar {
+        (ar, ac)
+    } else {
+        mc_core::budget::check_elements(extent(ar, br), extent(ac, bc))?;
+        (extent(ar, br), extent(ac, bc))
+    };
+    let (a_row_fixed, a_col_fixed) = (ar == 1, ac == 1);
+    let (b_row_fixed, b_col_fixed) = (br == 1, bc == 1);
     let mut out = ComplexMatrix::full(rows, cols, 0.0, 0.0);
     for c in 0..cols {
         for r in 0..rows {
-            let (x_re, x_im) = if a_scalar { a.get(0, 0) } else { a.get(r, c) };
-            let (y_re, y_im) = if b_scalar { b.get(0, 0) } else { b.get(r, c) };
+            let (x_re, x_im) = if a_scalar {
+                a.get(0, 0)
+            } else {
+                a.get(
+                    if a_row_fixed { 0 } else { r },
+                    if a_col_fixed { 0 } else { c },
+                )
+            };
+            let (y_re, y_im) = if b_scalar {
+                b.get(0, 0)
+            } else {
+                b.get(
+                    if b_row_fixed { 0 } else { r },
+                    if b_col_fixed { 0 } else { c },
+                )
+            };
             let (re, im) = f(x_re, x_im, y_re, y_im);
             out.set(r, c, re, im);
         }

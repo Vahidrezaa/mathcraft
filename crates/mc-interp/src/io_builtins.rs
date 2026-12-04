@@ -389,7 +389,18 @@ pub fn run_source(
         }
         match outcome.error {
             Some(e) => Err(e),
-            None => Ok(outcome.outputs.into_iter().map(|o| o.text).collect()),
+            None => Ok(outcome
+                .outputs
+                .into_iter()
+                // `clc` داخل اسکریپتِ run هم نشانگرش را به کانال بیرونی می‌برد
+                .map(|o| {
+                    if o.is_clear_console() {
+                        crate::eval::CLEAR_CONSOLE_MARK.to_owned()
+                    } else {
+                        o.text
+                    }
+                })
+                .collect()),
         }
     })
 }

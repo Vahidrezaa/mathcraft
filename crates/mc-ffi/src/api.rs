@@ -76,9 +76,20 @@ pub struct EvalResult {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConsoleEvent {
-    Print { text: String },
-    Error { err: McError },
-    Warning { code: String, text: String },
+    Print {
+        text: String,
+    },
+    Error {
+        err: McError,
+    },
+    Warning {
+        code: String,
+        text: String,
+    },
+    /// `clc` در جای دقیق خودش در دنبالهٔ رویدادها — میزبان همهٔ ورودی/خروجی‌های
+    /// کنسولِ پیش از این رویداد را برمی‌دارد و ادامهٔ دنباله را نشان می‌دهد
+    /// (تسک ۶۰؛ افزودنی از دید UI قدیمی: رویداد ناشناخته = بدون متن).
+    ClearConsole,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -784,7 +795,10 @@ fn eval_core(
             let mut events: Vec<ConsoleEvent> = outcome
                 .outputs
                 .into_iter()
-                .map(|o| ConsoleEvent::Print { text: o.text })
+                .map(|o| match o.kind {
+                    mc_interp::OutputKind::ClearConsole => ConsoleEvent::ClearConsole,
+                    mc_interp::OutputKind::Text => ConsoleEvent::Print { text: o.text },
+                })
                 .collect();
             events.extend(extra_events);
             let status = match outcome.error {
@@ -2329,5 +2343,49 @@ mod tests {
 
         // پاک‌سازی سناریو برای بقیهٔ تست‌های ترتیبی
         let _ = evaluate_line("clear mca mcb q37 m37 hello37".to_owned());
+    }
+
+    /// `clc` (تسک ۶۰) — رویداد `ClearConsole` در جای دقیق خودش بین رویدادها؛
+    /// میزبان (UI) خروجی‌های پیش از آن را پاک می‌کند.
+    #[test]
+    fn console_clc_emits_clear_event_in_place() {
+        let _guard = serial_guard();
+        let _ = clear_workspace();
+
+        let r = evaluate_line("disp('a'); clc; disp('b')".to_owned());
+        assert_eq!(r.status, JobStatus::Done);
+        assert_eq!(
+            r.console_events,
+            vec![
+                ConsoleEvent::Print {
+                    text: "a\n".to_owned()
+                },
+                ConsoleEvent::ClearConsole,
+                ConsoleEvent::Print {
+                    text: "b\n".to_owned()
+                },
+            ]
+        );
+
+        // فقط clc: تک‌رویداد، بدون متن — و workspace لمس نمی‌شود
+        let r = evaluate_line("clc".to_owned());
+        assert_eq!(r.status, JobStatus::Done);
+        assert_eq!(r.console_events, vec![ConsoleEvent::ClearConsole]);
+        assert!(r.workspace_delta.changed.is_empty());
+
+        // کلید مرکب رایج اسکریپت‌ها: بدون خطا
+        let r = evaluate_line("clear; clc; close all; x = 1".to_owned());
+        assert_eq!(r.status, JobStatus::Done);
+        assert_eq!(
+            r.console_events,
+            vec![
+                ConsoleEvent::ClearConsole,
+                ConsoleEvent::Print {
+                    text: "x =\n     1\n".to_owned()
+                },
+            ],
+            "clear/close are silent; unsuppressed x echoes after the clear"
+        );
+        let _ = clear_workspace();
     }
 }

@@ -259,16 +259,24 @@ impl Parser {
                     self.bump();
                     break;
                 }
-                let ot = self.expect_tok(&Tok::Ident("".into()), "output name", "نام خروجی")?;
-                if let Tok::Ident(n) = ot.tok.clone() {
-                    if KEYWORDS.contains(&n.as_str()) {
-                        return Err(self.err(
-                            &ot,
-                            format!("'{n}' is reserved and cannot be an output name."),
-                            format!("«{n}» رزرو است و نمی‌تواند نام خروجی باشد."),
-                        ));
+                // `~` در فهرست خروجی تابع: `function [a, ~] = f(x)` — خروجیِ اختیاری
+                if self.at(&Tok::Not)
+                    && matches!(self.peek_at(1).tok, Tok::Comma | Tok::RBracket)
+                {
+                    self.bump();
+                    outputs.push(IGNORE_OUT.to_owned());
+                } else {
+                    let ot = self.expect_tok(&Tok::Ident("".into()), "output name", "نام خروجی")?;
+                    if let Tok::Ident(n) = ot.tok.clone() {
+                        if KEYWORDS.contains(&n.as_str()) {
+                            return Err(self.err(
+                                &ot,
+                                format!("'{n}' is reserved and cannot be an output name."),
+                                format!("«{n}» رزرو است و نمی‌تواند نام خروجی باشد."),
+                            ));
+                        }
+                        outputs.push(n);
                     }
-                    outputs.push(n);
                 }
                 if !self.eat(&Tok::Comma) {
                     self.expect_tok(&Tok::RBracket, "']'", "«]»")?;
@@ -281,6 +289,10 @@ impl Parser {
                 self.bump();
                 outputs.push(n);
             }
+        } else if self.at(&Tok::Not) && self.peek_at(1).tok == Tok::Assign {
+            // `function ~ = name(...)` — تک‌خروجیِ نادیده‌گرفته‌شده
+            self.bump();
+            outputs.push(IGNORE_OUT.to_owned());
         }
         if !outputs.is_empty() {
             self.expect_tok(
@@ -418,6 +430,21 @@ impl Parser {
                             "سمت چپ «=» هدف انتساب معتبری نیست.",
                         ));
                     }
+                },
+                // `leg{end+1} = v` — انتساب محتوای عضو cell روی متغیر (تسک ۶۰)
+                Expr::BraceIndex {
+                    base,
+                    subs,
+                    line,
+                    col,
+                } if matches!(&*base, Expr::Var { .. }) && subs.len() == 1 => AssignTarget::BraceIndexed {
+                    name: match &*base {
+                        Expr::Var { name, .. } => name.clone(),
+                        _ => unreachable!("brace arm only fires on Var base"),
+                    },
+                    subs,
+                    line,
+                    col,
                 },
                 _ => {
                     return Err(self.err(
@@ -601,12 +628,46 @@ impl Parser {
     }
 
     fn parse_and(&mut self) -> Result<Expr, McError> {
-        let mut lhs = self.parse_compare()?;
+        let mut lhs = self.parse_elem_or()?;
         while self.at(&Tok::AndAnd) {
+            let t = self.bump();
+            let rhs = self.parse_elem_or()?;
+            lhs = Expr::Logic {
+                op: LogicOp::And,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                line: t.line,
+                col: t.col,
+            };
+        }
+        Ok(lhs)
+    }
+
+    /// `|` عنصری — اولویت بین `&&` و `&` (جدول اولویت متلب: && < | < & < مقایسه)
+    fn parse_elem_or(&mut self) -> Result<Expr, McError> {
+        let mut lhs = self.parse_elem_and()?;
+        while self.at(&Tok::Pipe) {
+            let t = self.bump();
+            let rhs = self.parse_elem_and()?;
+            lhs = Expr::Logic {
+                op: LogicOp::ElemOr,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                line: t.line,
+                col: t.col,
+            };
+        }
+        Ok(lhs)
+    }
+
+    /// `&` عنصری
+    fn parse_elem_and(&mut self) -> Result<Expr, McError> {
+        let mut lhs = self.parse_compare()?;
+        while self.at(&Tok::Amp) {
             let t = self.bump();
             let rhs = self.parse_compare()?;
             lhs = Expr::Logic {
-                op: LogicOp::And,
+                op: LogicOp::ElemAnd,
                 lhs: Box::new(lhs),
                 rhs: Box::new(rhs),
                 line: t.line,
@@ -1227,9 +1288,21 @@ impl Parser {
             // ادامهٔ سطح-بالای عبارت را با این یگانی به‌عنوان شروع ادامه بده
             return self.finish_matrix_element(expr);
         }
-        let e = self.parse_expr()?;
-        self.finish_matrix_element(e)
-    }
+            // `~` جای‌نگهدار خروجی نادیده‌گرفته‌شده — `[m, ~] = max(x)` (متلب R2009b+)؛
+            // فقط وقتی بلافاصله `,`/`]` بعدش بیاید (وگرنه `~` یگانی روی عملوند است)
+            if self.at(&Tok::Not)
+                && matches!(self.peek_at(1).tok, Tok::Comma | Tok::RBracket)
+            {
+                let t = self.bump();
+                return Ok(Expr::Var {
+                    name: IGNORE_OUT.to_owned(),
+                    line: t.line,
+                    col: t.col,
+                });
+            }
+            let e = self.parse_expr()?;
+            self.finish_matrix_element(e)
+        }
 
     /// بعد از یگانیِ ماتریسی، ادامهٔ عبارت (مثلاً `[1 -2 +3]`).
     fn parse_matrix_element_signless(&mut self) -> Result<Expr, McError> {

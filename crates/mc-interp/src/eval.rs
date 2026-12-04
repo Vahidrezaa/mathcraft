@@ -22,11 +22,36 @@ use crate::complex_ops as cx;
 use crate::env::{Environment, StoredItem, UserFnDef};
 use crate::registry::{self, broadcast2};
 
+/// نوع خروجی یک گزاره — متن کنسول، یا فرمان «پاک‌کردن کنسول» (`clc`).
+/// میزبان (mc-ffi/UI) خروجی‌های پیش از `ClearConsole` را از کنسول برمی‌دارد.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputKind {
+    Text,
+    ClearConsole,
+}
+
 /// خروجی یک دستور برای کنسول — متن زبان‌خنثی (نمایش متلب؛ خطاها جداگانه FA/EN می‌آیند).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StmtOutput {
     pub text: String,
+    /// `clc` → `ClearConsole` با متن خالی؛ میزبان کنسول را تا این نقطه پاک می‌کند.
+    pub kind: OutputKind,
 }
+
+impl StmtOutput {
+    /// این خروجی فرمان `clc` است (متن ندارد).
+    pub fn is_clear_console(&self) -> bool {
+        matches!(self.kind, OutputKind::ClearConsole)
+    }
+}
+
+/// نشانگر داخلی `clc` در کانال متنی گزاره‌ها (`Vec<String>`) — فقط این ماژول
+/// آن را می‌سازد و تشخیص می‌دهد: گزارهٔ `clc` دقیقاً همین رشته را برمی‌گرداند
+/// و [`eval_program_depth`] آن را به [`OutputKind::ClearConsole`] تبدیل می‌کند.
+/// کانال متنی در کل عمق گزاره‌ها/`run` یکدست می‌ماند و جای دقیق `clc` بین
+/// خروجی‌ها حفظ می‌شود؛ کاراکترهای کنترلیِ غیرقابل‌تایپ باعث می‌شود خروجی
+/// کاربر هرگز دقیقاً با آن برابر نباشد.
+pub(crate) const CLEAR_CONSOLE_MARK: &str = "\u{1}mc:clc\u{1}";
 
 /// نتیجه ارزیابی برنامه: خروجی‌های دستورهای اجراشده + خطای توقف (در صورت وجود).
 #[derive(Debug, Clone, Default)]
@@ -103,11 +128,12 @@ pub fn eval_program(program: &Program, env: &mut Environment) -> EvalOutcome {
 fn eval_program_depth(program: &Program, env: &mut Environment, depth: usize) -> EvalOutcome {
     let mut out = EvalOutcome::default();
     let mut texts = Vec::new();
+    hoist_fndefs(&program.stmts, env);
     let result = exec_stmts(&program.stmts, env, depth, &mut texts);
     // تخلیهٔ سینک رسم در هر حالت (موفق/خطا) — متلب نمودارهای پیش از خطا را
     // نگه می‌دارد (P3-a)
     out.plot_ops = mc_plot::session::take();
-    out.outputs = texts.into_iter().map(|t| StmtOutput { text: t }).collect();
+    out.outputs = texts.into_iter().map(stmt_output).collect();
     match result {
         Ok(Flow::Break | Flow::Continue) => {
             // break/continue خارج حلقه — خطای صریح (سند ۰۳ §8)
@@ -125,6 +151,89 @@ fn eval_program_depth(program: &Program, env: &mut Environment, depth: usize) ->
         }
     }
     out
+}
+
+/// تبدیل یک آیتم کانال متنی به خروجی گزاره (نشانگر `clc` → فرمان پاک‌کردن).
+fn stmt_output(t: String) -> StmtOutput {
+    if t == CLEAR_CONSOLE_MARK {
+        StmtOutput {
+            text: String::new(),
+            kind: OutputKind::ClearConsole,
+        }
+    } else {
+        StmtOutput {
+            text: t,
+            kind: OutputKind::Text,
+        }
+    }
+}
+
+/// ثبت پیشاپیش تعریف‌های تابعِ سطح بالا (تسک ۶۰ — سمانتیک متلب R2016b+ برای
+/// اسکریپت با توابع محلی): تابعِ محلی در سراسر فایل در دسترس است، حتی اگر
+/// خطِ فراخوانی پیش از خطِ تعریف بیاید. کد چسبانده‌شده در اپ همین مسیر را
+/// می‌رود (`eval_program`)، پس بدون این ثبت، الگوی رایج «بدنهٔ اصلی، بعد
+/// helperها» در اولین فراخوانی شکست می‌خورد.
+fn hoist_fndefs(stmts: &[Stmt], env: &mut Environment) {
+    for stmt in stmts {
+        if let Stmt::FnDef {
+            name,
+            outputs,
+            params,
+            body,
+            line,
+            col,
+        } = stmt
+        {
+            register_fndef(name, outputs, params, body, *line, *col, env);
+        }
+    }
+}
+
+fn register_fndef(
+    name: &str,
+    outputs: &[String],
+    params: &[String],
+    body: &[Stmt],
+    line: u32,
+    col: u32,
+    env: &mut Environment,
+) {
+    env.register_function(UserFnDef {
+        name: name.to_owned(),
+        outputs: outputs.to_vec(),
+        params: params.to_vec(),
+        body: Program {
+            stmts: body.to_vec(),
+        },
+        line,
+        col,
+    });
+}
+
+/// نتیجهٔ اجرای بردبار ([`eval_program_lenient`]) — گزاره‌های سطح بالا یکی‌یکی.
+#[derive(Debug, Clone, Default)]
+pub struct LenientOutcome {
+    pub outputs: Vec<StmtOutput>,
+    /// خطای هر گزارهٔ ناموفق سطح بالا، به ترتیب اجرا (موقعیت = خطای داخلی).
+    pub errors: Vec<McError>,
+    pub plot_ops: Vec<mc_plot::spec::PlotOp>,
+}
+
+/// اجرای «بردبار» یک برنامه برای ابزارهای پوشش/گزارش (تسک ۶۰): برخلاف متلب که
+/// در اولین خطا می‌ایستد، گزاره‌های سطح بالا یکی‌یکی اجرا می‌شوند و خطای هر
+/// گزاره ثبت و از آن رد می‌شود. خروجی در `out` جمع می‌شود تا اگر گزاره‌ای
+/// پنیک کرد نتایج پیش از آن از دست نرود (مرز FFI با catch_unwind می‌گیرد).
+/// مسیر کاربرِ عادی (`eval_program`) تغییر نمی‌کند.
+pub fn eval_program_lenient(program: &Program, env: &mut Environment, out: &mut LenientOutcome) {
+    hoist_fndefs(&program.stmts, env);
+    for stmt in &program.stmts {
+        match exec_stmt(stmt, env, 0) {
+            Ok((_, texts)) => out.outputs.extend(texts.into_iter().map(stmt_output)),
+            Err(e) => out.errors.push(e),
+        }
+        // عملیات رسم گزاره‌های اجراشده حفظ می‌شود (سینک پس از هر گزاره تخلیه می‌شود)
+        out.plot_ops.extend(mc_plot::session::take());
+    }
 }
 
 /// اجرای دنباله‌ای گزاره‌ها؛ خروجی‌های نمایش‌دار در `texts` جمع می‌شوند؛
@@ -188,7 +297,8 @@ fn target_pos(t: &AssignTarget) -> (u32, u32) {
         AssignTarget::Var { line, col, .. }
         | AssignTarget::Indexed { line, col, .. }
         | AssignTarget::Field { line, col, .. }
-        | AssignTarget::IndexedField { line, col, .. } => (*line, *col),
+        | AssignTarget::IndexedField { line, col, .. }
+        | AssignTarget::BraceIndexed { line, col, .. } => (*line, *col),
     }
 }
 
@@ -606,6 +716,7 @@ fn exec_stmt_inner(
                     return Ok((Flow::Normal, Vec::new()));
                 }
             }
+<<<<<<< HEAD
             // `set(gca|gcf, 'Prop', value, ...)` — مقصد ارزیابی نمی‌شود (هندل
             // گرافیکی نداریم)؛ بقیهٔ آرگومان‌ها ارزیابی و به لایهٔ رسم می‌روند.
             if let Expr::Call {
@@ -635,6 +746,28 @@ fn exec_stmt_inner(
                         .collect::<Result<_, _>>()?;
                     crate::plot_builtins::apply_set(&vals, *line, *col)?;
                     return Ok((Flow::Normal, Vec::new()));
+                }
+            }
+            // `clc` / `clc()` — پاک‌کردن کنسول (تسک ۶۰): نشانگر در کانال متنی،
+            // بدون اکو و بدون ans؛ میزبان خروجی‌های پیش از این گزاره را پاک
+            // می‌کند (رفتار متلب). override کاربر مثل rng/hold برقرار است.
+            if let Expr::Var { name, .. } | Expr::Call { name, .. } = expr {
+                if name == "clc" && env.get(name).is_none() && env.lookup_item(name).is_none() {
+                    if let Expr::Call {
+                        args, line, col, ..
+                    } = expr
+                    {
+                        if !args.is_empty() {
+                            return Err(McError::new(
+                                ids::TYPE_ERROR,
+                                *line,
+                                *col,
+                                "clc: takes no input arguments.",
+                                "clc: آرگومان ورودی نمی‌گیرد.",
+                            ));
+                        }
+                    }
+                    return Ok((Flow::Normal, vec![CLEAR_CONSOLE_MARK.to_owned()]));
                 }
             }
             // `rng` برهنه — بدون خروجی اثری ندارد (وضعیت گرفته و دور ریخته می‌شود)
@@ -762,6 +895,26 @@ fn exec_stmt_inner(
                         Ok((Flow::Normal, Vec::new()))
                     }
                 }
+                // `c{i} = v` — محتوای عضو cell (تسک ۶۰؛ رشد `leg{end+1} = v`)
+                AssignTarget::BraceIndexed {
+                    name,
+                    subs,
+                    line,
+                    col,
+                } => {
+                    brace_assign(env, name, subs, value, *line, *col, depth)?;
+                    if !*suppress {
+                        let text = crate::format::format_assignment_spec(
+                            name,
+                            env.get(name)
+                                .unwrap_or(&Value::Double(Matrix::full(0, 0, 0.0))),
+                            &spec,
+                        );
+                        Ok((Flow::Normal, vec![text]))
+                    } else {
+                        Ok((Flow::Normal, Vec::new()))
+                    }
+                }
             }
         }
         // انتساب چندخروجی `[a,b] = f(...)` — سمانتیک متلب §9
@@ -782,16 +935,7 @@ fn exec_stmt_inner(
             line,
             col,
         } => {
-            env.register_function(UserFnDef {
-                name: name.clone(),
-                outputs: outputs.clone(),
-                params: params.clone(),
-                body: Program {
-                    stmts: body.clone(),
-                },
-                line: *line,
-                col: *col,
-            });
+            register_fndef(name, outputs, params, body, *line, *col, env);
             Ok((Flow::Normal, Vec::new()))
         }
         // `return` — خروج از تابع/اسکریپت جاری (سمانتیک متلب)
@@ -1296,9 +1440,45 @@ enum Idx {
         rows: usize,
         cols: usize,
     },
+    /// اندیس منطقی (تسک ۶۰): موضع‌های ۱-پایهٔ true به ترتیب ستون‌مجنون +
+    /// شکل ماسک (برای قاعدهٔ جهت‌گیری `a(a > 0)` روی بردار سطری).
+    Mask {
+        idx: Vec<usize>,
+        rows: usize,
+        cols: usize,
+    },
 }
 
-/// ارزیابی زیرنویس‌ها با پشتیبانی `end` و `:` (سند ۰۳ §6).
+/// اندیس منطقی بیرون از محدوده — پیام متلب
+fn logical_index_oob(line: u32, col: u32) -> McError {
+    McError::new(
+        ids::INDEX_OUT_OF_BOUNDS,
+        line,
+        col,
+        "Logical indices contain a true value outside the array bounds.",
+        "اندیس منطقی مقدار true بیرون از محدودهٔ آرایه دارد.",
+    )
+}
+
+/// موضع‌های یک ماسک منطقی در یک بعد (۰-پایه)؛ true بیرون از اندازهٔ بعد = خطا
+fn mask_positions0(kind: &Idx, size: usize, line: u32, col: u32) -> Option<Result<Vec<usize>, McError>> {
+    match kind {
+        Idx::Mask { idx, .. } => Some(
+            idx.iter()
+                .try_fold(Vec::with_capacity(idx.len()), |mut acc, &i| {
+                    if i > size {
+                        Err(logical_index_oob(line, col))
+                    } else {
+                        acc.push(i - 1);
+                        Ok(acc)
+                    }
+                }),
+        ),
+        _ => None,
+    }
+}
+
+/// ارزیابی زیرنویس‌ها با پشتیبانی `end` و `:` (سند ۰۳ §6) و ماسک منطقی (تسک ۶۰).
 fn resolve_subs(
     target: &Matrix,
     subs: &[Expr],
@@ -1316,6 +1496,20 @@ fn resolve_subs(
             }
             let v = eval_expr_end(e, env, depth, target, si)?;
             match &v {
+                // ماسک منطقی: فقط مقادیر با کلاس logical (متلب: `A([1 0 1])` خطاست)
+                Value::Double(m) if m.is_logical() => {
+                    let mut idx = Vec::new();
+                    for i in 0..m.numel() {
+                        if m.get_linear(i) != 0.0 {
+                            idx.push(i + 1);
+                        }
+                    }
+                    Ok(Idx::Mask {
+                        idx,
+                        rows: m.rows(),
+                        cols: m.cols(),
+                    })
+                }
                 Value::Double(m) if m.is_scalar() => {
                     let idx = m.get(0, 0);
                     if idx <= 0.0 || idx.fract() != 0.0 {
@@ -1419,6 +1613,20 @@ fn index_double(m: &Matrix, resolved: &[Idx], line: u32, col: u32) -> Result<Val
             Idx::Scalar(i) => {
                 linear_read(m, *i, line, col).map(|v| Value::Double(Matrix::scalar(v)))
             }
+            // ماسک منطقی: عناصرِ true به ترتیب ستون‌مجنون؛ جهت نتیجه = بردار سطری
+            // فقط وقتی خود آرایه و ماسک هر دو سطری‌اند، وگرنه ستونی (متلب)
+            Idx::Mask { idx, rows, cols } => {
+                let k = idx.len();
+                let as_row = m.rows() == 1 && *rows == 1 && *cols > 1;
+                let mut out = Matrix::full(if as_row { 1 } else { k }, if as_row { k } else { 1 }, 0.0);
+                for (pos, &i) in idx.iter().enumerate() {
+                    if i > m.numel() {
+                        return Err(logical_index_oob(line, col));
+                    }
+                    out.set_linear(pos, m.get_linear(i - 1));
+                }
+                Ok(Value::Double(out.with_logical(m.is_logical())))
+            }
             // بند ۵ ممیزی (ROADMAP 2.4): نتیجهٔ اندیس‌گذاری خطی از جهتِ اندیس
             // پیروی می‌کند — خروجی همان شکل خود اندیس است (متلب).
             Idx::Vector {
@@ -1436,6 +1644,12 @@ fn index_double(m: &Matrix, resolved: &[Idx], line: u32, col: u32) -> Result<Val
         2 => match (&resolved[0], &resolved[1]) {
             (Idx::All, Idx::All) => Ok(Value::Double(m.clone())),
             (ri, ci) => {
+                // ماسک منطقی در یک بعد: true بیرون از اندازهٔ بعد = خطای متلب
+                for (kind, size) in [(ri, m.rows()), (ci, m.cols())] {
+                    if let Some(r) = mask_positions0(kind, size, line, col) {
+                        r?;
+                    }
+                }
                 let rows = idx_list(ri, m.rows());
                 let cols = idx_list(ci, m.cols());
                 // بند ۵ ممیزی: اسکالر + زیرنویس برداری → نتیجه جهتِ زیرنویس
@@ -1512,6 +1726,7 @@ fn idx_list(kind: &Idx, size: usize) -> Vec<usize> {
         Idx::All => (0..size).collect(),
         Idx::Scalar(i) => vec![i.saturating_sub(1)],
         Idx::Vector { idx: v, .. } => v.iter().map(|i| i.saturating_sub(1)).collect(),
+        Idx::Mask { idx, .. } => idx.iter().map(|i| i.saturating_sub(1)).collect(),
     }
 }
 
@@ -1537,7 +1752,7 @@ fn index_value(
         )),
         // CAS-2: cell با پرانتز — تک‌زیرنویس صحیح → ۱×۱ cell (پاریت متلب c(2))
         Value::List(vs) => {
-            let i = single_cell_index(args, env, depth, line, col)?;
+            let i = single_cell_index(args, vs.len(), env, depth, line, col)?;
             if i > vs.len() {
                 return Err(McError::new(
                     ids::INDEX_OUT_OF_BOUNDS,
@@ -1601,10 +1816,12 @@ fn index_value(
     }
 }
 
-/// زیرنویس واحد صحیح مثبت برای اندیس‌گذاری cell — برش/بردار/end در v1
-/// نیست (سند ۰۵ §۱۲؛ کلاس‌درس با تک‌اندیس کافی است).
+/// زیرنویس واحد صحیح مثبت برای اندیس‌گذاری cell — برش/بردار در v1 نیست
+/// (سند ۰۵ §۱۲؛ کلاس‌درس با تک‌اندیس کافی است). `len` = تعداد فعلی اعضا
+/// برای `end` (حتی روی cell خالی: `c{end+1} = v` کار می‌کند، رفتار متلب).
 fn single_cell_index(
     subs: &[Expr],
+    len: usize,
     env: &mut Environment,
     depth: usize,
     line: u32,
@@ -1619,7 +1836,7 @@ fn single_cell_index(
             "اندیس‌گذاری cell در v1 دقیقاً یک زیرنویس اسکالر می‌گیرد (برش بعداً).",
         ));
     }
-    let v = eval_expr_depth(&subs[0], env, depth)?;
+    let v = with_end_len(len, || eval_expr_depth(&subs[0], env, depth))?;
     let x = v.as_scalar().ok_or_else(|| {
         McError::new(
             ids::TYPE_ERROR,
@@ -1651,9 +1868,9 @@ fn brace_index_value(
     line: u32,
     col: u32,
 ) -> Result<Value, McError> {
-    let i = single_cell_index(subs, env, depth, line, col)?;
     match v {
         Value::List(vs) => {
+            let i = single_cell_index(subs, vs.len(), env, depth, line, col)?;
             if i > vs.len() {
                 return Err(McError::new(
                     ids::INDEX_OUT_OF_BOUNDS,
@@ -1679,6 +1896,80 @@ fn brace_index_value(
             ),
         )),
     }
+}
+
+/// `name{i} = v` — نوشتن محتوای عضو cell (تسک ۶۰): متغیر غایب → cell تازه،
+/// `end` = تعداد فعلی اعضا، پس `leg{end+1} = v` می‌افزاید (رفتار متلب)؛
+/// موضعِ دورتر از «یکی بعد از آخر» خطاست (پرکردن شکاف با [] = انبساط بعدی).
+fn brace_assign(
+    env: &mut Environment,
+    name: &str,
+    subs: &[Expr],
+    value: Value,
+    line: u32,
+    col: u32,
+    depth: usize,
+) -> Result<(), McError> {
+    let mut cell = match env.get(name) {
+        None => Vec::new(),
+        Some(Value::List(vs)) => vs.clone(),
+        Some(other) => {
+            return Err(McError::new(
+                ids::TYPE_ERROR,
+                line,
+                col,
+                format!(
+                    "'{name}' is a {}; brace assignment needs a cell array.",
+                    other.class_name()
+                ),
+                format!(
+                    "«{name}» از نوع {} است؛ انتساب آکولادی به آرایهٔ سلولی نیاز دارد.",
+                    other.class_name()
+                ),
+            ))
+        }
+    };
+    let i = single_cell_index(subs, cell.len(), env, depth, line, col)?;
+    if i == cell.len() + 1 {
+        cell.push(value);
+    } else if i <= cell.len() {
+        cell[i - 1] = value;
+    } else {
+        return Err(McError::new(
+            ids::INDEX_OUT_OF_BOUNDS,
+            line,
+            col,
+            format!(
+                "Cell index {i} is out of bounds 1..={} (append with c{{end+1}} = value).",
+                cell.len()
+            ),
+            format!(
+                "اندیس cell برابر {i} بیرون از بازهٔ 1..={} است (برای افزودن: c{{end+1}} = value).",
+                cell.len()
+            ),
+        ));
+    }
+    env.set(name.to_owned(), Value::List(cell));
+    Ok(())
+}
+
+thread_local! {
+    /// طولِ موقتِ «آخرین عضو» برای `end` در زیرنویس cell — روی cell خالی هم
+    /// ۰ معتبر است (برخلاف اندیس ماتریسی که آرایهٔ خالی را رد می‌کند).
+    static END_LEN: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+/// اجرای `f` با `end` = `len` (حتی len = 0)؛ بعد از بازگشت پاک می‌شود.
+fn with_end_len<T>(len: usize, f: impl FnOnce() -> Result<T, McError>) -> Result<T, McError> {
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            END_LEN.with(|c| c.set(None));
+        }
+    }
+    END_LEN.with(|c| c.set(Some(len)));
+    let _guard = Guard;
+    f()
 }
 
 /// هستهٔ مقدار-محورِ انتساب اندیس‌دار (ROADMAP 2.10): مقدار فعلی (None = از
@@ -1828,6 +2119,7 @@ fn delete_subscripts(
                 Idx::Scalar(i) => vec![*i],
                 Idx::Vector { idx: l, .. } => l.clone(),
                 Idx::All => (1..=cur.numel()).collect(),
+                Idx::Mask { idx, .. } => idx.clone(),
             };
             if list.is_empty() {
                 // x([])=[] بی‌اثر است (رفتار متلب)
@@ -1871,6 +2163,12 @@ fn delete_subscripts(
                     }
                     l.iter().map(|&i| i - 1).collect()
                 }
+                Idx::Mask { idx, .. } => {
+                    if idx.iter().any(|&i| i > cur.rows()) {
+                        return Err(logical_index_oob(line, col));
+                    }
+                    idx.iter().map(|&i| i - 1).collect()
+                }
             };
             if rows.is_empty() {
                 return Ok(cur.clone());
@@ -1896,6 +2194,12 @@ fn delete_subscripts(
                         }
                     }
                     l.iter().map(|&i| i - 1).collect()
+                }
+                Idx::Mask { idx, .. } => {
+                    if idx.iter().any(|&i| i > cur.cols()) {
+                        return Err(logical_index_oob(line, col));
+                    }
+                    idx.iter().map(|&i| i - 1).collect()
                 }
             };
             if cols.is_empty() {
@@ -1950,6 +2254,35 @@ fn linear_assign(m: &mut Matrix, idx: &Idx, v: &Matrix) -> Result<(), McError> {
             }
             Ok(())
         }
+        // `A(A > 0) = v` — بدون رشد (true بیرون از محدوده = خطا)؛ مقدار اسکالر
+        // پخش می‌شود وگرنه باید دقیقاً به تعداد true عنصر داشته باشد (متلب)
+        Idx::Mask { idx, .. } => {
+            if !v.is_scalar() && v.numel() != idx.len() {
+                return Err(McError::new(
+                    ids::SIZE_MISMATCH,
+                    0,
+                    0,
+                    format!(
+                        "In an assignment  A(I) = B, the number of elements in B and I must be the same ({} vs {}).",
+                        v.numel(),
+                        idx.len()
+                    ),
+                    format!(
+                        "در انتساب A(I) = B تعداد عنصرهای B و I باید برابر باشد ({} در برابر {}).",
+                        v.numel(),
+                        idx.len()
+                    ),
+                ));
+            }
+            for (k, &i) in idx.iter().enumerate() {
+                if i == 0 || i > m.numel() {
+                    return Err(logical_index_oob(0, 0));
+                }
+                let val = if v.is_scalar() { v.get(0, 0) } else { v.get_linear(k) };
+                m.set_linear(i - 1, val);
+            }
+            Ok(())
+        }
     }
 }
 
@@ -1983,6 +2316,12 @@ fn matrix_assign(
     line: u32,
     col: u32,
 ) -> Result<(), McError> {
+    // ماسک منطقی در بعد سطر/ستون: true بیرون از اندازهٔ بعد = خطای متلب
+    for (kind, size) in [(ri, m.rows()), (ci, m.cols())] {
+        if let Some(r) = mask_positions0(kind, size, line, col) {
+            r?;
+        }
+    }
     let rows = idx_list(ri, m.rows());
     let cols = idx_list(ci, m.cols());
     // رشد شکل اگر لازم باشد (فقط اندیس‌های اسکالر)
@@ -2138,6 +2477,10 @@ fn eval_expr_end(
         Expr::Imag(v) => Ok(Value::Complex(mc_core::ComplexMatrix::scalar(0.0, *v))),
         Expr::Str(s) => Ok(Value::Char(s.clone())),
         Expr::End { line, col } => {
+            // زیرنویس cell: طولِ موقت (شامل ۰) مقدم است — `c{end+1} = v` روی cell خالی
+            if let Some(n) = END_LEN.with(Cell::get) {
+                return Ok(Value::Double(Matrix::scalar(n as f64)));
+            }
             if target.is_empty() {
                 return Err(McError::new(
                     ids::TYPE_ERROR,
@@ -2157,8 +2500,8 @@ fn eval_expr_end(
                 // سمانتیک دستوری متلب: true/false بدون پرانتز (سند ۰۳ §12) —
                 // فقط صفر-آرگومان‌های بولی؛ بقیه نام‌ها خطا با did-you-mean
                 match name.as_str() {
-                    "true" => Ok(Value::Double(Matrix::scalar(1.0))),
-                    "false" => Ok(Value::Double(Matrix::scalar(0.0))),
+                    "true" => Ok(Value::Double(Matrix::scalar(1.0).as_logical())),
+                    "false" => Ok(Value::Double(Matrix::scalar(0.0).as_logical())),
                     // ثابت‌های IEEE متلب — فقط وقتی کاربر همان نام را سایه نکرده (سند ۰۳ §3):
                     // pi/eps فقط حروف کوچک؛ Inf/inf و NaN/nan هر دو نگارش (رفتار متلب)
                     "pi" => Ok(Value::Double(Matrix::scalar(std::f64::consts::PI))),
@@ -2167,6 +2510,14 @@ fn eval_expr_end(
                     "NaN" | "nan" => Ok(Value::Double(Matrix::scalar(f64::NAN))),
                     // واحد موهومی — سایه‌پذیر مثل pi (سند ۰۳ §3 — P2)
                     "i" | "j" => Ok(Value::Complex(mc_core::ComplexMatrix::imaginary_unit())),
+                    // `[a, ~] = f(x)` جای‌نگهدار فقط سمت چپ انتساب است؛ در عبارت خطا
+                    mc_parser::IGNORE_OUT => Err(McError::new(
+                        ids::TYPE_ERROR,
+                        *line,
+                        *col,
+                        "The '~' placeholder is only valid as an ignored output: [a, ~] = f(x).",
+                        "«~» فقط به‌عنوان خروجیِ نادیده‌گرفته‌شده مجاز است: [a, ~] = f(x).",
+                    )),
                     _ => {
                         // نام ثبت‌شده بدون فراخوانی؟ — سمانتیک متلب §9
                         match env.lookup_item(name) {
@@ -2245,16 +2596,16 @@ fn eval_expr_end(
                     crate::sym_ops::negate_sym(&v, *line, *col)
                 }
                 UnOp::Neg => negate(&v),
-                UnOp::Not => match v.as_scalar() {
-                    Some(x) => Ok(Value::Double(Matrix::scalar((x == 0.0) as i32 as f64))),
-                    None => Err(McError::new(
-                        ids::TYPE_ERROR,
-                        0,
-                        0,
-                        "Logical NOT needs a scalar operand.",
-                        "NOT منطقی به عملوند اسکالر نیاز دارد.",
-                    )),
-                },
+                // ~ عنصری (تسک ۶۰): نتیجه logical همان شکل؛ NaN هم «غیرصفر» است
+                UnOp::Not => {
+                    let a = logical_operand(&v, *line, *col)?;
+                    let data: Vec<f64> = (0..a.numel())
+                        .map(|i| (a.get_linear(i) == 0.0) as i32 as f64)
+                        .collect();
+                    Ok(Value::Double(
+                        Matrix::from_columns(a.rows(), a.cols(), data).as_logical(),
+                    ))
+                }
             }
         }
         Expr::Binary {
@@ -2279,27 +2630,36 @@ fn eval_expr_end(
             let r = eval_expr_end(rhs, env, depth, target, sub_i)?;
             apply_compare(*op, &l, &r, *line, *col)
         }
-        Expr::Logic { op, lhs, rhs, .. } => {
-            // short-circuit — سمانتیک متلب (سند ۰۳ §8)
+        Expr::Logic { op, lhs, rhs, line, col } => {
+            // short-circuit (`&&`/`||` — سند ۰۳ §8) یا عنصری (`&`/`|` — تسک ۶۰)
+            let short_circuit_is_and = match op {
+                LogicOp::And => Some(true),
+                LogicOp::Or => Some(false),
+                LogicOp::ElemAnd | LogicOp::ElemOr => None,
+            };
+            let Some(is_and) = short_circuit_is_and else {
+                // & و | عنصری: بروزکست مثل بقیهٔ عملگرهای عنصری، نتیجه logical
+                let l = eval_expr_end(lhs, env, depth, target, sub_i)?;
+                let r = eval_expr_end(rhs, env, depth, target, sub_i)?;
+                let (a, b) = (
+                    logical_operand(&l, *line, *col)?,
+                    logical_operand(&r, *line, *col)?,
+                );
+                let elem_and = *op == LogicOp::ElemAnd;
+                let m = broadcast2(&a, &b, if elem_and { "and" } else { "or" }, |x, y| {
+                    let (x, y) = (x != 0.0, y != 0.0);
+                    (if elem_and { x && y } else { x || y }) as i32 as f64
+                })?;
+                return Ok(Value::Double(m.as_logical()));
+            };
             let l = eval_expr_end(lhs, env, depth, target, sub_i)?;
             let lb = truthy_scalar(&l)?;
-            let result = match op {
-                LogicOp::And => {
-                    if !lb {
-                        false
-                    } else {
-                        truthy_scalar(&eval_expr_end(rhs, env, depth, target, sub_i)?)?
-                    }
-                }
-                LogicOp::Or => {
-                    if lb {
-                        true
-                    } else {
-                        truthy_scalar(&eval_expr_end(rhs, env, depth, target, sub_i)?)?
-                    }
-                }
+            let result = if is_and {
+                lb && truthy_scalar(&eval_expr_end(rhs, env, depth, target, sub_i)?)?
+            } else {
+                lb || truthy_scalar(&eval_expr_end(rhs, env, depth, target, sub_i)?)?
             };
-            Ok(Value::Double(Matrix::scalar(result as i32 as f64)))
+            Ok(Value::Double(Matrix::scalar(result as i32 as f64).as_logical()))
         }
         Expr::Transpose {
             operand,
@@ -2849,6 +3209,11 @@ fn call_user_fn(
     }
     let mut outs = Vec::with_capacity(nargout);
     for out in &def.outputs[..nargout] {
+        // `function [a, ~] = f` — خروجیِ نادیده‌گرفته‌شدهٔ تعریف نیازی به مقدار ندارد
+        if out == mc_parser::IGNORE_OUT {
+            outs.push(Value::Double(Matrix::scalar(0.0)));
+            continue;
+        }
         match child.get(out) {
             Some(v) => outs.push(v.clone()),
             None => {
@@ -2917,6 +3282,10 @@ fn eval_multi_assign(
             )?;
             let mut texts = Vec::new();
             for (t, v) in targets.iter().zip(outs) {
+                // `[a, ~] = f(...)` — هدف `~` ست/نمایش نمی‌شود (متلب R2009b+)
+                if t.name == mc_parser::IGNORE_OUT {
+                    continue;
+                }
                 env.set(t.name.clone(), v.clone());
                 if !suppress {
                     texts.push(crate::format::format_assignment_spec(&t.name, &v, &spec));
@@ -2932,9 +3301,11 @@ fn eval_multi_assign(
             format!("اسکریپت «{name}» داخل عبارت یا با آرگومان قابل استفاده نیست."),
         )),
         None => {
-            // چندخروجی builtin P2: [T,Y] = ode45، [q,r] = deconv، [V,D] = eig (سند ۰۳ §9)
+            // چندخروجی builtin: [T,Y] = ode45، [q,r] = deconv، [V,D] = eig (سند ۰۳ §9)
+            // و چندخروجی‌های تسک ۶۰ ([m,n] = size، [m,i] = max، [~,y] = ode45، …).
+            // هدف `~` هم یک خروجی می‌شمارد (nargout واقعی متلب) ولی ست نمی‌شود.
             if targets.len() > 1 {
-                if let Some(mf) = crate::registry_p2::lookup_multi(name) {
+                if let Some(mf) = registry::lookup_multi_any(name) {
                     let vals: Vec<Value> = args
                         .iter()
                         .map(|a| eval_expr(a, env, depth))
@@ -2963,6 +3334,9 @@ fn eval_multi_assign(
                     }
                     let mut texts = Vec::new();
                     for (t, v) in targets.iter().zip(outs) {
+                        if t.name == mc_parser::IGNORE_OUT {
+                            continue;
+                        }
                         env.set(t.name.clone(), v.clone());
                         if !suppress {
                             texts.push(crate::format::format_assignment(&t.name, &v));
@@ -2978,10 +3352,10 @@ fn eval_multi_assign(
                         line,
                         col,
                         format!(
-                            "Multi-output builtins like [V,D] = eig are not available yet; '{name}' gets one output here."
+                            "'{name}' returns a single output; [a, b] = {name}(...) is not supported."
                         ),
                         format!(
-                            "چندخروجی‌های builtin مثل [V,D] = eig هنوز در راه‌اندازه؛ «{name}» اینجا یک خروجی دارد."
+                            "«{name}» فقط یک خروجی دارد؛ شکل [a, b] = {name}(...) پشتیبانی نمی‌شود."
                         ),
                     ));
                 }
@@ -3301,7 +3675,8 @@ fn range_values(a: &Value, s: &Value, b: &Value) -> Result<Value, McError> {
 fn negate(v: &Value) -> Result<Value, McError> {
     match v {
         Value::Double(m) => {
-            let mut out = m.clone();
+            // `-true` در متلب double است (−۱) — برچسب logical در حساب ریزی می‌افتد
+            let mut out = m.clone().with_logical(false);
             for idx in 0..out.numel() {
                 out.set_linear(idx, -out.get_linear(idx));
             }
@@ -3342,14 +3717,14 @@ fn apply_compare(op: CmpOp, l: &Value, r: &Value, line: u32, col: u32) -> Result
         let b = cx::to_complex(r, line, col)?;
         let m = cx::c_eq(&a, &b)?;
         return Ok(Value::Double(if matches!(op, CmpOp::Eq) {
-            m
+            m.as_logical()
         } else {
             let mut out = m.clone();
             for idx in 0..out.numel() {
                 let v = out.get_linear(idx);
                 out.set_linear(idx, if v == 0.0 { 1.0 } else { 0.0 });
             }
-            out
+            out.as_logical()
         }));
     }
     let (a, b) = (as_num(l, line, col)?, as_num(r, line, col)?);
@@ -3361,7 +3736,25 @@ fn apply_compare(op: CmpOp, l: &Value, r: &Value, line: u32, col: u32) -> Result
         CmpOp::Gt => (x > y) as i32 as f64,
         CmpOp::Ge => (x >= y) as i32 as f64,
     })?;
-    Ok(Value::Double(m))
+    // نتیجهٔ مقایسه در متلب کلاس logical است — همین برچسب اندیس‌گذاری منطقی را روشن می‌کند
+    Ok(Value::Double(m.as_logical()))
+}
+
+/// عملوند عملگرهای منطقی (`&`/`|`/`~`): عددی (logical = همان double با برچسب)
+/// یا مختلطِ کاملاً حقیقی؛ char/سمبولیک/cell در متلب هم پذیرفته نمی‌شوند.
+fn logical_operand(v: &Value, line: u32, col: u32) -> Result<Matrix, McError> {
+    match v {
+        Value::Double(m) => Ok(m.clone()),
+        Value::Complex(z) if z.is_all_real() => Ok(z.real_part()),
+        Value::Char(_) => Err(McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "Logical operators need numeric operands; use double() on char data.",
+            "عملگرهای منطقی عملوند عددی می‌خواهند؛ روی دادهٔ char از double() استفاده کنید.",
+        )),
+        _ => as_num(v, line, col),
+    }
 }
 
 fn as_num(v: &Value, line: u32, col: u32) -> Result<Matrix, McError> {
@@ -3428,18 +3821,8 @@ fn apply_binary(op: BinOp, l: &Value, r: &Value, line: u32, col: u32) -> Result<
     let (a, b) = (as_num(l, line, col)?, as_num(r, line, col)?);
     let m = match op {
         BinOp::Add | BinOp::Sub => {
-            let (ar, ac, br, bc) = (a.rows(), a.cols(), b.rows(), b.cols());
-            let a_scalar = a.is_scalar();
-            let b_scalar = b.is_scalar();
-            // + و − متلب: ابعاد برابر، یا یکی اسکالر (بروزکست)
-            if !a_scalar && !b_scalar && (ar, ac) != (br, bc) {
-                return Err(McError::new(
-                    ids::SIZE_MISMATCH, line, col,
-                    format!("Plus/minus: sizes must agree or one scalar, got {ar}x{ac} and {br}x{bc}."),
-                    format!("جمع/تفریق: ابعاد باید هم‌خوان یا یکی اسکالر باشد؛ دریافت شد {ar}×{ac} و {br}×{bc}."),
-                ));
-            }
-            broadcast2(&a, &b, "plus", |x, y| {
+            // + و −: همان بروزکست عنصری (گسترش ضمنی R2016b+ — تسک ۶۰)
+            broadcast2(&a, &b, if matches!(op, BinOp::Add) { "plus" } else { "minus" }, |x, y| {
                 if matches!(op, BinOp::Add) {
                     x + y
                 } else {

@@ -21,6 +21,7 @@ mixin _$ConsoleEvent {
     required TResult Function(String text) print,
     required TResult Function(McError err) error,
     required TResult Function(String code, String text) warning,
+    required TResult Function() clearConsole,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -28,6 +29,7 @@ mixin _$ConsoleEvent {
     TResult? Function(String text)? print,
     TResult? Function(McError err)? error,
     TResult? Function(String code, String text)? warning,
+    TResult? Function()? clearConsole,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -35,6 +37,7 @@ mixin _$ConsoleEvent {
     TResult Function(String text)? print,
     TResult Function(McError err)? error,
     TResult Function(String code, String text)? warning,
+    TResult Function()? clearConsole,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -43,6 +46,7 @@ mixin _$ConsoleEvent {
     required TResult Function(ConsoleEvent_Print value) print,
     required TResult Function(ConsoleEvent_Error value) error,
     required TResult Function(ConsoleEvent_Warning value) warning,
+    required TResult Function(ConsoleEvent_ClearConsole value) clearConsole,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -50,6 +54,7 @@ mixin _$ConsoleEvent {
     TResult? Function(ConsoleEvent_Print value)? print,
     TResult? Function(ConsoleEvent_Error value)? error,
     TResult? Function(ConsoleEvent_Warning value)? warning,
+    TResult? Function(ConsoleEvent_ClearConsole value)? clearConsole,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -57,6 +62,7 @@ mixin _$ConsoleEvent {
     TResult Function(ConsoleEvent_Print value)? print,
     TResult Function(ConsoleEvent_Error value)? error,
     TResult Function(ConsoleEvent_Warning value)? warning,
+    TResult Function(ConsoleEvent_ClearConsole value)? clearConsole,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -155,6 +161,7 @@ class _$ConsoleEvent_PrintImpl extends ConsoleEvent_Print {
     required TResult Function(String text) print,
     required TResult Function(McError err) error,
     required TResult Function(String code, String text) warning,
+    required TResult Function() clearConsole,
   }) {
     return print(text);
   }
@@ -165,6 +172,7 @@ class _$ConsoleEvent_PrintImpl extends ConsoleEvent_Print {
     TResult? Function(String text)? print,
     TResult? Function(McError err)? error,
     TResult? Function(String code, String text)? warning,
+    TResult? Function()? clearConsole,
   }) {
     return print?.call(text);
   }
@@ -175,6 +183,7 @@ class _$ConsoleEvent_PrintImpl extends ConsoleEvent_Print {
     TResult Function(String text)? print,
     TResult Function(McError err)? error,
     TResult Function(String code, String text)? warning,
+    TResult Function()? clearConsole,
     required TResult orElse(),
   }) {
     if (print != null) {
@@ -189,6 +198,7 @@ class _$ConsoleEvent_PrintImpl extends ConsoleEvent_Print {
     required TResult Function(ConsoleEvent_Print value) print,
     required TResult Function(ConsoleEvent_Error value) error,
     required TResult Function(ConsoleEvent_Warning value) warning,
+    required TResult Function(ConsoleEvent_ClearConsole value) clearConsole,
   }) {
     return print(this);
   }
@@ -199,6 +209,7 @@ class _$ConsoleEvent_PrintImpl extends ConsoleEvent_Print {
     TResult? Function(ConsoleEvent_Print value)? print,
     TResult? Function(ConsoleEvent_Error value)? error,
     TResult? Function(ConsoleEvent_Warning value)? warning,
+    TResult? Function(ConsoleEvent_ClearConsole value)? clearConsole,
   }) {
     return print?.call(this);
   }
@@ -209,6 +220,7 @@ class _$ConsoleEvent_PrintImpl extends ConsoleEvent_Print {
     TResult Function(ConsoleEvent_Print value)? print,
     TResult Function(ConsoleEvent_Error value)? error,
     TResult Function(ConsoleEvent_Warning value)? warning,
+    TResult Function(ConsoleEvent_ClearConsole value)? clearConsole,
     required TResult orElse(),
   }) {
     if (print != null) {
@@ -304,6 +316,7 @@ class _$ConsoleEvent_ErrorImpl extends ConsoleEvent_Error {
     required TResult Function(String text) print,
     required TResult Function(McError err) error,
     required TResult Function(String code, String text) warning,
+    required TResult Function() clearConsole,
   }) {
     return error(err);
   }
@@ -314,6 +327,7 @@ class _$ConsoleEvent_ErrorImpl extends ConsoleEvent_Error {
     TResult? Function(String text)? print,
     TResult? Function(McError err)? error,
     TResult? Function(String code, String text)? warning,
+    TResult? Function()? clearConsole,
   }) {
     return error?.call(err);
   }
@@ -324,6 +338,7 @@ class _$ConsoleEvent_ErrorImpl extends ConsoleEvent_Error {
     TResult Function(String text)? print,
     TResult Function(McError err)? error,
     TResult Function(String code, String text)? warning,
+    TResult Function()? clearConsole,
     required TResult orElse(),
   }) {
     if (error != null) {
@@ -338,6 +353,7 @@ class _$ConsoleEvent_ErrorImpl extends ConsoleEvent_Error {
     required TResult Function(ConsoleEvent_Print value) print,
     required TResult Function(ConsoleEvent_Error value) error,
     required TResult Function(ConsoleEvent_Warning value) warning,
+    required TResult Function(ConsoleEvent_ClearConsole value) clearConsole,
   }) {
     return error(this);
   }
@@ -348,6 +364,7 @@ class _$ConsoleEvent_ErrorImpl extends ConsoleEvent_Error {
     TResult? Function(ConsoleEvent_Print value)? print,
     TResult? Function(ConsoleEvent_Error value)? error,
     TResult? Function(ConsoleEvent_Warning value)? warning,
+    TResult? Function(ConsoleEvent_ClearConsole value)? clearConsole,
   }) {
     return error?.call(this);
   }
@@ -358,6 +375,7 @@ class _$ConsoleEvent_ErrorImpl extends ConsoleEvent_Error {
     TResult Function(ConsoleEvent_Print value)? print,
     TResult Function(ConsoleEvent_Error value)? error,
     TResult Function(ConsoleEvent_Warning value)? warning,
+    TResult Function(ConsoleEvent_ClearConsole value)? clearConsole,
     required TResult orElse(),
   }) {
     if (error != null) {
@@ -463,6 +481,7 @@ class _$ConsoleEvent_WarningImpl extends ConsoleEvent_Warning {
     required TResult Function(String text) print,
     required TResult Function(McError err) error,
     required TResult Function(String code, String text) warning,
+    required TResult Function() clearConsole,
   }) {
     return warning(code, text);
   }
@@ -473,6 +492,7 @@ class _$ConsoleEvent_WarningImpl extends ConsoleEvent_Warning {
     TResult? Function(String text)? print,
     TResult? Function(McError err)? error,
     TResult? Function(String code, String text)? warning,
+    TResult? Function()? clearConsole,
   }) {
     return warning?.call(code, text);
   }
@@ -483,6 +503,7 @@ class _$ConsoleEvent_WarningImpl extends ConsoleEvent_Warning {
     TResult Function(String text)? print,
     TResult Function(McError err)? error,
     TResult Function(String code, String text)? warning,
+    TResult Function()? clearConsole,
     required TResult orElse(),
   }) {
     if (warning != null) {
@@ -497,6 +518,7 @@ class _$ConsoleEvent_WarningImpl extends ConsoleEvent_Warning {
     required TResult Function(ConsoleEvent_Print value) print,
     required TResult Function(ConsoleEvent_Error value) error,
     required TResult Function(ConsoleEvent_Warning value) warning,
+    required TResult Function(ConsoleEvent_ClearConsole value) clearConsole,
   }) {
     return warning(this);
   }
@@ -507,6 +529,7 @@ class _$ConsoleEvent_WarningImpl extends ConsoleEvent_Warning {
     TResult? Function(ConsoleEvent_Print value)? print,
     TResult? Function(ConsoleEvent_Error value)? error,
     TResult? Function(ConsoleEvent_Warning value)? warning,
+    TResult? Function(ConsoleEvent_ClearConsole value)? clearConsole,
   }) {
     return warning?.call(this);
   }
@@ -517,6 +540,7 @@ class _$ConsoleEvent_WarningImpl extends ConsoleEvent_Warning {
     TResult Function(ConsoleEvent_Print value)? print,
     TResult Function(ConsoleEvent_Error value)? error,
     TResult Function(ConsoleEvent_Warning value)? warning,
+    TResult Function(ConsoleEvent_ClearConsole value)? clearConsole,
     required TResult orElse(),
   }) {
     if (warning != null) {
@@ -540,6 +564,127 @@ abstract class ConsoleEvent_Warning extends ConsoleEvent {
   @JsonKey(includeFromJson: false, includeToJson: false)
   _$$ConsoleEvent_WarningImplCopyWith<_$ConsoleEvent_WarningImpl>
       get copyWith => throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class _$$ConsoleEvent_ClearConsoleImplCopyWith<$Res> {
+  factory _$$ConsoleEvent_ClearConsoleImplCopyWith(
+          _$ConsoleEvent_ClearConsoleImpl value,
+          $Res Function(_$ConsoleEvent_ClearConsoleImpl) then) =
+      __$$ConsoleEvent_ClearConsoleImplCopyWithImpl<$Res>;
+}
+
+/// @nodoc
+class __$$ConsoleEvent_ClearConsoleImplCopyWithImpl<$Res>
+    extends _$ConsoleEventCopyWithImpl<$Res, _$ConsoleEvent_ClearConsoleImpl>
+    implements _$$ConsoleEvent_ClearConsoleImplCopyWith<$Res> {
+  __$$ConsoleEvent_ClearConsoleImplCopyWithImpl(
+      _$ConsoleEvent_ClearConsoleImpl _value,
+      $Res Function(_$ConsoleEvent_ClearConsoleImpl) _then)
+      : super(_value, _then);
+
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
+}
+
+/// @nodoc
+
+class _$ConsoleEvent_ClearConsoleImpl extends ConsoleEvent_ClearConsole {
+  const _$ConsoleEvent_ClearConsoleImpl() : super._();
+
+  @override
+  String toString() {
+    return 'ConsoleEvent.clearConsole()';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$ConsoleEvent_ClearConsoleImpl);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String text) print,
+    required TResult Function(McError err) error,
+    required TResult Function(String code, String text) warning,
+    required TResult Function() clearConsole,
+  }) {
+    return clearConsole();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String text)? print,
+    TResult? Function(McError err)? error,
+    TResult? Function(String code, String text)? warning,
+    TResult? Function()? clearConsole,
+  }) {
+    return clearConsole?.call();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String text)? print,
+    TResult Function(McError err)? error,
+    TResult Function(String code, String text)? warning,
+    TResult Function()? clearConsole,
+    required TResult orElse(),
+  }) {
+    if (clearConsole != null) {
+      return clearConsole();
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(ConsoleEvent_Print value) print,
+    required TResult Function(ConsoleEvent_Error value) error,
+    required TResult Function(ConsoleEvent_Warning value) warning,
+    required TResult Function(ConsoleEvent_ClearConsole value) clearConsole,
+  }) {
+    return clearConsole(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(ConsoleEvent_Print value)? print,
+    TResult? Function(ConsoleEvent_Error value)? error,
+    TResult? Function(ConsoleEvent_Warning value)? warning,
+    TResult? Function(ConsoleEvent_ClearConsole value)? clearConsole,
+  }) {
+    return clearConsole?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(ConsoleEvent_Print value)? print,
+    TResult Function(ConsoleEvent_Error value)? error,
+    TResult Function(ConsoleEvent_Warning value)? warning,
+    TResult Function(ConsoleEvent_ClearConsole value)? clearConsole,
+    required TResult orElse(),
+  }) {
+    if (clearConsole != null) {
+      return clearConsole(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class ConsoleEvent_ClearConsole extends ConsoleEvent {
+  const factory ConsoleEvent_ClearConsole() = _$ConsoleEvent_ClearConsoleImpl;
+  const ConsoleEvent_ClearConsole._() : super._();
 }
 
 /// @nodoc

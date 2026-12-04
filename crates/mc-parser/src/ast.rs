@@ -40,11 +40,14 @@ pub enum CmpOp {
     Ge,
 }
 
-/// منطق دوگانه short-circuit — فقط اسکالر (سند ۰۳ §8).
+/// منطق — short-circuit فقط اسکالر (سند ۰۳ §8)؛ عنصری‌ها (`&`/`|` تک‌نویسی)
+/// برداری با بروزکست و نتیجهٔ logical (تسک ۶۰ — اولویت زیر `&&`/`||`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogicOp {
     And,
     Or,
+    ElemAnd,
+    ElemOr,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -216,7 +219,19 @@ pub enum AssignTarget {
         line: u32,
         col: u32,
     },
+    /// `c{i} = v` — انتساب محتوای عضو cell (تسک ۶۰؛ شامل رشد `leg{end+1} = v`
+    /// روی متغیر تعریف‌نشده = cell تازه، رفتار متلب). زیرنویس همان واحد.
+    BraceIndexed {
+        name: String,
+        subs: Vec<Expr>,
+        line: u32,
+        col: u32,
+    },
 }
+
+/// نام هدف خروجیِ نادیده‌گرفته‌شده `[a, ~] = f(...)` (متلب R2009b+) — در
+/// لیست خروجی به‌جای نام می‌آید؛ ارزیاب آن را ست/نمایش نمی‌کند.
+pub const IGNORE_OUT: &str = "~";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {

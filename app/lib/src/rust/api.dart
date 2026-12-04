@@ -334,6 +334,11 @@ sealed class ConsoleEvent with _$ConsoleEvent {
     required String code,
     required String text,
   }) = ConsoleEvent_Warning;
+
+  /// `clc` در جای دقیق خودش در دنبالهٔ رویدادها — میزبان همهٔ ورودی/خروجی‌های
+  /// کنسولِ پیش از این رویداد را برمی‌دارد و ادامهٔ دنباله را نشان می‌دهد
+  /// (تسک ۶۰؛ افزودنی از دید UI قدیمی: رویداد ناشناخته = بدون متن).
+  const factory ConsoleEvent.clearConsole() = ConsoleEvent_ClearConsole;
 }
 
 enum DashStyle {

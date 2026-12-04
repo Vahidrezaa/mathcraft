@@ -12,12 +12,26 @@ use mc_num as num;
 /// امضای توابع داخلی — آرگومان‌ها + تعداد خروجی خواسته‌شده.
 pub type Builtin = fn(&[Value], usize) -> Result<Value, McError>;
 
-/// یافتن builtin به نام — REGISTRY اصلی + P2 (سند ۰۴ §4-7).
+/// یافتن builtin به نام — نمادینِ تسک ۶۰ (بیش از REGISTRY: char/int/solve تکمیل‌شده)
+/// + REGISTRY اصلی + P2 (سند ۰۴ §4-7) + ماژول‌های تسک ۶۰.
 pub fn lookup(name: &str) -> Option<Builtin> {
+    if let Some(f) = crate::sym_t60::lookup(name) {
+        return Some(f);
+    }
     if let Some(f) = REGISTRY.iter().find(|(n, _)| *n == name).map(|(_, f)| *f) {
         return Some(f);
     }
     crate::registry_p2::lookup(name)
+        .or_else(|| crate::registry_t60_num::lookup(name))
+        .or_else(|| crate::registry_t60_stats::lookup(name))
+}
+
+/// یافتن builtin چندخروجی در همهٔ رجیستری‌ها (P2، تسک ۶۰، چندخروجی‌های بنیادی).
+pub fn lookup_multi_any(name: &str) -> Option<crate::registry_p2::MultiBuiltin> {
+    crate::registry_p2::lookup_multi(name)
+        .or_else(|| crate::registry_t60_num::lookup_multi(name))
+        .or_else(|| crate::registry_t60_stats::lookup_multi(name))
+        .or_else(|| crate::registry_mo::lookup_multi(name))
 }
 
 /// آیا نام در رجیستری هست؟ — برای did-you-mean و پیام‌های آموزشی.
@@ -193,6 +207,7 @@ static REGISTRY: &[(&str, Builtin)] = &[
     ("polar", bi_plot_no_value),
     ("figure", bi_plot_no_value),
     ("fprintf", bi_display_no_value),
+    ("sprintf", bi_sprintf),
 ];
 
 /// هسته مشترک توابع عنصری ۱-آرگومانی — روی همه عناصر ماتریس.
@@ -309,15 +324,15 @@ fn el_conj(a: &[Value], n: usize) -> Result<Value, McError> {
 }
 fn el_isnan(a: &[Value], n: usize) -> Result<Value, McError> {
     let _ = n;
-    elem_apply(a, |x| Ok(x.is_nan() as i32 as f64))
+    elem_apply(a, |x| Ok(x.is_nan() as i32 as f64)).map(Value::as_logical)
 }
 fn el_isinf(a: &[Value], n: usize) -> Result<Value, McError> {
     let _ = n;
-    elem_apply(a, |x| Ok(x.is_infinite() as i32 as f64))
+    elem_apply(a, |x| Ok(x.is_infinite() as i32 as f64)).map(Value::as_logical)
 }
 fn el_isfinite(a: &[Value], n: usize) -> Result<Value, McError> {
     let _ = n;
-    elem_apply(a, |x| Ok(x.is_finite() as i32 as f64))
+    elem_apply(a, |x| Ok(x.is_finite() as i32 as f64)).map(Value::as_logical)
 }
 #[allow(dead_code)] // P1 نسخه؛ نسخهٔ مختلط-آگاه در registry_p2
 fn el_isreal(a: &[Value], _n: usize) -> Result<Value, McError> {
@@ -703,6 +718,8 @@ fn bi_length(args: &[Value], _n: usize) -> Result<Value, McError> {
     match &args.first() {
         Some(Value::Double(m)) => Ok(scalar_val(m.rows().max(m.cols()) as f64)),
         Some(Value::Char(s)) => Ok(scalar_val(s.chars().count() as f64)), // یونیکد صحیح (سند ۰۳ §10)
+        // cell: طول = تعداد اعضا (رفتار متلب برای بردار سلولی)
+        Some(Value::List(vs)) => Ok(scalar_val(vs.len() as f64)),
         // ساختار ۱×۱ (ROADMAP 2.9)
         Some(Value::Struct(_)) => Ok(scalar_val(1.0)),
         _ => Err(type_err("length")),
@@ -713,6 +730,8 @@ fn bi_numel(args: &[Value], _n: usize) -> Result<Value, McError> {
     match &args.first() {
         Some(Value::Double(m)) => Ok(scalar_val(m.numel() as f64)),
         Some(Value::Char(s)) => Ok(scalar_val(s.chars().count() as f64)),
+        // cell: تعداد اعضا (رفتار متلب)
+        Some(Value::List(vs)) => Ok(scalar_val(vs.len() as f64)),
         // ساختار ۱×۱ (ROADMAP 2.9)
         Some(Value::Struct(_)) => Ok(scalar_val(1.0)),
         _ => Err(type_err("numel")),
@@ -1030,7 +1049,9 @@ fn bi_rem(args: &[Value], _n: usize) -> Result<Value, McError> {
     .map(Value::Double)
 }
 
-/// بروزکست متلب (سند ۰۲ §5): اسکالر با هر شکلی، هم‌شکل‌ها، وگرنه خطا.
+/// بروزکست متلب (سند ۰۲ §۵ + گسترش ضمنی R2016b+، تسک ۶۰): در هر بعد ابعاد
+/// برابرند یا یکی ۱؛ نتیجه در آن بعد بزرگ‌ترین است (`n×1 + 1×m → n×m`).
+/// اگر یک ورودی در بعدی صفر باشد نتیجه هم صفر است (`[1 2] + [] → []`).
 pub fn broadcast2(
     a: &Matrix,
     b: &Matrix,
@@ -1060,25 +1081,43 @@ pub fn broadcast2(
         }
         return Ok(out);
     }
-    Err(McError::new(
-        ids::SIZE_MISMATCH,
-        0,
-        0,
-        format!(
-            "{name}: sizes must agree or one must be scalar, got {ar}x{ac} and {br}x{bc}.",
-            ar = a.rows(),
-            ac = a.cols(),
-            br = b.rows(),
-            bc = b.cols()
-        ),
-        format!(
-            "{name}: ابعاد باید هم‌خوان باشند یا یکی اسکالر؛ دریافت شد {ar}×{ac} و {br}×{bc}.",
-            ar = a.rows(),
-            ac = a.cols(),
-            br = b.rows(),
-            bc = b.cols()
-        ),
-    ))
+    // گسترش ضمنی (مسیر عمومی): ابعاد ناسازگار = خطای متلب
+    let (ar, ac, br, bc) = (a.rows(), a.cols(), b.rows(), b.cols());
+    let compatible = |x: usize, y: usize| x == y || x == 1 || y == 1;
+    if !compatible(ar, br) || !compatible(ac, bc) {
+        return Err(McError::new(
+            ids::SIZE_MISMATCH,
+            0,
+            0,
+            format!(
+                "{name}: arrays have incompatible sizes for this operation, got {ar}x{ac} and {br}x{bc}."
+            ),
+            format!(
+                "{name}: ابعاد آرایه‌ها برای این عملیات ناسازگار است؛ دریافت شد {ar}×{ac} و {br}×{bc}."
+            ),
+        ));
+    }
+    let extent = |x: usize, y: usize| if x == 0 || y == 0 { 0 } else { x.max(y) };
+    let (rows, cols) = (extent(ar, br), extent(ac, bc));
+    // بودجهٔ حافظه: n×1 با 1×m می‌تواند n×m بسازد (`ones(1,1e5)+ones(1e5,1)`)
+    budget::check_elements(rows, cols)?;
+    let (a_row_fixed, a_col_fixed) = (ar == 1, ac == 1);
+    let (b_row_fixed, b_col_fixed) = (br == 1, bc == 1);
+    let mut out = Matrix::full(rows, cols, 0.0);
+    for c in 0..cols {
+        for r in 0..rows {
+            let x = a.get(
+                if a_row_fixed { 0 } else { r },
+                if a_col_fixed { 0 } else { c },
+            );
+            let y = b.get(
+                if b_row_fixed { 0 } else { r },
+                if b_col_fixed { 0 } else { c },
+            );
+            out.set(r, c, f(x, y));
+        }
+    }
+    Ok(out)
 }
 
 // ---------- کاهشی ----------
@@ -1352,7 +1391,8 @@ fn bi_all(args: &[Value], _n: usize) -> Result<Value, McError> {
             }
         },
         dim,
-    ))
+    )
+    .as_logical())
 }
 
 fn bi_any(args: &[Value], _n: usize) -> Result<Value, McError> {
@@ -1369,7 +1409,8 @@ fn bi_any(args: &[Value], _n: usize) -> Result<Value, McError> {
             }
         },
         dim,
-    ))
+    )
+    .as_logical())
 }
 
 fn bi_find(args: &[Value], _n: usize) -> Result<Value, McError> {
@@ -1489,7 +1530,7 @@ fn bi_class(args: &[Value], _n: usize) -> Result<Value, McError> {
 /// کردن به سمت صفر از سند رسمی متلب؛ دامنهٔ codepoint کامل یونیکد بدون
 /// surrogate — بیرون از دامنه خطای صادقانه (متلب به 0/65535 اشباع می‌کند —
 /// انحراف مستند). فقط ورودی تک‌ردیفه؛ ستونی/دوبعدی = char دوبعدی → E4.
-fn bi_char(args: &[Value], _n: usize) -> Result<Value, McError> {
+pub(crate) fn bi_char(args: &[Value], _n: usize) -> Result<Value, McError> {
     if args.len() != 1 {
         return Err(arity_err("char", "1", args.len()));
     }
@@ -1915,6 +1956,13 @@ fn bi_display_no_value(args: &[Value], _n: usize) -> Result<Value, McError> {
     ))
 }
 
+/// `sprintf(fmt, ...)` — همان موتور قالب fprintf ولی به‌صورت مقدار char
+/// (تسک ۶۰): `title(sprintf('f_c = %.0f Hz', fc))`.
+fn bi_sprintf(args: &[Value], _n: usize) -> Result<Value, McError> {
+    let text = crate::stdio::sprintf_core("sprintf", args, 0, 0)?;
+    Ok(Value::Char(text))
+}
+
 /// توابع رسم گزاره‌ای‌اند (الگوی disp — P3-a): اثرشان PlotOp است نه مقدار؛
 /// فراخوانی داخل عبارت/انتساب خطای روشن می‌دهد (MATLAB-lite ثبت‌شده).
 fn bi_plot_no_value(_args: &[Value], _n: usize) -> Result<Value, McError> {
@@ -1931,12 +1979,14 @@ fn bi_plot_no_value(_args: &[Value], _n: usize) -> Result<Value, McError> {
 
 fn bi_true(args: &[Value], _n: usize) -> Result<Value, McError> {
     let (r, c) = dim2_or_scalar(args)?;
-    Ok(Value::Double(Matrix::try_full(r, c, 1.0)?))
+    let m = Matrix::try_full(r, c, 1.0)?;
+    Ok(Value::Double(m.as_logical()))
 }
 
 fn bi_false(args: &[Value], _n: usize) -> Result<Value, McError> {
     let (r, c) = dim2_or_scalar(args)?;
-    Ok(Value::Double(Matrix::try_full(r, c, 0.0)?))
+    let m = Matrix::try_full(r, c, 0.0)?;
+    Ok(Value::Double(m.as_logical()))
 }
 
 /// true/false بدون آرگومان = اسکالر؛ با آرگومان مثل zeros ابعاد می‌گیرد.
@@ -1953,7 +2003,7 @@ fn bi_isequal(args: &[Value], _n: usize) -> Result<Value, McError> {
         return Err(arity_err("isequal", "2", args.len()));
     }
     let ok = args.windows(2).all(|w| w[0] == w[1]);
-    Ok(scalar_val(ok as i32 as f64))
+    Ok(scalar_val(ok as i32 as f64).as_logical())
 }
 
 // ---------- عنصری (پیاده‌سازی‌ها) ----------
