@@ -643,7 +643,16 @@ fn bi_diag(args: &[Value], _n: usize) -> Result<Value, McError> {
     } else {
         0
     };
-    match &args[0] {
+    // مختلطِ کاملاًواقعی → بردار حقیقی (eigِ متقارن؛ تسک ۶۰)
+    let coerced_real;
+    let arg0 = match &args[0] {
+        Value::Complex(z) if z.is_all_real() => {
+            coerced_real = Value::Double(z.real_part());
+            &coerced_real
+        }
+        other => other,
+    };
+    match arg0 {
         Value::Double(m) if m.rows() == 1 || m.cols() == 1 => {
             // بردار → ماتریس قطری
             let len = m.rows().max(m.cols());
@@ -1518,10 +1527,25 @@ fn bi_any(args: &[Value], _n: usize) -> Result<Value, McError> {
 
 fn bi_find(args: &[Value], _n: usize) -> Result<Value, McError> {
     let m = need_matrix(args, 0)?;
+    // k دوم (تسک ۶۰): find(x, k) فقط نخستین k تکی را برمی‌گرداند (متلب)؛
     // ترتیب column-major — سمانتیک متلب (سند ۰۴ §2)
+    let k = match args.get(1) {
+        None => usize::MAX,
+        Some(Value::Double(d)) if d.is_scalar() && d.get(0, 0) >= 0.0 => d.get(0, 0) as usize,
+        Some(_) => {
+            return Err(McError::new(
+                ids::TYPE_ERROR,
+                0,
+                0,
+                "find: k must be a non-negative integer.",
+                "find: k باید عدد صحیح نامنفی باشد.",
+            ))
+        }
+    };
     let hits: Vec<f64> = (0..m.numel())
         .filter(|&i| m.get_linear(i) != 0.0 && !m.get_linear(i).is_nan())
         .map(|i| (i + 1) as f64)
+        .take(k)
         .collect();
     let n = hits.len();
     let mut out = Matrix::full(n, 1, 0.0);

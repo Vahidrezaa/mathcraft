@@ -1159,6 +1159,20 @@ fn bi_histogram(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
                     }
                 };
             }
+            // کلیدهای NV که مدل نمی‌شویم — مقدار مصرف/نادیده (تسک ۶۰)
+            Value::Char(s) if TRAILING_NV_KEYS.contains(&s.as_str()) => {
+                i += 1;
+                if args.get(i).is_none() {
+                    return Err(perr(
+                        line,
+                        col,
+                        "histogram: the trailing option needs a value.".into(),
+                        "histogram: گزینهٔ انتهایی مقدار لازم دارد.".into(),
+                    ));
+                }
+            }
+            // مقدارNV غیر رشته‌ای (مثل رنگ برداری) — رد شود
+            Value::Double(_) => {}
             _ => {
                 return Err(perr(
                     line,
@@ -1295,7 +1309,53 @@ fn bi_polarplot(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
 
 fn bi_errorbar(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     // errorbar(y, e) | errorbar(x, y, e) | errorbar(x, y, yneg, ypos)
-    // | errorbar(x, y, xneg, xpos, yneg, ypos)
+    // | errorbar(x, y, xneg, xpos, yneg, ypos) [+ LineSpec و NVهای انتهایی
+    // (تسک ۶۰): 'k', 'LineWidth', 1.2, 'CapSize', 8 — مصرف و نادیده]
+    // از انتها زوج‌های (کلید, مقدار) را می‌بلعیم تا به رشته‌ای برسیم که کلید
+    // نیست (خودِ LineSpec) — آنجا مرز داده/استایل است.
+    let mut narg = args.len();
+    let mut style = StyleSpec::default();
+    let is_key = |v: &Value| {
+        matches!(v, Value::Char(s) if TRAILING_NV_KEYS.contains(&s.as_str())
+            || matches!(s.as_str(), "LineWidth" | "Color" | "LineStyle" | "Marker" | "MarkerSize" | "DisplayName"))
+    };
+    if args.len() > 2 {
+        let mut i = args.len();
+        while i >= 2 {
+            // زوج (کلید, مقدار) انتها را بخور
+            if i >= 2 && is_key(&args[i - 2]) && !matches!(args[i - 1], Value::Char(_)) {
+                i -= 2;
+                continue;
+            }
+            break;
+        }
+        // عضو i-1 رشتهٔ LineSpec و عضو قبلش عدد است؟ مرز = i-1
+        // (خط‌اسپکِ تنها بعد از داده‌ها؛ زوج‌خورم دوتایی آن را نمی‌بیند)
+        if i >= 3
+            && matches!(args.get(i - 1), Some(Value::Char(_)))
+            && !is_key(&args[i - 1])
+            && !matches!(args[i - 2], Value::Char(_))
+        {
+            i -= 1;
+        }
+        // اکنون args[i..] = [LineSpec + زوج‌های NV]
+        if i >= 2 && i < args.len() && matches!(args[i], Value::Char(_)) {
+            if let Ok(st) = style_from_trailing(&args[i..], 0, "errorbar", line, col) {
+                style = st.style;
+                narg = i;
+            }
+        } else if i == args.len() {
+            // هیچ زوج NV — رشتهٔ آخرِ خودِ LineSpec؟ [x,y,e,'k']
+            if matches!(args.last(), Some(Value::Char(_))) && args.len() >= 3 {
+                let last = args.len() - 1;
+                if let Ok(st) = style_from_trailing(&args[last..], 0, "errorbar", line, col) {
+                    style = st.style;
+                    narg = last;
+                }
+            }
+        }
+    }
+    let args = &args[..narg];
     let (x, ycols, _) = xy_args(args, "errorbar", line, col)?;
     if ycols.len() != 1 {
         return Err(perr(
@@ -1377,7 +1437,7 @@ fn bi_errorbar(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             data: SeriesData { x, y },
             x_err,
             y_err,
-            style: StyleSpec::default(),
+            style,
         }],
     });
     Ok(())
@@ -1551,7 +1611,16 @@ fn bi_legend(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             }
             Value::List(items) => {
                 for it in items {
-                    entries.push(char_of(it, "legend", line, col)?);
+                    // عضو عددی cell هم به متن تبدیل می‌شود (leg{a} = 15)؛
+                    // عضو خالی [] نادیده (متلب: برچسب خالی حذف) — تسک ۶۰
+                    match it {
+                        Value::Double(m) if m.is_scalar() => {
+                            entries.push(crate::format::format_num2str_elem(m.get(0, 0)));
+                        }
+                        Value::Double(m) if m.numel() == 0 => {}
+                        Value::List(empty) if empty.is_empty() => {}
+                        other => entries.push(char_of(other, "legend", line, col)?),
+                    }
                 }
                 i += 1;
                 continue;
