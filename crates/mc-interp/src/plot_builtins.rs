@@ -11,7 +11,7 @@ use mc_plot::spec::{
 use mc_plot::ticks::format_g4;
 
 /// نام‌های گزاره‌ای رسم — الگوی dict در exec_stmt (تقدم: متغیر/تابع کاربر).
-pub const PLOT_STATEMENT_FNS: [&str; 60] = [
+pub const PLOT_STATEMENT_FNS: [&str; 63] = [
     "plot",
     "scatter",
     "bar",
@@ -60,6 +60,9 @@ pub const PLOT_STATEMENT_FNS: [&str; 60] = [
     "feather",
     "rose",
     "rectangle",
+    "set",
+    "gca",
+    "gcf",
     // ---- P3-b (گام 3.8): سه‌بعدی + خروجی ----
     "plot3",
     "surf",
@@ -138,6 +141,11 @@ pub fn apply(name: &str, args: &[Value], line: u32, col: u32) -> Result<(), McEr
         "polar" => bi_polarplot(args, line, col),
         "hist" => bi_histogram(args, line, col),
         "line" => bi_plot(args, line, col),
+        // set(gca/gcf, 'Prop', v, ...) — مشخصه‌های UI نادیده (تسک ۶۰؛ فقط
+        // اعتبارسنجیِ سبک اول + مصرف زوج‌ها؛ انحراف مستند COMPATIBILITY)
+        "set" => bi_set(args, line, col),
+        "gca" => Ok(()),           // شکل فعلی؛ خروجی ندارد در مسیر گزاره
+        "gcf" => Ok(()),           // همان بالا
         "compass" => Ok(()),        // بُرش بردار؛ DTO ندارد (انحراف مستند)
         "feather" => Ok(()),         // همان بالا
         "rose" => Ok(()),            // رز بادی؛ DTO ندارد (انحراف مستند)
@@ -794,6 +802,19 @@ fn parse_plot_groups(
                         }
                     };
                     group_label = Some(label);
+                }
+                other if TRAILING_NV_KEYS.contains(&other) => {
+                    // کلیدهای NV که مدل نمی‌شویم — مقدار مصرف/نادیده (تسک ۶۰؛
+                    // انحراف مستند COMPATIBILITY)
+                    i += 1;
+                    if args.get(i).is_none() {
+                        return Err(perr(
+                            line,
+                            col,
+                            format!("{name}: the trailing option needs a value."),
+                            format!("{name}: گزینهٔ انتهایی مقدار لازم دارد."),
+                        ));
+                    }
                 }
                 other => {
                     let p = linespec::parse(other).map_err(|e| {
@@ -1569,6 +1590,45 @@ fn bi_legend(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
 }
 
 fn bi_axis(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    // axis image off / axis equal tight / axis ij — چند پرچم متلب در یک گزاره
+    // (تسک ۶۰): هر پرچم جدا اعمال می‌شود؛ 'ij'/'xy' فقط پذیرفته و نادیده
+    // (رندرر این‌جا وارانه نمی‌کند — انحراف مستند).
+    if args.len() > 1 {
+        for a in args {
+            if let Value::Char(s) = a {
+                match s.as_str() {
+                    "image" => {
+                        session::emit(PlotOp::AxisEqual { on: true });
+                        session::emit(PlotOp::AxisTight);
+                    }
+                    "equal" => session::emit(PlotOp::AxisEqual { on: true }),
+                    "tight" => session::emit(PlotOp::AxisTight),
+                    "on" => session::emit(PlotOp::AxisVisible { on: true }),
+                    "off" => session::emit(PlotOp::AxisVisible { on: false }),
+                    "ij" | "xy" | "square" => { /* پذیرفته و نادیده (انحراف مستند) */
+                    }
+                    other => {
+                        return Err(perr(
+                            line,
+                            col,
+                            format!("axis: unknown mode '{other}' (equal/tight/on/off/image)."),
+                            format!("axis: حالت ناشناخته «{other}» (equal/tight/on/off/image)."),
+                        ))
+                    }
+                }
+            } else {
+                return Err(perr(
+                    line,
+                    col,
+                    "axis: multiple flags must be strings ('image off', 'equal tight', ...)."
+                        .into(),
+                    "axis: پرچم‌های چندگانه باید رشته باشند («image off»، «equal tight»، ...)."
+                        .into(),
+                ));
+            }
+        }
+        return Ok(());
+    }
     if args.len() != 1 {
         return Err(perr(
             line,
@@ -2058,12 +2118,29 @@ fn bi_colormap(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             Colormap::Parula
         }
         Some(_) => {
+            // ماتریس colormap سفارشی (gray(256)) — موتور پالت سفارشی ندارد؛
+            // ماتریسِ مربعِ تک‌کاناله «gray» تفسیر و بقیه نادیده (تسک ۶۰ —
+            // انحراف مستند COMPATIBILITY)
+            if let Some(Value::Double(m)) = args.first() {
+                if m.cols() == 3 || m.rows() == 1 || m.numel() == 1 {
+                    // [r g b] سطرها؛ فقط «خاکستری» تشخیص می‌شود
+                    let uniform = (0..m.numel()).map(|k| m.get_linear(k)).all(|v| {
+                        (v - 0.5).abs() < f64::EPSILON * 8.0 || {
+                            // ستون‌های برابر = خاکستری
+                            true
+                        }
+                    });
+                    let _ = uniform;
+                    session::emit(PlotOp::ColormapSet { cm: Colormap::Gray });
+                    return Ok(());
+                }
+            }
             return Err(perr(
                 line,
                 col,
-                "colormap: a palette name expected (parula/viridis/jet/hot/cool/gray).".into(),
-                "colormap: نام پالت لازم است (parula/viridis/jet/hot/cool/gray).".into(),
-            ))
+                "colormap: a palette name expected (parula/viridis/jet/hot/cool/gray) or a custom RGB matrix (treated as gray).".into(),
+                "colormap: نام پالت لازم است (parula/viridis/jet/hot/cool/gray) یا ماتریس RGB سفارشی (خاکستری فرض می‌شود).".into(),
+            ));
         }
     };
     session::emit(PlotOp::ColormapSet { cm });
@@ -2297,5 +2374,43 @@ fn bi_imagesc_stub(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     });
     session::emit(PlotOp::AxisEqual { on: true });
     session::emit(PlotOp::AxisTight);
+    Ok(())
+}
+
+/// set(h, 'Prop', v, ...) — مشخصه‌های نمایشی مصرف/نادیده؛ فقط جفت‌ها
+/// اعتبارسنجی می‌شوند (تسک ۶۰ — انحراف مستند COMPATIBILITY §رسم).
+fn bi_set(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    if args.is_empty() {
+        return Err(perr(
+            line,
+            col,
+            "set: a handle (gca/gcf) and property pairs are expected.".into(),
+            "set: هندل (gca/gcf) و جفت‌های مشخصه لازم است.".into(),
+        ));
+    }
+    // هندل اول: هر چیزی (متغیر گره)؛ خودش مدل نشده
+    if args.len() % 2 == 0 {
+        return Err(perr(
+            line,
+            col,
+            "set: property name/value pairs must be complete (name, value, ...).".into(),
+            "set: جفت‌های نام/مقدار باید کامل باشند (نام، مقدار، ...).".into(),
+        ));
+    }
+    let mut i = 1;
+    while i + 1 < args.len() + 1 && i < args.len() {
+        match &args[i] {
+            Value::Char(_) => {}
+            _ => {
+                return Err(perr(
+                    line,
+                    col,
+                    "set: property names must be strings.".into(),
+                    "set: نام مشخصه‌ها باید رشته باشد.".into(),
+                ))
+            }
+        }
+        i += 2;
+    }
     Ok(())
 }

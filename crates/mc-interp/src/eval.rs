@@ -709,9 +709,19 @@ fn exec_stmt_inner(
                     && env.get(name).is_none()
                     && env.lookup_item(name).is_none()
                 {
+                    // آرگومان «گره» (gca/gcf/برهنه) در ارزیابی عادی متغیر نیست —
+                    // رشتهٔ نام‌محور می‌شود تا apply نقطهٔ set بخواند (تسک ۶۰)
                     let vals: Vec<Value> = args
                         .iter()
-                        .map(|a| eval_expr(a, env, depth))
+                        .map(|a| match a {
+                            Expr::Var { name: n, .. }
+                                if (n == "gca" || n == "gcf" || n == "gco" || n == "gob")
+                                    && env.get(n).is_none() =>
+                            {
+                                Ok(Value::Char(n.clone()))
+                            }
+                            other => eval_expr(other, env, depth),
+                        })
                         .collect::<Result<_, _>>()?;
                     crate::plot_builtins::apply(name, &vals, *line, *col)?;
                     return Ok((Flow::Normal, Vec::new()));

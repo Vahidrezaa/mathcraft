@@ -64,6 +64,14 @@ pub fn color_char(c: char) -> Option<PlotColorSpec> {
 /// لایهٔ فراخوان حاوی موقعیت می‌شود — این‌جا فقط «بازشناسی» است).
 pub fn parse(spec: &str) -> Result<LineSpecParts, String> {
     let s = spec.trim();
+    // 'none' = بدون خط (متلب: LineStyle 'none') — فقط برای مقدار LineStyle
+    // NV معنا دارد؛ در رشتهٔ LineSpec جای مستقیم ندارد ولی این‌جا پذیرفته
+    // می‌شود تا set-style مسیر مقدار بپذیرد (تسک ۶۰).
+    if s.eq_ignore_ascii_case("none") {
+        let mut parts = LineSpecParts::default();
+        parts.dash = Some(DashSpec::Invisible);
+        return Ok(parts);
+    }
     let mut parts = LineSpecParts::default();
     let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {
