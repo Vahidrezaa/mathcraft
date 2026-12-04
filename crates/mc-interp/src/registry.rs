@@ -180,6 +180,17 @@ static REGISTRY: &[(&str, Builtin)] = &[
     ("ylabel", bi_plot_no_value),
     ("title", bi_plot_no_value),
     ("hold", bi_plot_no_value),
+    ("xline", bi_plot_no_value),
+    ("yline", bi_plot_no_value),
+    ("pie", bi_plot_no_value),
+    ("line", bi_plot_no_value),
+    ("hist", bi_plot_no_value),
+    ("compass", bi_plot_no_value),
+    ("feather", bi_plot_no_value),
+    ("rose", bi_plot_no_value),
+    ("rectangle", bi_plot_no_value),
+    ("yyaxis", bi_plot_no_value),
+    ("polar", bi_plot_no_value),
     ("figure", bi_plot_no_value),
     ("fprintf", bi_display_no_value),
 ];
@@ -413,6 +424,14 @@ fn bi_eye(args: &[Value], _n: usize) -> Result<Value, McError> {
 fn dim2(args: &[Value], name: &str) -> Result<(usize, usize), McError> {
     match args.len() {
         1 => {
+            // zeros(n) مربع — یا zeros(size(x)) / zeros([m n]) بردار ابعاد
+            // zeros([m n]) / zeros(size(x)) — بردار ابعاد ۲تایی
+            if let Value::Double(m) = &args[0] {
+                let flat: Vec<f64> = (0..m.numel()).map(|k| m.get_linear(k)).collect();
+                if flat.len() == 2 && flat.iter().all(|v| v.fract() == 0.0 && *v >= 0.0) {
+                    return Ok((flat[0] as usize, flat[1] as usize));
+                }
+            }
             let n = need_int_scalar(args, 0)?;
             Ok((n, n))
         }
@@ -1910,12 +1929,23 @@ fn bi_plot_no_value(_args: &[Value], _n: usize) -> Result<Value, McError> {
 
 // ---------- منطقی ----------
 
-fn bi_true(_args: &[Value], _n: usize) -> Result<Value, McError> {
-    Ok(scalar_val(1.0))
+fn bi_true(args: &[Value], _n: usize) -> Result<Value, McError> {
+    let (r, c) = dim2_or_scalar(args)?;
+    Ok(Value::Double(Matrix::try_full(r, c, 1.0)?))
 }
 
-fn bi_false(_args: &[Value], _n: usize) -> Result<Value, McError> {
-    Ok(scalar_val(0.0))
+fn bi_false(args: &[Value], _n: usize) -> Result<Value, McError> {
+    let (r, c) = dim2_or_scalar(args)?;
+    Ok(Value::Double(Matrix::try_full(r, c, 0.0)?))
+}
+
+/// true/false بدون آرگومان = اسکالر؛ با آرگومان مثل zeros ابعاد می‌گیرد.
+fn dim2_or_scalar(args: &[Value]) -> Result<(usize, usize), McError> {
+    if args.is_empty() {
+        Ok((1, 1))
+    } else {
+        dim2(args, "true")
+    }
 }
 
 fn bi_isequal(args: &[Value], _n: usize) -> Result<Value, McError> {

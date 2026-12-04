@@ -24,7 +24,7 @@ use crate::lttb;
 use crate::palette;
 use crate::spec::{
     Colormap, DashSpec, ErrBand, HAlign, LabelStyle, LegendPos, MarkerSpec, PlotColorSpec, PlotOp,
-    SeriesPair, Shading3, StyleSpec, SurfKind, VAlign, View3,
+    SeriesData, SeriesPair, Shading3, StyleSpec, SurfKind, TextSpec, VAlign, View3,
 };
 use crate::ticks::{self, Tick};
 use std::collections::BTreeMap;
@@ -362,7 +362,7 @@ struct Figure {
     cells: BTreeMap<u32, Cell>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Cell {
     kind: CellKind,
     axes: AxesCfg,
@@ -435,7 +435,7 @@ impl AxesCfg {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 enum CellKind {
     #[default]
     Empty,
@@ -722,6 +722,88 @@ impl FigureState {
                     h_align: spec.h_align,
                     v_align: spec.v_align,
                 });
+            }
+
+            PlotOp::ConstLine {
+                vertical,
+                pos,
+                style,
+                label,
+                label_v,
+            } => {
+                // حدود دادهٔ فعلی سلول — خط راهنما روی همان بازه کشیده می‌شود.
+                let cell_snapshot = self.active_cell_mut().clone();
+                let (x_lo, x_hi, y_lo, y_hi) = self.data_bounds(&cell_snapshot);
+                let (a, b) = if vertical {
+                    (y_lo.min(0.0), y_hi.max(0.0))
+                } else {
+                    (x_lo.min(0.0), x_hi.max(0.0))
+                };
+                let line_data = if vertical {
+                    SeriesData {
+                        x: vec![pos, pos],
+                        y: vec![a, b],
+                    }
+                } else {
+                    SeriesData {
+                        x: vec![a, b],
+                        y: vec![pos, pos],
+                    }
+                };
+                // مثل plot: زیر hold به خطوط موجود اضافه می‌شود
+                if !self.will_append(KindTag::Lines) {
+                    self.fresh_axes();
+                }
+                let built = self.build_all(
+                    vec![SeriesPair {
+                        data: line_data,
+                        style: style.clone(),
+                    }],
+                    DashSpec::Dashed,
+                    None,
+                );
+                self.push_built(built, true);
+                if let Some(t) = label {
+                    let spec = if vertical {
+                        TextSpec {
+                            x: pos,
+                            y: b,
+                            text: t.clone(),
+                            font_size: None,
+                            color: style.color,
+                            h_align: HAlign::Left,
+                            v_align: label_v,
+                        }
+                    } else {
+                        // yline: برچسب وسط محور (پیش‌فرض متلب) — در لبهٔ
+                        // راست بریده نمی‌شود.
+                        TextSpec {
+                            x: (a + b) / 2.0,
+                            y: pos,
+                            text: t.clone(),
+                            font_size: None,
+                            color: style.color,
+                            h_align: HAlign::Center,
+                            v_align: label_v,
+                        }
+                    };
+                    self.active_cell_mut().axes.texts.push(TextCfg {
+                        x: spec.x,
+                        y: spec.y,
+                        text: spec.text,
+                        font_size: spec.font_size,
+                        color: spec.color,
+                        h_align: spec.h_align,
+                        v_align: spec.v_align,
+                    });
+                }
+            }
+            PlotOp::Pie { series } => {
+                // pie همیشه axes تازه (مثل histogram) + کادر مربع‌گونه؛
+                // قطاع‌ها سری خطی‌اند و یک دایرهٔ واحد می‌سازند.
+                self.fresh_axes();
+                let built = self.build_all(series, DashSpec::Solid, None);
+                self.push_built(built, true);
             }
             PlotOp::Clf => self.clf(),
             PlotOp::Close { id, all } => self.close(id, all),

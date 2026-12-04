@@ -1316,3 +1316,178 @@ mod step38 {
         assert_eq!(out.plot_ops.len(), 4);
     }
 }
+
+// ---- تسک ۵۹ پارت ۳: پوشش دو-بعدی ----
+
+#[test]
+fn xline_basic_and_label() {
+    let ops = first_op("xline(3, '--k', 'Cut-in', 'LabelVerticalAlignment', 'bottom');");
+    match &ops {
+        PlotOp::ConstLine {
+            vertical,
+            pos,
+            style,
+            label,
+            ..
+        } => {
+            assert!(vertical);
+            assert!((pos - 3.0).abs() < 1e-12);
+            assert_eq!(style.dash, Some(DashSpec::Dashed));
+            assert_eq!(label.as_deref(), Some("Cut-in"));
+        }
+        other => panic!("expected ConstLine, got {other:?}"),
+    }
+}
+
+#[test]
+fn yline_style_form() {
+    let ops = first_op("yline(2000, ':r');");
+    match &ops {
+        PlotOp::ConstLine {
+            vertical,
+            pos,
+            style,
+            label,
+            ..
+        } => {
+            assert!(!vertical);
+            assert!((pos - 2000.0).abs() < 1e-12);
+            assert_eq!(style.dash, Some(DashSpec::Dotted));
+            assert_eq!(
+                style.color,
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
+            );
+            assert!(label.is_none());
+        }
+        other => panic!("expected ConstLine, got {other:?}"),
+    }
+}
+
+#[test]
+fn fill_name_value_support() {
+    let ops = first_op("fill([1 2 3], [4 5 6], 'c', 'EdgeColor', 'b', 'LineWidth', 1.5);");
+    match &ops {
+        PlotOp::Fill { polys } => {
+            assert_eq!(polys.len(), 1);
+            let st = &polys[0].style;
+            assert_eq!(
+                st.color,
+                Some(PlotColorSpec::Rgb {
+                    r: 0,
+                    g: 114,
+                    b: 189
+                })
+            );
+            assert_eq!(st.width, Some(1.5));
+        }
+        other => panic!("expected Fill, got {other:?}"),
+    }
+}
+
+#[test]
+fn figure_name_value_form() {
+    let ops = first_op("figure('Color', 'w', 'Position', [200 200 800 500]);");
+    assert!(matches!(&ops, PlotOp::ActivateFigure { id: None }));
+}
+
+#[test]
+fn plot_marker_face_color_without_linespec() {
+    let ops = first_op("plot([3 12], [0 2], 'ro', 'MarkerFaceColor', 'r', 'MarkerSize', 8);");
+    match &ops {
+        PlotOp::Line { series } => {
+            let st = &series[0].style;
+            assert_eq!(st.marker, Some(MarkerSpec::Circle));
+            assert_eq!(
+                st.marker_face_color,
+                Some(PlotColorSpec::Rgb {
+                    r: 217,
+                    g: 83,
+                    b: 25
+                })
+            );
+            assert_eq!(st.marker_size, Some(8.0));
+        }
+        other => panic!("expected Line, got {other:?}"),
+    }
+}
+
+#[test]
+fn pie_synthesizes_wedge_polygons() {
+    let ops = first_op("pie([1 2 3 4]);");
+    match &ops {
+        PlotOp::Fill { polys } => {
+            assert_eq!(polys.len(), 4);
+            // هر قطاع از مرکز شروع می‌شود و رنگ پالت دارد
+            assert!(polys.iter().all(|p| p.data.x[0] == 0.0));
+            assert!(polys.iter().all(|p| p.style.color.is_some()));
+        }
+        other => panic!("expected Fill (pie wedges), got {other:?}"),
+    }
+}
+
+#[test]
+fn zeros_size_vector() {
+    let mut env = Environment::new();
+    let out = run(
+        &mut env,
+        "v = 0:0.1:30; P = zeros(size(v)); n = numel(P); disp(n);",
+    );
+    assert!(out.error.is_none(), "unexpected error: {:?}", out.error);
+    assert!(
+        out.outputs.iter().any(|o| o.text.contains("301")),
+        "stdout was: {:?}",
+        out.outputs
+    );
+}
+
+#[test]
+fn rose_polar_hist() {
+    let ops = first_op("rose(0:0.5:6, 12);");
+    assert!(matches!(&ops, PlotOp::Polar { .. }));
+}
+
+#[test]
+fn rectangle_fill_synth() {
+    let ops = first_op("rectangle('Position', [1 1 2 2]);");
+    match &ops {
+        PlotOp::Fill { polys } => {
+            assert_eq!(polys[0].data.x.len(), 5);
+            assert_eq!(polys[0].data.x.last(), Some(&1.0)); // بستهٔ چندضلعی
+        }
+        other => panic!("expected Fill, got {other:?}"),
+    }
+}
+
+#[test]
+fn yyaxis_validates_side() {
+    // بدون خطا: yyaxis left
+    let mut env = Environment::new();
+    let out = run(&mut env, "yyaxis left;");
+    assert!(
+        out.error.is_none(),
+        "yyaxis left must pass: {:?}",
+        out.error
+    );
+    // با خطا: yyaxis('middle')
+    let err = err_of("yyaxis('middle');");
+    assert!(err.message_en.contains("left/right"));
+}
+
+#[test]
+fn compass_feather_line_synth() {
+    let ops = first_op("compass(1:3, 1:3);");
+    match &ops {
+        PlotOp::Line { series } => {
+            // هر فلش ۳ نقطه: 0→(u,v)→NaN
+            assert_eq!(series[0].data.x.len(), 9);
+            assert!(series[0].data.x.last().is_some_and(|v| v.is_nan()));
+        }
+        other => panic!("expected Line, got {other:?}"),
+    }
+    let ops2 = first_op("feather(1:3, 1:3);");
+    assert!(matches!(&ops2, PlotOp::Line { .. }));
+}

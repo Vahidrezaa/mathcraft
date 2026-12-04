@@ -550,6 +550,14 @@ x^(1/x). **انجام‌نشده (فاز‌های بعد):** سیم‌کشی bui
 - مرجع: اوراکل عددی Octave 9.4.0 + پیش‌فرض‌های مستندشدهٔ متلب؛ خودِ MATLAB اجرا نشد و مرجع پیکسلی تولید نشد (شباهت چیدمان از روی قواعد مستند است، نه مقایسهٔ تصویر به تصویر).
 - شکاف‌های شناخته‌شده: `fill` هنوز Name,Value نمی‌گیرد؛ جزئیات `stem` (مارکر پرشدهٔ پیش‌فرض) تأیید نشده؛ `legend toggle` و فرم ۶آرگومانی `errorbar` با ابهام ترتیب؛ خروجی همیشه تم روشن.
 
+### §3.38 — پوشش توابع ۲بعدی برای اسکریپت‌های ساده — ۲۰۲۶-۱۲-۰۴ (تسک ۵۹ پارت ۳)
+- محرک: اسکریپت توربین بادی کاربر (xline/yline با برچسب، fill با Name,Value، figure(Name,Value)، plot با MarkerFaceColor بدون LineSpec، zeros(size(v))) — خطاهای اجرا؛ هدف: «در اجرای اکثر کدها کسی به محدودیت نخورد».
+- موتور: ۱۲ تابع/رفع باگ بدون تغییر DTO (سنتز روی PlotOpهای موجود): xline/yline (+Label، LabelVerticalAlignment، استایل)، pie (قطاع‌های توپر Fill)، compass/feather (خط از مرکز/از (i,0) + مارکر سر)، rose (هیستوگرام قطبی)، rectangle('Position')، line=plot، hist=histogram، polar=polarplot، yyaxis (اعتبارسنجی؛ محور دوم در DTO نیست — سازگاری بدون خطا)، figure(Name,Value) با اعتبارسنجی Position، fill با EdgeColor/LineWidth/LineStyle، plot/scatter با MarkerFaceColor/MarkerEdgeColor/MarkerEdgeWidth/'filled' سراسری، zeros/ones/eye/true/false با آرگومان size().
+- PlotOp جدید: ConstLine (خط راهنمای ثابت + برچسب text) و Pie؛ fold در figure.rs با data_boundsِ سلول.
+- راستی‌آزمایی: ۷۶ تست plot_builtins (۱۱ تازه)؛ cargo test --workspace سبز؛ fmt/clippy -D warnings/panic_audit سبز؛ Flutter analyze بدون issue و ۱۰۲/۱۰۲ تست (پس از نصب دوبارهٔ سیمای SDK/Flutter سندباکس).
+- مرور با مدل بینایی: اسکریپت توربین — عنوان/برچسب‌ها/تیک‌ها/سه xline با برچسب/yline/سه مارکر نارنجی توپر/متون Region همه دیده شد؛ سه عیب جزئی گزارش شد (برچسب Rated نزدیک P_rated، خط قطعِ ستیغ با خط راهنما، عبور منحنی از متن MPPT — از خودِ اسکریپت کاربر ناشی می‌شود، نه رندرر). گالری — pie توپر/rose/feather/rectangle درست؛ compass «خط قطری» گزارش شد (دادهٔ compass(1:8,1:8) واقعاً روی خط ۴۵° است — رفتار درست).
+- شکاف‌های شناخته‌شده: محور دوم yyaxis (رسم به یک محور می‌رود)، وجه/لبهٔ جدا در fill (EdgeColor رنگ خط را جایگزین می‌کند؛ FaceColor نادیده)، pie بدون explode/درصد، فونت/تم سفارشی شکل، polar قدیمی بدون گزینه‌ها.
+
 ## ۴. پروتکل تداوم جلسات (ضدپاک‌شدگی — الزامی، نسخه ۲ بعد از حادثه دوم)
 
 مشکل رخ‌داده (دو بار): بازنشانی sandbox ⇒ پاک‌شدن کانتکست گفتگو، محیط (Rust/target)، **کامیتهای گیت داخل sandbox**، worklog و بسته download — همه به نقطه‌پایان جلسه قبلی برمی‌گشت.

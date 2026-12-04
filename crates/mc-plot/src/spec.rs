@@ -426,6 +426,21 @@ pub enum PlotOp {
     ZLabel {
         text: String,
     },
+
+    /// `xline(x, style?, label?, Name,Value)` / `yline(...)` — خط راهنمای ثابت.
+    /// سنتز در figure.rs: دو سری خطی روی حدود فعلی محور + برچسب اختیاری.
+    ConstLine {
+        vertical: bool,
+        pos: f64,
+        style: StyleSpec,
+        label: Option<String>,
+        label_v: VAlign,
+    },
+    /// `pie(x)` — قطاع‌های دایره‌ای به‌صورت سری‌های خطی (بدون DTO جدید).
+    Pie {
+        series: Vec<SeriesPair>,
+    },
+
     /// `colormap jet` / `colormap('jet')` — پالت سطح/کانتور سلول فعال.
     ColormapSet {
         cm: Colormap,

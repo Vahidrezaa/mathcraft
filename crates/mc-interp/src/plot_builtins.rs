@@ -4,13 +4,14 @@ use mc_core::{ids, Matrix, McError, Value};
 use mc_plot::histogram::{self, HistNorm};
 use mc_plot::linespec;
 use mc_plot::session;
+use mc_plot::spec::DashSpec;
 use mc_plot::spec::{
     Colormap, ErrBand, FillPair, HAlign, LabelStyle, LabelTarget, LegendPos, PlotColorSpec, PlotOp,
     Series3Pair, SeriesData, SeriesPair, Shading3, StyleSpec, SurfKind, TextSpec, VAlign, View3,
 };
 
 /// نام‌های گزاره‌ای رسم — الگوی dict در exec_stmt (تقدم: متغیر/تابع کاربر).
-pub const PLOT_STATEMENT_FNS: [&str; 46] = [
+pub const PLOT_STATEMENT_FNS: [&str; 57] = [
     "plot",
     "scatter",
     "bar",
@@ -58,6 +59,17 @@ pub const PLOT_STATEMENT_FNS: [&str; 46] = [
     "colormap",
     "shading",
     "exportgraphics",
+    "xline",
+    "yline",
+    "pie",
+    "line",
+    "hist",
+    "compass",
+    "feather",
+    "rose",
+    "rectangle",
+    "yyaxis",
+    "polar",
 ];
 
 /// آیا نام، تابع رسم گزاره‌ای است؟
@@ -126,6 +138,17 @@ pub fn apply(name: &str, args: &[Value], line: u32, col: u32) -> Result<(), McEr
             Ok(())
         }
         "close" => bi_close(args, line, col),
+        "xline" => bi_const_line(args, true, line, col),
+        "yline" => bi_const_line(args, false, line, col),
+        "pie" => bi_pie(args, line, col),
+        "line" => bi_plot(args, line, col),
+        "hist" => bi_histogram(args, line, col),
+        "compass" => bi_compass(args, line, col),
+        "feather" => bi_feather(args, line, col),
+        "rose" => bi_rose(args, line, col),
+        "rectangle" => bi_rectangle(args, line, col),
+        "yyaxis" => bi_yyaxis(args, line, col),
+        "polar" => bi_polar_alias(args, line, col),
         other => Err(perr(
             line,
             col,
@@ -758,6 +781,59 @@ fn parse_plot_groups(
                     })?;
                     global.marker = p.marker;
                 }
+                "MarkerFaceColor" => {
+                    i += 1;
+                    let c = args.get(i).ok_or_else(|| {
+                        perr(
+                            line,
+                            col,
+                            format!("{name}: MarkerFaceColor needs a value."),
+                            format!("{name}: MarkerFaceColor مقدار لازم دارد."),
+                        )
+                    })?;
+                    global.marker_face_color =
+                        marker_color_value(c, name, line, col, "MarkerFaceColor")?;
+                }
+                "MarkerEdgeColor" => {
+                    i += 1;
+                    let c = args.get(i).ok_or_else(|| {
+                        perr(
+                            line,
+                            col,
+                            format!("{name}: MarkerEdgeColor needs a value."),
+                            format!("{name}: MarkerEdgeColor مقدار لازم دارد."),
+                        )
+                    })?;
+                    global.marker_edge_color =
+                        marker_color_value(c, name, line, col, "MarkerEdgeColor")?;
+                }
+                "MarkerEdgeWidth" => {
+                    i += 1;
+                    let w = args
+                        .get(i)
+                        .and_then(|v| scalar_of(v, name, line, col).ok())
+                        .ok_or_else(|| {
+                            perr(
+                                line,
+                                col,
+                                format!("{name}: MarkerEdgeWidth needs a positive number."),
+                                format!("{name}: MarkerEdgeWidth عدد مثبت لازم دارد."),
+                            )
+                        })?;
+                    if !(w.is_finite() && w > 0.0) {
+                        return Err(perr(
+                            line,
+                            col,
+                            format!("{name}: MarkerEdgeWidth must be positive."),
+                            format!("{name}: MarkerEdgeWidth باید مثبت باشد."),
+                        ));
+                    }
+                    global.marker_edge_width = Some(w as f32);
+                }
+                // 'filled' — پرکردن مارکر با رنگ خط/پالت (پارتی متلب)
+                "filled" => {
+                    global.filled = true;
+                }
                 // v3 (گام 3.8): MarkerSize سراسری (مثل LineWidth)؛
                 // DisplayName به «گروه قبل از خودش» می‌چسبد (پارتی متلب).
                 "MarkerSize" => {
@@ -881,6 +957,194 @@ fn bi_plot(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     Ok(())
 }
 
+/// `xline(x)` / `xline(x, style?)` / `xline(x, style, label?, Name,Value...)`
+/// و `yline(y, ...)` — خطوط راهنمای ثابت متلب. چون DTO v4 سری ثابت جدا
+/// ندارد، همین‌جا روی حدود فعلی محور سنتز می‌شود: سری خطی + برچسب text.
+/// خطِ سنتزشده یعنی «خط راهنما»؛ حدود با fresh-axes حساب می‌شوند.
+fn bi_const_line(args: &[Value], vertical: bool, line: u32, col: u32) -> Result<(), McError> {
+    let name = if vertical { "xline" } else { "yline" };
+    if args.is_empty() || !is_numeric(&args[0]) {
+        return Err(perr(
+            line,
+            col,
+            format!("{name}: a numeric position is required, e.g. {name}(x)."),
+            format!("{name}: موقعیت عددی لازم است، مثل {name}(x)."),
+        ));
+    }
+    let pos = scalar_of(&args[0], name, line, col)?;
+    if !pos.is_finite() {
+        return Err(perr(
+            line,
+            col,
+            format!("{name}: position must be finite."),
+            format!("{name}: موقعیت باید متناهی باشد."),
+        ));
+    }
+    // آرگومان‌های بعدی: [style] [label] [Name,Value...]
+    let mut style = StyleSpec {
+        color: Some(PlotColorSpec::Rgb { r: 0, g: 0, b: 0 }),
+        dash: Some(DashSpec::Dashed),
+        width: Some(0.5),
+        ..StyleSpec::default()
+    };
+    let mut label: Option<String> = None;
+    let mut label_v = VAlign::Middle;
+    let mut i = 1;
+    while i < args.len() {
+        match &args[i] {
+            Value::Char(s) if i == 1 && looks_like_linespec(s) => {
+                let p = linespec::parse(s)
+                    .map_err(|e| perr(line, col, format!("{name}: {e}"), format!("{name}: {e}")))?;
+                if p == linespec::LineSpecParts::default() {
+                    return Err(perr(
+                        line,
+                        col,
+                        format!("{name}: unknown style '{s}'."),
+                        format!("{name}: استایل ناشناخته «{s}»."),
+                    ));
+                }
+                style = linespec::merge_into(&style, p);
+                i += 1;
+            }
+            Value::Char(s) if is_known_prop(s) => {
+                let value = args.get(i + 1).ok_or_else(|| {
+                    perr(
+                        line,
+                        col,
+                        format!("{name}: '{s}' needs a value."),
+                        format!("{name}: «{s}» مقدار لازم دارد."),
+                    )
+                })?;
+                match s.as_str() {
+                    "Label" | "label" => {
+                        label = Some(char_of(value, name, line, col)?);
+                    }
+                    "LabelVerticalAlignment" => {
+                        label_v = match char_of(value, name, line, col)?.as_str() {
+                            "top" => VAlign::Top,
+                            "middle" | "cap" => VAlign::Middle,
+                            "bottom" | "baseline" => VAlign::Bottom,
+                            other => {
+                                return Err(perr(
+                                    line,
+                                    col,
+                                    format!(
+                                        "{name}: LabelVerticalAlignment must be top/middle/bottom, got '{other}'."
+                                    ),
+                                    format!(
+                                        "{name}: LabelVerticalAlignment باید top/middle/bottom باشد، نه «{other}»."
+                                    ),
+                                ))
+                            }
+                        };
+                    }
+                    "LineWidth" => {
+                        let w = scalar_of(value, name, line, col)?;
+                        if !(w.is_finite() && w > 0.0) {
+                            return Err(perr(
+                                line,
+                                col,
+                                format!("{name}: LineWidth must be positive."),
+                                format!("{name}: LineWidth باید مثبت باشد."),
+                            ));
+                        }
+                        style.width = Some(w as f32);
+                    }
+                    "Color" => {
+                        style.color = Some(color_value(value, name, line, col)?);
+                    }
+                    "LineStyle" => {
+                        let v = char_of(value, name, line, col)?;
+                        let p = linespec::parse(&v).map_err(|e| {
+                            perr(
+                                line,
+                                col,
+                                format!("{name}: LineStyle — {e}"),
+                                format!("{name}: LineStyle — {e}"),
+                            )
+                        })?;
+                        style.dash = p.dash;
+                    }
+                    other => {
+                        // خواص شناخته‌شده ولی پذیرفته‌نادیده: 'Alpha',
+                        // 'LabelHorizontalAlignment', 'FontName', ...
+                        if !matches!(
+                            other,
+                            "Alpha"
+                                | "LabelHorizontalAlignment"
+                                | "FontName"
+                                | "FontSize"
+                                | "FontWeight"
+                                | "Interpreter"
+                                | "HandleVisibility"
+                                | "Tag"
+                                | "Visible"
+                        ) {
+                            return Err(perr(
+                                line,
+                                col,
+                                format!("{name}: unknown property '{other}'."),
+                                format!("{name}: ویژگی ناشناخته «{other}»."),
+                            ));
+                        }
+                    }
+                }
+                i += 2;
+            }
+            Value::Char(s) if label.is_none() => {
+                // برچسب موقعیت (آرگومان سوم متلب)
+                label = Some(s.clone());
+                i += 1;
+            }
+            _other => {
+                return Err(perr(
+                    line,
+                    col,
+                    format!("{name}: unexpected argument at position {}.", i + 1),
+                    format!("{name}: آرگومان غیرمنتظره در موقعیت {}.", i + 1),
+                ));
+            }
+        }
+    }
+    session::emit(PlotOp::ConstLine {
+        vertical,
+        pos,
+        style,
+        label,
+        label_v,
+    });
+    Ok(())
+}
+
+/// آیا این رشته یک LineSpec است؟ (کاراکترهای رنگ/مارکر/خط متلب)
+fn looks_like_linespec(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars().all(|c| "rgbymckw.ox+*sdv^<>ph-:".contains(c))
+        && s.chars().any(|c| "rgbymckw.ox+*sdv^<>ph-:".contains(c))
+}
+
+/// آیا این رشته کلید یک جفت Name,Value است؟ — فقط کلیدهای شناخته‌شده؛
+/// رشتهٔ آزاد (مثل برچسب 'Cut-in') برچسب موقعیت است، نه ویژگی.
+fn is_known_prop(s: &str) -> bool {
+    matches!(
+        s,
+        "Label"
+            | "LabelVerticalAlignment"
+            | "LabelHorizontalAlignment"
+            | "LineWidth"
+            | "Color"
+            | "LineStyle"
+            | "Alpha"
+            | "FontName"
+            | "FontSize"
+            | "FontWeight"
+            | "Interpreter"
+            | "HandleVisibility"
+            | "Tag"
+            | "Visible"
+    )
+}
+
 /// `semilogx` / `semilogy` / `loglog` — همان ورودی plot + پرچم لگاریتمی.
 fn bi_semilog(
     args: &[Value],
@@ -903,6 +1167,296 @@ fn bi_semilog(
         series: series_of_groups(groups),
     });
     session::emit(PlotOp::SetLog { x: x_log, y: y_log });
+    Ok(())
+}
+
+/// `compass(u, v)` — خطوط از مرکز به (u, v)؛ سنتز سری خطی با گپ NaN.
+fn bi_compass(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    const NAME: &str = "compass";
+    let (u, ycols, next) = xy_args(args, NAME, line, col)?;
+    let t = style_from_trailing(args, next, NAME, line, col)?;
+    let s = t.style;
+    let n = ycols.first().map_or(0, Vec::len);
+    let u = x_or_default(&u, n);
+    let v = ycols.into_iter().next().unwrap_or_default();
+    let mut xs: Vec<f64> = Vec::with_capacity(u.len() * 3);
+    let mut ys: Vec<f64> = Vec::with_capacity(u.len() * 3);
+    for k in 0..u.len().min(v.len()) {
+        if !u[k].is_finite() || !v[k].is_finite() {
+            continue;
+        }
+        xs.extend_from_slice(&[0.0, u[k], f64::NAN]);
+        ys.extend_from_slice(&[0.0, v[k], f64::NAN]);
+    }
+    session::emit(PlotOp::Line {
+        series: vec![SeriesPair {
+            data: SeriesData { x: xs, y: ys },
+            style: s,
+        }],
+    });
+    Ok(())
+}
+
+/// `feather(u, v)` — فلش‌ها از نقاط (i, 0) روی محور.
+fn bi_feather(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    const NAME: &str = "feather";
+    let (u, ycols, next) = xy_args(args, NAME, line, col)?;
+    let t = style_from_trailing(args, next, NAME, line, col)?;
+    let s = t.style;
+    let n = ycols.first().map_or(0, Vec::len);
+    let u = x_or_default(&u, n);
+    let v = ycols.into_iter().next().unwrap_or_default();
+    let mut xs: Vec<f64> = Vec::with_capacity(u.len() * 3);
+    let mut ys: Vec<f64> = Vec::with_capacity(u.len() * 3);
+    for k in 0..u.len().min(v.len()) {
+        if !u[k].is_finite() || !v[k].is_finite() {
+            continue;
+        }
+        let base = (k + 1) as f64;
+        xs.extend_from_slice(&[base, base + u[k], f64::NAN]);
+        ys.extend_from_slice(&[0.0, v[k], f64::NAN]);
+    }
+    session::emit(PlotOp::Line {
+        series: vec![SeriesPair {
+            data: SeriesData { x: xs, y: ys },
+            style: s,
+        }],
+    });
+    Ok(())
+}
+
+/// `rose(theta)` / `rose(theta, nbins)` — هیستوگرام قطبی (۲۰ سبد پیش‌فرض).
+fn bi_rose(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    const NAME: &str = "rose";
+    if args.is_empty() || !is_numeric(&args[0]) {
+        return Err(perr(
+            line,
+            col,
+            format!("{NAME}: an angle vector is required, e.g. {NAME}(theta)."),
+            format!("{NAME}: بردار زاویه لازم است، مثل {NAME}(theta)."),
+        ));
+    }
+    let theta = numeric_vec(&args[0], NAME, line, col)?;
+    let nbins = if args.len() > 1 && is_numeric(&args[1]) {
+        let n = scalar_of(&args[1], NAME, line, col)?;
+        if n < 2.0 || n > 72.0 || n.fract() != 0.0 {
+            return Err(perr(
+                line,
+                col,
+                format!("{NAME}: the number of bins must be an integer in 2..=72."),
+                format!("{NAME}: تعداد سبد باید عدد صحیح ۲..=۷۲ باشد."),
+            ));
+        }
+        n as usize
+    } else {
+        20
+    };
+    let two_pi = 2.0 * std::f64::consts::PI;
+    let mut counts = vec![0f64; nbins];
+    for &t in &theta {
+        if t.is_finite() {
+            let m = t.rem_euclid(two_pi);
+            let b = ((m / (two_pi / nbins as f64)) as usize).min(nbins - 1);
+            counts[b] += 1.0;
+        }
+    }
+    let mut xs: Vec<f64> = Vec::new();
+    let mut ys: Vec<f64> = Vec::new();
+    for (k, &c) in counts.iter().enumerate() {
+        if c == 0.0 {
+            continue;
+        }
+        let a0 = (k as f64) * two_pi / nbins as f64;
+        let a1 = a0 + two_pi / nbins as f64;
+        xs.push(0.0);
+        ys.push(0.0);
+        let steps = 8;
+        for st in 0..=steps {
+            let a = a0 + (a1 - a0) * (st as f64) / (steps as f64);
+            xs.push(c * a.cos());
+            ys.push(c * a.sin());
+        }
+        xs.push(f64::NAN);
+        ys.push(f64::NAN);
+    }
+    session::emit(PlotOp::Polar {
+        series: vec![SeriesPair {
+            data: SeriesData { x: xs, y: ys },
+            style: StyleSpec::default(),
+        }],
+    });
+    Ok(())
+}
+
+/// `rectangle('Position', [x y w h])` — سنتز با fill (چندضلعی بسته).
+fn bi_rectangle(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    const NAME: &str = "rectangle";
+    let mut pos: Option<Vec<f64>> = None;
+    let mut i = 0;
+    while i < args.len() {
+        let key = char_of(&args[i], NAME, line, col)?;
+        match key.as_str() {
+            "Position" => {
+                let v = args.get(i + 1).ok_or_else(|| {
+                    perr(
+                        line,
+                        col,
+                        format!("{NAME}: Position needs a 4-vector."),
+                        format!("{NAME}: Position به بردار ۴تایی نیاز دارد."),
+                    )
+                })?;
+                let p = numeric_vec(v, NAME, line, col)?;
+                if p.len() != 4 || p.iter().any(|x| !x.is_finite()) {
+                    return Err(perr(
+                        line,
+                        col,
+                        format!("{NAME}: Position must be [x y w h]."),
+                        format!("{NAME}: Position باید [x y w h] باشد."),
+                    ));
+                }
+                pos = Some(p);
+                i += 2;
+            }
+            "Curvature" | "EdgeColor" | "LineWidth" | "LineStyle" | "FaceColor" => {
+                let _ = args.get(i + 1);
+                i += 2;
+            }
+            other => {
+                return Err(perr(
+                    line,
+                    col,
+                    format!("{NAME}: unknown property '{other}'."),
+                    format!("{NAME}: ویژگی ناشناخته «{other}»."),
+                ));
+            }
+        }
+    }
+    let p = pos.ok_or_else(|| {
+        perr(
+            line,
+            col,
+            format!("{NAME}: 'Position' is required, e.g. rectangle('Position',[x y w h])."),
+            format!("{NAME}: «Position» لازم است، مثل rectangle('Position',[x y w h])."),
+        )
+    })?;
+    let (x, y, w, h) = (p[0], p[1], p[2], p[3]);
+    let xs = vec![x, x + w, x + w, x, x];
+    let ys = vec![y, y, y + h, y + h, y];
+    session::emit(PlotOp::Fill {
+        polys: vec![FillPair {
+            data: SeriesData { x: xs, y: ys },
+            style: StyleSpec::default(),
+        }],
+    });
+    Ok(())
+}
+
+/// `yyaxis left|right` — محور دوم در DTO فعلی نیست؛ عبارت معتبر شمرده
+/// می‌شود و رسم بعدی روی همان محور می‌افتد (سازگاری بدون خطای اجرا).
+fn bi_yyaxis(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    const NAME: &str = "yyaxis";
+    let side = match args.first() {
+        Some(Value::Char(s)) => s.to_ascii_lowercase(),
+        _ => {
+            return Err(perr(
+                line,
+                col,
+                format!("{NAME}: expected {NAME}('left') or {NAME}('right')."),
+                format!("{NAME}: {NAME}('left') یا {NAME}('right') لازم است."),
+            ))
+        }
+    };
+    match side.as_str() {
+        "left" | "right" => Ok(()),
+        other => Err(perr(
+            line,
+            col,
+            format!("{NAME}: '{other}' is not left/right."),
+            format!("{NAME}: «{other}» left/right نیست."),
+        )),
+    }
+}
+
+/// `polar` — نام قدیمی polarplot (متلب پیش از R2016b).
+fn bi_polar_alias(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    bi_polarplot(args, line, col)
+}
+
+fn bi_pie(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    const NAME: &str = "pie";
+    if args.is_empty() {
+        return Err(perr(
+            line,
+            col,
+            format!("{NAME}: a data vector is required, e.g. {NAME}([1 2 3])."),
+            format!("{NAME}: بردار داده لازم است، مثل {NAME}([1 2 3])."),
+        ));
+    }
+    let vals = numeric_vec(&args[0], NAME, line, col)?;
+    if vals.len() < 2 {
+        return Err(perr(
+            line,
+            col,
+            format!("{NAME}: at least two wedges are needed."),
+            format!("{NAME}: دست‌کم دو قطاع لازم است."),
+        ));
+    }
+    if !vals.iter().all(|v| v.is_finite()) || vals.iter().any(|v| *v < 0.0) {
+        return Err(perr(
+            line,
+            col,
+            format!("{NAME}: values must be finite and nonnegative."),
+            format!("{NAME}: مقادیر باید متناهی و نامنفی باشند."),
+        ));
+    }
+    let total: f64 = vals.iter().sum();
+    if total <= 0.0 {
+        return Err(perr(
+            line,
+            col,
+            format!("{NAME}: the sum of values must be positive."),
+            format!("{NAME}: مجموع مقادیر باید مثبت باشد."),
+        ));
+    }
+    // explode اختیاری — پذیرفته و (مثل جزئیات ظاهری دیگر) سنتز نمی‌شود
+    if args.len() >= 2 && is_numeric(&args[1]) {
+        let _ = numeric_vec(&args[1], NAME, line, col)?;
+    }
+    // قطاع‌ها: زاویه از -90 درجه (شروع متلب از بالای دایره) ساعت‌گرد
+    let mut polys: Vec<FillPair> = Vec::with_capacity(vals.len());
+    let mut start = -std::f64::consts::FRAC_PI_2;
+    let palette = |k: usize| PlotColorSpec::Palette((k % 7) as u8);
+    for (k, v) in vals.iter().enumerate() {
+        let sweep = v / total * 2.0 * std::f64::consts::PI;
+        if sweep <= 0.0 {
+            continue;
+        }
+        let end = start + sweep;
+        // مرزها + بازگشت به مرکز؛ رندرر fill نمی‌کند ولی خط قطاع رسم می‌شود
+        let mut x = vec![0.0];
+        let mut y = vec![0.0];
+        let steps = 32;
+        for s in 0..=steps {
+            let a = start + (end - start) * (s as f64) / (steps as f64);
+            x.push(a.cos());
+            y.push(a.sin());
+        }
+        x.push(0.0);
+        y.push(0.0);
+        let style = StyleSpec {
+            color: Some(palette(k)),
+            width: Some(1.0),
+            dash: Some(DashSpec::Solid),
+            ..StyleSpec::default()
+        };
+        polys.push(FillPair {
+            data: SeriesData { x, y },
+            style,
+        });
+        start = end;
+    }
+    // قطاع‌های توپر — Fill چندضلعی (متلب pie توپر است)
+    session::emit(PlotOp::Fill { polys });
     Ok(())
 }
 
@@ -1215,13 +1769,7 @@ fn bi_fill(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     // ('r' | 'red' | ...)؛ سه‌تایی عددی پذیرفته نمی‌شود چون از xِ جفت بعدی
     // قابل‌تفکیک نیست (متلب خودش با اجباری‌کردن C ابهام را می‌بندد) —
     // رنگ دقیق RGB از مسیر plot(..., 'Color', [r g b]) موجود است.
-    let numeric_idx: Vec<usize> = args
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| is_numeric(a))
-        .map(|(i, _)| i)
-        .collect();
-    if numeric_idx.is_empty() || !numeric_idx.len().is_multiple_of(2) {
+    if args.iter().all(|a| !is_numeric(a)) {
         return Err(perr(
             line,
             col,
@@ -1229,10 +1777,72 @@ fn bi_fill(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             "fill: آرگومان‌های عددی باید زوج (x, y) باشند — رنگ‌ها رشته‌ای‌اند ('r').".into(),
         ));
     }
+    // بخش داده با اسکن جلویی: [x y color?] تکرار می‌شود تا اولین کلید NV.
+    let mut data_end = 0;
+    {
+        let mut i = 0;
+        let mut numeric_seen = 0usize;
+        while i < args.len() {
+            if let Value::Char(c) = &args[i] {
+                if is_fill_nv_key(c) {
+                    break;
+                }
+                // رنگ چندضلعی — فقط مجاز پس از یک زوج کامل
+                if !numeric_seen.is_multiple_of(2) {
+                    return Err(perr(
+                        line,
+                        col,
+                        "fill: expected (x, y) pairs — a color may follow each pair.".into(),
+                        "fill: زوج‌های (x, y) لازم است — رنگ بعد از هر زوج می‌آید.".into(),
+                    ));
+                }
+                if color_value(&args[i], "fill", line, col).is_ok() {
+                    i += 1;
+                    continue;
+                }
+                return Err(perr(
+                    line,
+                    col,
+                    "fill: numeric arguments must be (x, y) pairs — colors are strings ('r')."
+                        .into(),
+                    "fill: آرگومان‌های عددی باید زوج (x, y) باشند — رنگ‌ها رشته‌ای‌اند ('r').".into(),
+                ));
+            }
+            if !is_numeric(&args[i]) {
+                return Err(perr(
+                    line,
+                    col,
+                    "fill: numeric arguments must be (x, y) pairs — colors are strings ('r')."
+                        .into(),
+                    "fill: آرگومان‌های عددی باید زوج (x, y) باشند — رنگ‌ها رشته‌ای‌اند ('r').".into(),
+                ));
+            }
+            numeric_seen += 1;
+            if numeric_seen.is_multiple_of(2) {
+                // رنگ اختیاری پس از زوج — بخش داده را تا بعدش می‌کشاند
+                let mut e = i + 1;
+                if let Some(Value::Char(c)) = args.get(e) {
+                    if !is_fill_nv_key(c) && color_value(&args[e], "fill", line, col).is_ok() {
+                        e += 1;
+                    }
+                }
+                data_end = e;
+            }
+            i += 1;
+        }
+        if numeric_seen < 2 || !numeric_seen.is_multiple_of(2) {
+            return Err(perr(
+                line,
+                col,
+                "fill: numeric arguments must be (x, y) pairs — colors are strings ('r').".into(),
+                "fill: آرگومان‌های عددی باید زوج (x, y) باشند — رنگ‌ها رشته‌ای‌اند ('r').".into(),
+            ));
+        }
+    }
     let mut polys: Vec<FillPair> = Vec::new();
     let mut i = 0;
-    while i < args.len() {
-        if !is_numeric(&args[i]) || i + 1 >= args.len() || !is_numeric(&args[i + 1]) {
+    while i + 1 < data_end {
+        if !is_numeric(&args[i]) || !is_numeric(&args[i + 1]) {
             return Err(perr(
                 line,
                 col,
@@ -1252,8 +1862,9 @@ fn bi_fill(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
         }
         i += 2;
         let mut style = StyleSpec::default();
-        if i < args.len() {
-            let is_color_char = matches!(&args[i], Value::Char(c) if !matches!(
+        if i < data_end {
+            let is_color_char = matches!(&args[i], Value::Char(c) if !is_fill_nv_key(c)
+            && !matches!(
                 c.as_str(),
                 "LineWidth" | "Color" | "LineStyle" | "Marker" | "MarkerSize"
                     | "stacked" | "filled" | "DisplayName"
@@ -1268,8 +1879,110 @@ fn bi_fill(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             style,
         });
     }
+    // دنبالهٔ Name,Value (EdgeColor/LineWidth/LineStyle/FaceColor/...) —
+    // سراسری روی همهٔ چندضلعی‌های همین فراخوانی (پارتی متلب).
+    let mut edge_style = StyleSpec::default();
+    let mut k = data_end;
+    while k < args.len() {
+        let key = match &args[k] {
+            Value::Char(c) if is_fill_nv_key(c) => c.clone(),
+            Value::Char(_) => {
+                return Err(perr(
+                    line,
+                    col,
+                    "fill: trailing arguments must be (Name, Value) pairs.".into(),
+                    "fill: آرگومان‌های انتهایی باید زوج (Name, Value) باشند.".into(),
+                ))
+            }
+            _ => {
+                return Err(perr(
+                    line,
+                    col,
+                    "fill: trailing arguments must be (Name, Value) pairs.".into(),
+                    "fill: آرگومان‌های انتهایی باید زوج (Name, Value) باشند.".into(),
+                ))
+            }
+        };
+        match key.as_str() {
+            "EdgeColor" => {
+                let v = args.get(k + 1).ok_or_else(|| {
+                    perr(
+                        line,
+                        col,
+                        "fill: EdgeColor needs a value.".into(),
+                        "fill: EdgeColor مقدار لازم دارد.".into(),
+                    )
+                })?;
+                let c = color_value(v, "fill", line, col)?;
+                edge_style.color = Some(c);
+            }
+            "LineWidth" => {
+                let v = args.get(k + 1).ok_or_else(|| {
+                    perr(
+                        line,
+                        col,
+                        "fill: LineWidth needs a positive number.".into(),
+                        "fill: LineWidth عدد مثبت لازم دارد.".into(),
+                    )
+                })?;
+                let w = scalar_of(v, "fill", line, col)?;
+                if !(w.is_finite() && w > 0.0) {
+                    return Err(perr(
+                        line,
+                        col,
+                        "fill: LineWidth must be positive.".into(),
+                        "fill: LineWidth باید مثبت باشد.".into(),
+                    ));
+                }
+                edge_style.width = Some(w as f32);
+            }
+            "LineStyle" => {
+                let v = args.get(k + 1).ok_or_else(|| {
+                    perr(
+                        line,
+                        col,
+                        "fill: LineStyle needs a string.".into(),
+                        "fill: LineStyle رشته لازم دارد.".into(),
+                    )
+                })?;
+                let vs = char_of(v, "fill", line, col)?;
+                let p = linespec::parse(&vs).map_err(|e| {
+                    perr(
+                        line,
+                        col,
+                        format!("fill: LineStyle — {e}"),
+                        format!("fill: LineStyle — {e}"),
+                    )
+                })?;
+                edge_style.dash = p.dash;
+            }
+            other => {
+                return Err(perr(
+                    line,
+                    col,
+                    format!("fill: unknown property '{other}'."),
+                    format!("fill: ویژگی ناشناخته «{other}»."),
+                ));
+            }
+        }
+        k += 2;
+    }
+    if edge_style != StyleSpec::default() {
+        for poly in polys.iter_mut() {
+            if let Some(c) = edge_style.color {
+                poly.style.color = Some(c);
+            }
+            poly.style.width = edge_style.width;
+            poly.style.dash = edge_style.dash;
+        }
+    }
     session::emit(PlotOp::Fill { polys });
     Ok(())
+}
+
+/// آیا این رشته کلید Name,Value معتبر fill است؟
+fn is_fill_nv_key(c: &str) -> bool {
+    matches!(c, "EdgeColor" | "LineWidth" | "LineStyle" | "FaceColor")
 }
 
 fn bi_polarplot(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
@@ -2782,28 +3495,69 @@ fn label_with_style(
 }
 
 fn bi_figure(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
-    let id = match args.len() {
-        0 => None,
-        1 => {
-            let n = scalar_of(&args[0], "figure", line, col)?;
-            if n.fract() != 0.0 || !(1.0..=64.0).contains(&n) {
+    // figure(n) یا figure('Name',Value, ...) — خواص ظاهری پذیرفته می‌شوند؛
+    // 'Position' اعتبارسنجی می‌شود (DTO per-figure ندارد؛ ثبت صادقانه).
+    let has_id = !args.is_empty() && is_numeric(&args[0]);
+    let props = if has_id { &args[1..] } else { args };
+    let mut i = 0;
+    while i < props.len() {
+        let key = char_of(&props[i], "figure", line, col)?;
+        match key.as_str() {
+            "Color" | "Name" | "NumberTitle" | "ToolBar" | "MenuBar" | "Visible" => {
+                // مقدار خواص ظاهری — پذیرفته و نادیده (DTO per-figure ندارد)
+                if props.get(i + 1).is_none() {
+                    return Err(perr(
+                        line,
+                        col,
+                        format!("figure: '{key}' needs a value."),
+                        format!("figure: «{key}» مقدار لازم دارد."),
+                    ));
+                }
+                i += 2;
+            }
+            "Position" => {
+                let v = props.get(i + 1).ok_or_else(|| {
+                    perr(
+                        line,
+                        col,
+                        "figure: Position needs a 4-vector [x y w h].".into(),
+                        "figure: Position به یک بردار ۴تایی [x y w h] نیاز دارد.".into(),
+                    )
+                })?;
+                let p = numeric_vec(v, "figure", line, col)?;
+                if p.len() != 4 || p.iter().any(|x| !x.is_finite()) {
+                    return Err(perr(
+                        line,
+                        col,
+                        "figure: Position must be [x y width height].".into(),
+                        "figure: Position باید [x y عرض ارتفاع] باشد.".into(),
+                    ));
+                }
+                i += 2;
+            }
+            other => {
                 return Err(perr(
                     line,
                     col,
-                    "figure: identifier must be an integer in 1..=64.".into(),
-                    "figure: شناسه باید عدد صحیح 1..=64 باشد.".into(),
+                    format!("figure: unknown property '{other}'."),
+                    format!("figure: ویژگی ناشناخته «{other}»."),
                 ));
             }
-            Some(n as u64)
         }
-        _ => {
+    }
+    let id = if has_id {
+        let n = scalar_of(&args[0], "figure", line, col)?;
+        if n.fract() != 0.0 || !(1.0..=64.0).contains(&n) {
             return Err(perr(
                 line,
                 col,
-                "figure: at most one argument expected (figure or figure(n)).".into(),
-                "figure: حداکثر یک آرگومان (figure یا figure(n)).".into(),
+                "figure: identifier must be an integer in 1..=64.".into(),
+                "figure: شناسه باید عدد صحیح 1..=64 باشد.".into(),
             ));
         }
+        Some(n as u64)
+    } else {
+        None
     };
     session::emit(PlotOp::ActivateFigure { id });
     Ok(())
