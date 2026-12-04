@@ -753,11 +753,58 @@ fn bi_polyval(args: &[Value], _n: usize) -> Result<Value, McError> {
     Ok(Value::Double(num::poly::polyval(&p, &x)?))
 }
 
-/// conv(u, v) — کانولوشن کامل.
+/// conv(u, v) — کانولوشن کامل؛ conv(u, v, 'same') = مرکزِ هم‌طول u (تسک ۶۰:
+/// shape پارتی متلب — crop وسطی از خروجی full).
 fn bi_conv(args: &[Value], _n: usize) -> Result<Value, McError> {
     let u = need_matrix(args, 0, "conv")?;
     let v = need_matrix(args, 1, "conv")?;
-    Ok(Value::Double(num::poly::conv(&u, &v)?))
+    let full = num::poly::conv(&u, &v)?;
+    if args.len() < 3 {
+        return Ok(Value::Double(full));
+    }
+    let shape = match &args[2] {
+        Value::Char(s) => s.as_str(),
+        _ => {
+            return Err(err(
+                "conv: third argument must be 'full' | 'same' | 'valid'.",
+                "conv: آرگومان سوم باید «full» یا «same» یا «valid» باشد.",
+            ))
+        }
+    };
+    let n = u.numel();
+    match shape {
+        "full" => Ok(Value::Double(full)),
+        "same" => {
+            // مرکز: شروع = (len(full) - n) / 2 (کانولوشن متقارن)
+            let fl = full.numel();
+            let start = fl.saturating_sub(n) / 2;
+            let mut out = Matrix::full(1, n, 0.0);
+            for k in 0..n {
+                out.set(0, k, full.get_linear(start + k));
+            }
+            Ok(Value::Double(out))
+        }
+        "valid" => {
+            // هم‌طولِ بخش کاملاً هم‌پوشان: len = n + m - 1 - 2*(m-1) = n - m + 1
+            let m = v.numel();
+            if n < m {
+                return Ok(Value::Double(Matrix::full(0, 0, 0.0)));
+            }
+            let fl = full.numel();
+            let start = m - 1;
+            let len = n - m + 1;
+            let mut out = Matrix::full(1, len, 0.0);
+            for k in 0..len {
+                out.set(0, k, full.get_linear(start + k));
+            }
+            let _ = fl;
+            Ok(Value::Double(out))
+        }
+        other => Err(err(
+            &format!("conv: unknown shape '{other}' (full | same | valid)."),
+            &format!("conv: شکل ناشناخته «{other}» (full | same | valid)."),
+        )),
+    }
 }
 
 /// compan(p) — ماتریس همبند (برای آموزش dispatch، سند ۰۴ §5.2).

@@ -2362,6 +2362,28 @@ fn matrix_assign(
         return Ok(());
     }
     if (rows.len(), cols.len()) != (v.rows(), v.cols()) {
+        // گسترش اسکالر متلب (تسک ۶۰): img(80:110, 70:115) = 120 — مقدار ۱×۱
+        // به کل بلوک هدف می‌ریزد؛ همین‌طور بردارِ هم‌طول در انتساب خطی
+        if v.numel() == 1 {
+            let fill = v.get(0, 0);
+            for &r in &rows {
+                for &c in &cols {
+                    m.set(r, c, fill);
+                }
+            }
+            return Ok(());
+        }
+        // بردار ستونی به شکل تخت هدف (متلب: v سطر/ستون در A(idx) = v)
+        if v.rows() == 1 && v.numel() == rows.len() * cols.len() {
+            let flat: Vec<f64> = (0..v.numel()).map(|k| v.get_linear(k)).collect();
+            for (k, &r) in rows.iter().enumerate() {
+                for (kk, &c) in cols.iter().enumerate() {
+                    let fi = k * cols.len() + kk;
+                    m.set(r, c, flat[fi]);
+                }
+            }
+            return Ok(());
+        }
         return Err(McError::new(
             ids::SIZE_MISMATCH,
             line,
