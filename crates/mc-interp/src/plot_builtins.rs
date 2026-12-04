@@ -303,6 +303,37 @@ struct TrailingStyle {
     stacked: bool,
 }
 
+/// کلیدهای Name,Value انتهایی که موتور مدل نمی‌کند (تسک ۶۰) — مقدارشان
+/// مصرف و نادیده می‌شود (انحراف مستند COMPATIBILITY §رسم).
+const TRAILING_NV_KEYS: [&str; 26] = [
+    "MarkerFaceColor",
+    "MarkerEdgeColor",
+    "MarkerFaceAlpha",
+    "FaceColor",
+    "EdgeColor",
+    "FaceAlpha",
+    "MarkerSize",
+    "Marker",
+    "LineStyle",
+    "DisplayName",
+    "CapSize",
+    "BaseValue",
+    "Alignment",
+    "Fill",
+    "FontWeight",
+    "FontSize",
+    "FontName",
+    "XData",
+    "YData",
+    "ZData",
+    "Width",
+    "Whisker",
+    "Jitter",
+    "SizeData",
+    "CData",
+    "FaceVertexCData",
+];
+
 /// استایل از آرگومان‌های انتهایی: LineSpec ('r--o') + name-valueهای
 /// LineWidth/Color/LineStyle/Marker + پرچم‌های 'stacked'/'filled'.
 fn style_from_trailing(
@@ -449,6 +480,21 @@ fn style_from_trailing(
                     }
                 }
                 other => {
+                    // کلیدهای Name,Value که موتور مدل نمی‌کند (تسک ۶۰): مقدار
+                    // مصرف و نادیده می‌شود (انحراف مستند COMPATIBILITY)
+                    if TRAILING_NV_KEYS.contains(&other) {
+                        i += 1;
+                        if args.get(i).is_none() {
+                            return Err(perr(
+                                line,
+                                col,
+                                format!("{name}: the trailing option needs a value."),
+                                format!("{name}: گزینهٔ انتهایی مقدار لازم دارد."),
+                            ));
+                        }
+                        i += 1;
+                        continue;
+                    }
                     let parts = linespec::parse(other).map_err(|e| {
                         perr(
                             line,
@@ -468,13 +514,18 @@ fn style_from_trailing(
                     style = linespec::merge_into(&style, parts);
                 }
             },
+            // مقدار غیر رشته‌ای در دنبالهٔ انتهایی: مقدارِNV قبلی است؛ رد شود
+            Value::Double(_) | Value::List(_) | Value::Struct(_) | Value::Sym(_) => {
+                i += 1;
+                continue;
+            }
             _ => {
                 return Err(perr(
                     line,
                     col,
                     format!("{name}: trailing arguments must be a style string or options."),
                     format!("{name}: آرگومان‌های انتهایی باید رشتهٔ استایل یا گزینه باشند."),
-                ));
+                ))
             }
         }
         i += 1;
@@ -1359,24 +1410,57 @@ fn bi_fplot(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
 }
 
 fn bi_subplot(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
-    if args.len() != 3 {
-        return Err(perr(
-            line,
-            col,
-            "subplot(m, n, p): exactly three arguments expected.".into(),
-            "subplot(m, n, p): دقیقاً سه آرگومان لازم است.".into(),
-        ));
-    }
-    let vals = [
-        scalar_of(&args[0], "subplot", line, col)?,
-        scalar_of(&args[1], "subplot", line, col)?,
-        scalar_of(&args[2], "subplot", line, col)?,
-    ];
-    let ints: Vec<u32> = vals
+    // شکل متلب: subplot(m, n, p) یا subplot(m, n, [p1 p2]) (ناحیهٔ ترکیبی)
+    // یا subplot([m n p]) تک-آرگومانی (تسک ۶۰).
+    let flat3 = |v: &Value| -> Option<Vec<f64>> {
+        match v {
+            Value::Double(m) if (1..=6).contains(&m.numel()) => {
+                Some((0..m.numel()).map(|k| m.get_linear(k)).collect())
+            }
+            _ => None,
+        }
+    };
+    let nums: Vec<f64> = match args.len() {
+        3 => {
+            let mut v = Vec::new();
+            // آرگومان سوم می‌تواند بردار [p1 p2] باشد
+            if let Some(ps) = flat3(&args[2]) {
+                v.push(scalar_of(&args[0], "subplot", line, col)?);
+                v.push(scalar_of(&args[1], "subplot", line, col)?);
+                v.extend(ps);
+            } else {
+                v.push(scalar_of(&args[0], "subplot", line, col)?);
+                v.push(scalar_of(&args[1], "subplot", line, col)?);
+                v.push(scalar_of(&args[2], "subplot", line, col)?);
+            }
+            v
+        }
+        1 => match flat3(&args[0]) {
+            Some(v) if v.len() >= 3 => v,
+            _ => {
+                return Err(perr(
+                    line,
+                    col,
+                    "subplot(m, n, p) / subplot([m n p]): arguments expected.".into(),
+                    "subplot(m, n, p) / subplot([m n p]): آرگومان لازم است.".into(),
+                ))
+            }
+        },
+        _ => {
+            return Err(perr(
+                line,
+                col,
+                "subplot(m, n, p): exactly three arguments expected.".into(),
+                "subplot(m, n, p): دقیقاً سه آرگومان لازم است.".into(),
+            ))
+        }
+    };
+    // صفت‌های شبکه از دو مقدار اول؛ ناحیهٔ p = اعضای سوم به بعد
+    let ints: Vec<u32> = nums
         .iter()
         .map(|v| (*v as u64).min(u32::MAX as u64) as u32)
         .collect();
-    if vals.iter().any(|v| v.fract() != 0.0 || *v < 1.0) {
+    if nums.iter().any(|v| v.fract() != 0.0 || *v < 1.0) {
         return Err(perr(
             line,
             col,
@@ -1384,7 +1468,7 @@ fn bi_subplot(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             "subplot: m و n و p باید اعداد صحیح مثبت باشند.".into(),
         ));
     }
-    let (m, n, p) = (ints[0], ints[1], ints[2]);
+    let (m, n) = (ints[0], ints[1]);
     if m > 16 || n > 16 {
         return Err(perr(
             line,
@@ -1393,6 +1477,9 @@ fn bi_subplot(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             "subplot: شبکهٔ بزرگ‌تر از 16x16 پشتیبانی نمی‌شود.".into(),
         ));
     }
+    // ناحیهٔ ترکیبی [p1 p2..]: انتخاب اولین عضو کافی است — رندرر P3-a ناحیهٔ
+    // واحد را می‌کشد (ترکیب واقعی سلول‌ها انحراف مستند COMPATIBILITY)
+    let p = ints.get(2).copied().unwrap_or(1);
     if p < 1 || p > m * n {
         return Err(perr(
             line,

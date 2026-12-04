@@ -443,16 +443,15 @@ fn bi_eye(args: &[Value], _n: usize) -> Result<Value, McError> {
     Ok(Value::Double(m))
 }
 
-/// یک یا دو بعد — `zeros(n)` مربع، `zeros(m,n)`.
+/// یک یا دو بعد — `zeros(n)` مربع، `zeros(m,n)`؛ متلب `zeros([m n])` و
+/// `zeros(size(A))` (خروجی size = بردار ابعاد) را هم می‌پذیرد (تسک ۶۰).
 fn dim2(args: &[Value], name: &str) -> Result<(usize, usize), McError> {
     match args.len() {
         1 => {
-            // zeros(n) مربع — یا zeros(size(x)) / zeros([m n]) بردار ابعاد
-            // zeros([m n]) / zeros(size(x)) — بردار ابعاد ۲تایی
-            if let Value::Double(m) = &args[0] {
-                let flat: Vec<f64> = (0..m.numel()).map(|k| m.get_linear(k)).collect();
-                if flat.len() == 2 && flat.iter().all(|v| v.fract() == 0.0 && *v >= 0.0) {
-                    return Ok((flat[0] as usize, flat[1] as usize));
+            // آرگومان ماتریسی/برداری ابعاد — [r c] یا size(A)
+            if let Some(Value::Double(m)) = args.first() {
+                if let Some(dims) = dims_of_vector(m) {
+                    return Ok(dims);
                 }
             }
             let n = need_int_scalar(args, 0)?;
@@ -464,6 +463,29 @@ fn dim2(args: &[Value], name: &str) -> Result<(usize, usize), McError> {
             Ok((r, c))
         }
         _ => Err(arity_err(name, "1 or 2", args.len())),
+    }
+}
+
+/// بردار ابعاد متلب `[r c]` (هر شکل سطر/ستون، ۱×N یا N×۱) → (r, c).
+/// مقادیر صحیح نامنفی؛ وگرنه None (پیش‌فرض اسکالر بماند).
+fn dims_of_vector(m: &Matrix) -> Option<(usize, usize)> {
+    if m.numel() < 1 || m.numel() > 4 {
+        return None;
+    }
+    let flat: Vec<f64> = (0..m.numel()).map(|k| m.get_linear(k)).collect();
+    let ints = flat.iter().all(|v| *v >= 0.0 && v.fract() == 0.0);
+    if !ints {
+        return None;
+    }
+    match flat.len() {
+        1 => Some((flat[0] as usize, flat[0] as usize)),
+        2 => Some((flat[0] as usize, flat[1] as usize)),
+        // ndgrid زوج‌ترتیبی: [r c p] → (r, c) برای سطح ۲بعدی؛ بعد سوم انحراف مستند
+        3 => Some((
+            flat[0] as usize,
+            flat[1] as usize * flat[2].max(1.0) as usize,
+        )),
+        _ => None,
     }
 }
 

@@ -578,6 +578,16 @@ fn uniform_like(args: &[Value], name: &str, draw: fn() -> f64) -> Result<Value, 
     let (rows, cols) = match args.len() {
         0 => (1usize, 1usize),
         1 => {
+            // randn(size(A)) / randn([m n]) — بردار ابعاد (تسک ۶۰)
+            if let Some(Value::Double(m)) = args.first() {
+                if let Some((r, c)) = dims_of_vector(m) {
+                    let mut out = Matrix::try_full(r, c, 0.0)?; // بودجهٔ حافظه — ابعاد از کاربر
+                    for idx in 0..out.numel() {
+                        out.set_linear(idx, draw());
+                    }
+                    return Ok(Value::Double(out));
+                }
+            }
             let n = need_scalar(args, 0, name)?;
             if n < 0.0 || n.fract() != 0.0 {
                 return Err(err(
@@ -611,6 +621,23 @@ fn uniform_like(args: &[Value], name: &str, draw: fn() -> f64) -> Result<Value, 
         out.set_linear(idx, draw());
     }
     Ok(Value::Double(out))
+}
+
+/// بردار ابعاد `[r c]` / size(A) — همان قرارداد registry::dims_of_vector
+/// (گسترش عمومی تسک ۶۰؛ این نسخه محلی تا ماژول‌ها مستقل بمانند).
+fn dims_of_vector(m: &Matrix) -> Option<(usize, usize)> {
+    if m.numel() < 1 || m.numel() > 4 {
+        return None;
+    }
+    let flat: Vec<f64> = (0..m.numel()).map(|k| m.get_linear(k)).collect();
+    if !flat.iter().all(|v| *v >= 0.0 && v.fract() == 0.0) {
+        return None;
+    }
+    match flat.len() {
+        1 => Some((flat[0] as usize, flat[0] as usize)),
+        2 => Some((flat[0] as usize, flat[1] as usize)),
+        _ => None,
+    }
 }
 
 /// randi(imax [, n | m, n]) یا randi([imin imax], ...) — صحیح شامل دو سر.
