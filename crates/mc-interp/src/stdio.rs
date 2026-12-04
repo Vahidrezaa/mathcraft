@@ -12,7 +12,7 @@
 //!   «honest error»). هیچ panic/unwrap در مسیر محصول (سند ۰۲ §9).
 
 use crate::format::{format_value_spec, DisplaySpec};
-use mc_core::{ids, McError, Value};
+use mc_core::{ids, Matrix, McError, Value};
 
 /// متن `disp` — دقیقاً یک آرگومان.
 pub fn disp_text(
@@ -39,6 +39,148 @@ pub fn disp_text(
 /// متن `fprintf` — رشتهٔ قالب + آرگومان‌ها؛ بدون افزودن سطر جدید (متلب).
 pub fn fprintf_text(args: &[Value], line: u32, col: u32) -> Result<String, McError> {
     sprintf_core("fprintf", args, line, col)
+}
+
+/// `input(prompt)` / `input(prompt, 's')` — ورودی تعاملی متلب (تسک ۶۰).
+///
+/// این محیط کنسول تعاملی ندارد، پس جواب‌ها از پیش در متغیر جلسهٔ
+/// `MC_INPUTS` صف می‌شوند — بردار عددی یا cell رشته‌ها — و هر فراخوانی
+/// «نخستین» عضو را مصرف می‌کند (صفِ کاهنده؛ تعریف دوبارهٔ MC_INPUTS صف را
+/// از نو می‌سازد). حالت عددی رشته را با قاعدهٔ str2double تبدیل می‌کند و
+/// حالت `'s'` عضو عددی را به متن تبدیل می‌کند. بدون صف → خطای صادقانهٔ
+/// راهنما (نه مقدار ساختگی — قرارداد سند ۰۲ §9).
+pub fn input_value(
+    args: &[Value],
+    env: &mut crate::env::Environment,
+    line: u32,
+    col: u32,
+) -> Result<Value, McError> {
+    if args.is_empty() || args.len() > 2 {
+        return Err(McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "input: needs a prompt string and optionally 's'.",
+            "input: رشتهٔ پرامپت و اختیاراً «s» لازم است.",
+        ));
+    }
+    if !matches!(&args[0], Value::Char(_)) {
+        return Err(McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "input: the prompt must be a char string like 'Capacity [h]: '.",
+            "input: پرامپت باید رشتهٔ کاراکتری مثل 'Capacity [h]: ' باشد.",
+        ));
+    }
+    let as_string = match args.get(1) {
+        None => false,
+        Some(Value::Char(s)) => s == "s",
+        Some(_) => {
+            return Err(McError::new(
+                ids::TYPE_ERROR,
+                line,
+                col,
+                "input: the second argument must be the flag 's'.",
+                "input: آرگومان دوم باید پرچم «s» باشد.",
+            ))
+        }
+    };
+    let no_queue = || {
+        McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "input() needs an interactive console, which this environment does not have. Provide the answers in advance in a variable named MC_INPUTS (numeric vector or cell of strings, consumed in order), e.g. MC_INPUTS = [240; 300; 360]; or MC_INPUTS = {'240', '1e3'}.",
+            "input() به کنسول تعاملی نیاز دارد که این محیط ندارد. پاسخ‌ها را از پیش در متغیری به نام MC_INPUTS بگذارید (بردار عددی یا cell رشته‌ها که به ترتیب مصرف می‌شوند)، مثلاً MC_INPUTS = [240; 300; 360]; یا MC_INPUTS = {'240', '1e3'}.",
+        )
+    };
+    let parse_num = |s: &str| -> f64 {
+        let t = s.trim();
+        if t.is_empty() {
+            f64::NAN
+        } else {
+            match t.to_ascii_lowercase().as_str() {
+                "inf" | "+inf" => f64::INFINITY,
+                "-inf" => f64::NEG_INFINITY,
+                "nan" => f64::NAN,
+                _ => t.parse::<f64>().unwrap_or(f64::NAN),
+            }
+        }
+    };
+    let exhausted = || {
+        McError::new(
+            ids::TYPE_ERROR,
+            line,
+            col,
+            "input: MC_INPUTS is empty — all answers were consumed. Add more entries or redefine MC_INPUTS.",
+            "input: MC_INPUTS خالی است — همهٔ پاسخ‌ها مصرف شده‌اند. عضو بیشتری بیفزایید یا MC_INPUTS را دوباره تعریف کنید.",
+        )
+    };
+    // صف هست ولی خالی شد → پیام «تمام شد» (نه راهنمای تعریف صف)
+    if let Some(q) = env.get("MC_INPUTS") {
+        let empty = match q {
+            Value::Double(m) => m.numel() == 0,
+            Value::List(items) => items.is_empty(),
+            _ => false,
+        };
+        if empty {
+            return Err(exhausted());
+        }
+    }
+    let queue = env.get("MC_INPUTS");
+    let (val, rest) = match queue {
+        Some(Value::Double(m)) if m.numel() > 0 => {
+            // بردار عددی: عضو اول مصرف، بقیه به‌صورت ستون باقی می‌ماند
+            let head = m.get_linear(0);
+            let data: Vec<f64> = (1..m.numel()).map(|k| m.get_linear(k)).collect();
+            let v = if as_string {
+                Value::Char(gen_text(head, None, false))
+            } else {
+                Value::Double(Matrix::scalar(head))
+            };
+            (v, Value::Double(Matrix::from_columns(data.len(), 1, data)))
+        }
+        Some(Value::List(items)) if !items.is_empty() => {
+            let v = match &items[0] {
+                Value::Char(s) if !as_string => Value::Double(Matrix::scalar(parse_num(s))),
+                Value::Char(s) => Value::Char(s.clone()),
+                Value::Double(m) if m.is_scalar() => {
+                    let head = m.get(0, 0);
+                    if as_string {
+                        Value::Char(gen_text(head, None, false))
+                    } else {
+                        Value::Double(Matrix::scalar(head))
+                    }
+                }
+                other => {
+                    return Err(McError::new(
+                        ids::TYPE_ERROR,
+                        line,
+                        col,
+                        format!(
+                            "input: MC_INPUTS entries must be char strings or numeric scalars, got {}.",
+                            other.class_name()
+                        ),
+                        format!(
+                            "input: اعضای MC_INPUTS باید رشتهٔ char یا اسکالر عددی باشند؛ {} دریافت شد.",
+                            other.class_name()
+                        ),
+                    ))
+                }
+            };
+            let rest_items = items[1..].to_vec();
+            let rest = if rest_items.is_empty() {
+                Value::Double(Matrix::full(0, 0, 0.0))
+            } else {
+                Value::List(rest_items)
+            };
+            (v, rest)
+        }
+        _ => return Err(no_queue()),
+    };
+    env.set("MC_INPUTS", rest);
+    Ok(val)
 }
 
 /// یک عنصر مصرف‌شوندهٔ قالب — عدد یا رشته.

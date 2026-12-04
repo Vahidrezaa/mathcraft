@@ -136,6 +136,14 @@ static REGISTRY: &[(&str, Builtin)] = &[
     // ---- نمایش/متنی و ثابت‌ها (ROADMAP 2.4 — آیتم ۸ ممیزی) ----
     ("class", bi_class),
     ("num2str", bi_num2str),
+    ("mat2str", bi_mat2str),
+    ("strjoin", bi_strjoin),
+    ("cell", bi_cell),
+    ("logical", bi_logical),
+    ("islogical", bi_islogical),
+    ("xor", bi_xor),
+    ("lines", bi_lines),
+    ("gray", bi_gray),
     // ---- char/رشته (ROADMAP 2.8 — بند ۶/۱۲ ممیزی خارجی) ----
     ("char", bi_char),
     ("double", bi_double),
@@ -1820,6 +1828,8 @@ fn bi_str2double(args: &[Value], _n: usize) -> Result<Value, McError> {
     Ok(scalar_val(v))
 }
 
+/// `mat2str(A)` / `mat2str(A, n)` — متن قابل-eval متلب: «[1 2; 3 4]» با n رقم
+/// معنادار (تسک ۶۰). مختلطِ کاملاً حقیقی هم پذیرفته.
 fn bi_num2str(args: &[Value], _n: usize) -> Result<Value, McError> {
     if args.len() != 1 {
         return Err(arity_err("num2str", "1", args.len()));
@@ -1875,6 +1885,239 @@ fn bi_num2str(args: &[Value], _n: usize) -> Result<Value, McError> {
             "num2str: ساختار شکل متنی عددی ندارد؛ ابتدا فیلد را با s.f بیرون بکشید.",
         )),
     }
+}
+
+/// سقف انواع صحیح متلب — مقدار به‌صورت double برمی‌گردد (موتور هنوز نوع
+/// صحیح ندارد — انحراف مستند COMPATIBILITY §4.8؛ نمایش رقمی یکسان است).
+fn bi_mat2str(args: &[Value], _n: usize) -> Result<Value, McError> {
+    if args.is_empty() || args.len() > 2 {
+        return Err(arity_err("mat2str", "1 or 2", args.len()));
+    }
+    let digits = match args.get(1) {
+        None => 15usize,
+        Some(Value::Double(d)) if d.is_scalar() => {
+            let k = d.get(0, 0);
+            if k < 2.0 || k > 16.0 || k.fract() != 0.0 {
+                return Err(McError::new(
+                    ids::TYPE_ERROR,
+                    0,
+                    0,
+                    "mat2str: precision must be an integer in 2..16.",
+                    "mat2str: دقت باید صحیح بین ۲ تا ۱۶ باشد.",
+                ));
+            }
+            k as usize
+        }
+        Some(_) => return Err(arity_err("mat2str", "scalar precision", args.len())),
+    };
+    let m = need_matrix(args, 0)?;
+    let elem = |x: f64| -> String {
+        // قالب %.{n}g با حذف صفرهای انتهایی (رفتار mat2str متلب)
+        if x.is_nan() {
+            "NaN".to_owned()
+        } else if x.is_infinite() {
+            if x > 0.0 {
+                "Inf".to_owned()
+            } else {
+                "-Inf".to_owned()
+            }
+        } else if x == 0.0 {
+            // log10(0) ناهم‌متناهی است — صفر صریحاً (وگرنه i32 سرریز می‌کند)
+            "0".to_owned()
+        } else {
+            let t = format!("{x:.d$e}", d = digits - 1);
+            let t = format!("{x:.d$e}", d = digits - 1);
+            // بازنویسی نماد علمی به شکل قابل-eval: 1.2345e+04 → 1.2345e+04 متلب
+            let v: f64 = t.parse().unwrap_or(x);
+            // توانِ log10 برای اعداد بسیار بزرگ/کوچک clamp می‌شود (بدون سرریز)؛
+            // بیرون بازهٔ ثابت → همان فرم علمی (رفتار mat2str)
+            let e10 = x.abs().log10().floor();
+            if e10 < -4.0 || e10 >= digits as f64 {
+                return t;
+            }
+            let dec = (digits as i32 - 1).saturating_sub(e10 as i32).max(0) as usize;
+            let s = format!("{v:.dec$}");
+            s.trim_end_matches('0').trim_end_matches('.').to_owned()
+        }
+    };
+    let body = if m.numel() == 0 {
+        String::new()
+    } else if m.is_scalar() {
+        elem(m.get(0, 0))
+    } else {
+        let mut rows_txt: Vec<String> = Vec::with_capacity(m.rows());
+        for r in 0..m.rows() {
+            let cells: Vec<String> = (0..m.cols()).map(|c| elem(m.get(r, c))).collect();
+            rows_txt.push(cells.join(" "));
+        }
+        rows_txt.join("; ")
+    };
+    let text = if m.is_scalar() {
+        body
+    } else {
+        format!("[{body}]")
+    };
+    Ok(Value::Char(text))
+}
+
+/// `strjoin(C, delim)` — چسباندن cell رشته‌ها (تسک ۶۰)؛ پیش‌فرض فاصله.
+fn bi_strjoin(args: &[Value], _n: usize) -> Result<Value, McError> {
+    if args.is_empty() || args.len() > 2 {
+        return Err(arity_err("strjoin", "1 or 2", args.len()));
+    }
+    let delim = match args.get(1) {
+        None => " ".to_owned(),
+        Some(Value::Char(s)) => s.clone(),
+        Some(_) => return Err(arity_err("strjoin", "char delimiter", args.len())),
+    };
+    match &args[0] {
+        Value::List(items) => {
+            let mut parts = Vec::with_capacity(items.len());
+            for it in items {
+                match it {
+                    Value::Char(s) => parts.push(s.clone()),
+                    Value::Double(m) if m.is_scalar() => {
+                        parts.push(crate::format::format_num2str_elem(m.get(0, 0)))
+                    }
+                    other => {
+                        return Err(McError::new(
+                            ids::TYPE_ERROR,
+                            0,
+                            0,
+                            format!(
+                                "strjoin: cell entries must be char strings, got {}.",
+                                other.class_name()
+                            ),
+                            format!(
+                                "strjoin: اعضای cell باید رشتهٔ char باشند؛ {} دریافت شد.",
+                                other.class_name()
+                            ),
+                        ))
+                    }
+                }
+            }
+            Ok(Value::Char(parts.join(&delim)))
+        }
+        Value::Char(s) => Ok(Value::Char(s.clone())),
+        other => Err(McError::new(
+            ids::TYPE_ERROR,
+            0,
+            0,
+            format!(
+                "strjoin: a cell array of strings is expected, got {}.",
+                other.class_name()
+            ),
+            format!(
+                "strjoin: cell رشته‌ای لازم است؛ {} دریافت شد.",
+                other.class_name()
+            ),
+        )),
+    }
+}
+
+/// `cell(n)` / `cell(n, m)` / `cell([n m])` — آرایهٔ سلولی خالی n×m (تسک ۶۰؛
+/// الگوی رشد `leg{end+1} = v` بر همین شکل سوار است).
+fn bi_cell(args: &[Value], _n: usize) -> Result<Value, McError> {
+    let (r, c) = dim2(args, "cell")?;
+    mc_core::budget::check_elements(r, c)?;
+    let items = vec![Value::Double(Matrix::full(0, 0, 0.0)); r * c];
+    Ok(Value::List(items))
+}
+
+/// `logical(x)` — تبدیل به کلاس logical (تسک ۶۰): غیرصفر = true.
+fn bi_logical(args: &[Value], _n: usize) -> Result<Value, McError> {
+    let m = need_matrix(args, 0)?;
+    let mut out = Matrix::full(m.rows(), m.cols(), 0.0);
+    for k in 0..m.numel() {
+        let x = m.get_linear(k);
+        out.set_linear(k, (x != 0.0 && !x.is_nan()) as i32 as f64);
+    }
+    Ok(Value::Double(out.as_logical()))
+}
+
+/// `islogical(x)` — true برای کلاس logical.
+fn bi_islogical(args: &[Value], _n: usize) -> Result<Value, McError> {
+    let is = matches!(args.first(), Some(Value::Double(m)) if m.is_logical());
+    Ok(scalar_val(is as i32 as f64).as_logical())
+}
+
+/// `xor(A, B)` — عنصری «یکی و فقط یکی» با بروزکست (تسک ۶۰).
+fn bi_xor(args: &[Value], _n: usize) -> Result<Value, McError> {
+    let a = need_matrix(args, 0)?;
+    let b = need_matrix(args, 1)?;
+    broadcast2(&a, &b, "xor", |x, y| {
+        ((x != 0.0 && !x.is_nan()) != (y != 0.0 && !y.is_nan())) as i32 as f64
+    })
+    .map(|m| Value::Double(m.as_logical()))
+}
+
+/// `gray(n)` — نقشهٔ رنگ خاکستری n×3 (تسک ۶۰؛ کاربرد: colormap('gray') یا
+/// فرم ماتریسی). پیش‌فرض n = ۶۴ مثل متلب.
+fn bi_gray(args: &[Value], _n: usize) -> Result<Value, McError> {
+    let n = match args.first() {
+        None => 64usize,
+        Some(Value::Double(m)) if m.is_scalar() => {
+            let k = m.get(0, 0);
+            if k < 1.0 || k > 256.0 || k.fract() != 0.0 {
+                return Err(McError::new(
+                    ids::TYPE_ERROR,
+                    0,
+                    0,
+                    "gray: n must be an integer in 1..256.",
+                    "gray: n باید صحیح بین ۱ تا ۲۵۶ باشد.",
+                ));
+            }
+            k as usize
+        }
+        Some(_) => return Err(arity_err("gray", "1", args.len())),
+    };
+    let mut out = Matrix::try_full(n, 3, 0.0)?;
+    for r in 0..n {
+        let v = r as f64 / (n.saturating_sub(1).max(1) as f64);
+        out.set(r, 0, v);
+        out.set(r, 1, v);
+        out.set(r, 2, v);
+    }
+    Ok(Value::Double(out))
+}
+
+/// `lines(n)` — نقشهٔ رنگ ترتیب پیش‌فرض متلب (۷ رنگ R2014b+، تکرارشونده)؛
+/// خروجی n×3 (تسک ۶۰ — کاربرد: `colors = lines(3)` در گروه‌بندی داده).
+fn bi_lines(args: &[Value], _n: usize) -> Result<Value, McError> {
+    const COLORS: [[f64; 3]; 7] = [
+        [0.0, 0.447_0, 0.741_0],
+        [0.850_0, 0.325_0, 0.098_0],
+        [0.929_0, 0.694_0, 0.125_0],
+        [0.494_0, 0.184_0, 0.556_0],
+        [0.466_0, 0.674_0, 0.188_0],
+        [0.301_0, 0.745_0, 0.933_0],
+        [0.635_0, 0.078_0, 0.184_0],
+    ];
+    let n = match args.first() {
+        None => 7usize,
+        Some(Value::Double(m)) if m.is_scalar() => {
+            let k = m.get(0, 0);
+            if k < 0.0 || k.fract() != 0.0 {
+                return Err(McError::new(
+                    ids::TYPE_ERROR,
+                    0,
+                    0,
+                    "lines: n must be a non-negative integer.",
+                    "lines: n باید صحیح نامنفی باشد.",
+                ));
+            }
+            k as usize
+        }
+        Some(_) => return Err(arity_err("lines", "1", args.len())),
+    };
+    let mut out = Matrix::try_full(n, 3, 0.0)?;
+    for r in 0..n {
+        let c = COLORS[r % 7];
+        out.set(r, 0, c[0]);
+        out.set(r, 1, c[1]);
+        out.set(r, 2, c[2]);
+    }
+    Ok(Value::Double(out))
 }
 
 /// سقف انواع صحیح متلب — مقدار به‌صورت double برمی‌گردد (موتور هنوز نوع

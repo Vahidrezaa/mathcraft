@@ -2237,6 +2237,7 @@ fn bi_legend(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             if let Value::List(vs) = &args[0] {
                 for v in vs {
                     entries.push(char_of(v, "legend", line, col)?);
+
                 }
                 i += 1;
                 continue;
@@ -2340,6 +2341,7 @@ fn bi_legend(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
                 entries.push(s);
                 i += 1;
             }
+
         }
     }
     session::emit(PlotOp::Legend {

@@ -770,6 +770,34 @@ fn exec_stmt_inner(
                     return Ok((Flow::Normal, vec![CLEAR_CONSOLE_MARK.to_owned()]));
                 }
             }
+            // `input(prompt[,'s'])` — ورودی تعاملی صف‌شده (تسک ۶۰): پاسخ‌ها
+            // از پیش در متغیر جلسهٔ MC_INPUTS (بردار عددی یا cell رشته‌ها)؛
+            // هر فراخوانی نخستین عضو را مصرف می‌کند. متغیر/تابع کاربر هم‌نام
+            // تقدم دارد (الگوی clc/rng). نتیجه ans می‌شود و بدون ؛ نمایش.
+            if let Expr::Call {
+                name,
+                args,
+                line,
+                col,
+                ..
+            } = expr
+            {
+                if name == "input" && env.get(name).is_none() && env.lookup_item(name).is_none() {
+                    let vals: Vec<Value> = args
+                        .iter()
+                        .map(|a| eval_expr(a, env, depth))
+                        .collect::<Result<_, _>>()?;
+                    let v = crate::stdio::input_value(&vals, env, *line, *col)
+                        .map_err(|e| with_pos(e, *line, *col))?;
+                    env.set("ans", v.clone());
+                    if !*suppress {
+                        let spec = env.display;
+                        let text = crate::format::format_ans_spec(&v, &spec);
+                        return Ok((Flow::Normal, vec![text]));
+                    }
+                    return Ok((Flow::Normal, Vec::new()));
+                }
+            }
             // `rng` برهنه — بدون خروجی اثری ندارد (وضعیت گرفته و دور ریخته می‌شود)
             if let Expr::Var { name, .. } = expr {
                 if name == "rng" && env.get(name).is_none() && env.lookup_item(name).is_none() {
