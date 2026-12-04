@@ -260,9 +260,7 @@ impl Parser {
                     break;
                 }
                 // `~` در فهرست خروجی تابع: `function [a, ~] = f(x)` — خروجیِ اختیاری
-                if self.at(&Tok::Not)
-                    && matches!(self.peek_at(1).tok, Tok::Comma | Tok::RBracket)
-                {
+                if self.at(&Tok::Not) && matches!(self.peek_at(1).tok, Tok::Comma | Tok::RBracket) {
                     self.bump();
                     outputs.push(IGNORE_OUT.to_owned());
                 } else {
@@ -437,15 +435,17 @@ impl Parser {
                     subs,
                     line,
                     col,
-                } if matches!(&*base, Expr::Var { .. }) && subs.len() == 1 => AssignTarget::BraceIndexed {
-                    name: match &*base {
-                        Expr::Var { name, .. } => name.clone(),
-                        _ => unreachable!("brace arm only fires on Var base"),
-                    },
-                    subs,
-                    line,
-                    col,
-                },
+                } if matches!(&*base, Expr::Var { .. }) && subs.len() == 1 => {
+                    AssignTarget::BraceIndexed {
+                        name: match &*base {
+                            Expr::Var { name, .. } => name.clone(),
+                            _ => unreachable!("brace arm only fires on Var base"),
+                        },
+                        subs,
+                        line,
+                        col,
+                    }
+                }
                 _ => {
                     return Err(self.err(
                         &start,
@@ -1321,21 +1321,19 @@ impl Parser {
             // ادامهٔ سطح-بالای عبارت را با این یگانی به‌عنوان شروع ادامه بده
             return self.finish_matrix_element(expr);
         }
-            // `~` جای‌نگهدار خروجی نادیده‌گرفته‌شده — `[m, ~] = max(x)` (متلب R2009b+)؛
-            // فقط وقتی بلافاصله `,`/`]` بعدش بیاید (وگرنه `~` یگانی روی عملوند است)
-            if self.at(&Tok::Not)
-                && matches!(self.peek_at(1).tok, Tok::Comma | Tok::RBracket)
-            {
-                let t = self.bump();
-                return Ok(Expr::Var {
-                    name: IGNORE_OUT.to_owned(),
-                    line: t.line,
-                    col: t.col,
-                });
-            }
-            let e = self.parse_expr()?;
-            self.finish_matrix_element(e)
+        // `~` جای‌نگهدار خروجی نادیده‌گرفته‌شده — `[m, ~] = max(x)` (متلب R2009b+)؛
+        // فقط وقتی بلافاصله `,`/`]` بعدش بیاید (وگرنه `~` یگانی روی عملوند است)
+        if self.at(&Tok::Not) && matches!(self.peek_at(1).tok, Tok::Comma | Tok::RBracket) {
+            let t = self.bump();
+            return Ok(Expr::Var {
+                name: IGNORE_OUT.to_owned(),
+                line: t.line,
+                col: t.col,
+            });
         }
+        let e = self.parse_expr()?;
+        self.finish_matrix_element(e)
+    }
 
     /// بعد از یگانیِ ماتریسی، ادامهٔ عبارت (مثلاً `[1 -2 +3]`).
     fn parse_matrix_element_signless(&mut self) -> Result<Expr, McError> {

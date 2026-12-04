@@ -853,7 +853,12 @@ mod tests {
         );
         assert_eq!(
             toks("a | b"),
-            vec![Tok::Ident("a".into()), Tok::Pipe, Tok::Ident("b".into()), Tok::Eof]
+            vec![
+                Tok::Ident("a".into()),
+                Tok::Pipe,
+                Tok::Ident("b".into()),
+                Tok::Eof
+            ]
         );
         let toks = tokenize("x && y || z").unwrap_or_else(|e| panic!("{e:?}"));
         assert!(toks.iter().any(|t| matches!(t.tok, Tok::AndAnd)));

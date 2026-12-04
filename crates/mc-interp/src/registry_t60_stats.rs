@@ -24,7 +24,10 @@ pub fn lookup(name: &str) -> Option<Builtin> {
 
 /// یافتن builtin چندخروجی این ماژول.
 pub fn lookup_multi(name: &str) -> Option<MultiBuiltin> {
-    T60_STATS_MULTI.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)
+    T60_STATS_MULTI
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, f)| *f)
 }
 
 static T60_STATS: &[(&str, Builtin)] = &[
@@ -37,9 +40,21 @@ static T60_STATS: &[(&str, Builtin)] = &[
     ("range", |a, _| spread(a, "range", 0)),
     ("mad", |a, _| spread(a, "mad", 1)),
     ("zscore", bi_zscore),
-    ("normpdf", |a, _| dist_map(a, "normpdf", 1, |v| norm_pdf(v[0], arg(v, 1, 0.0), arg(v, 2, 1.0)))),
-    ("normcdf", |a, _| dist_map(a, "normcdf", 1, |v| norm_cdf_arg(v[0], arg(v, 1, 0.0), arg(v, 2, 1.0)))),
-    ("norminv", |a, _| dist_map(a, "norminv", 1, |v| norm_inv_arg(v[0], arg(v, 1, 0.0), arg(v, 2, 1.0)))),
+    ("normpdf", |a, _| {
+        dist_map(a, "normpdf", 1, |v| {
+            norm_pdf(v[0], arg(v, 1, 0.0), arg(v, 2, 1.0))
+        })
+    }),
+    ("normcdf", |a, _| {
+        dist_map(a, "normcdf", 1, |v| {
+            norm_cdf_arg(v[0], arg(v, 1, 0.0), arg(v, 2, 1.0))
+        })
+    }),
+    ("norminv", |a, _| {
+        dist_map(a, "norminv", 1, |v| {
+            norm_inv_arg(v[0], arg(v, 1, 0.0), arg(v, 2, 1.0))
+        })
+    }),
     ("tpdf", |a, _| dist_map(a, "tpdf", 2, |v| t_pdf(v[0], v[1]))),
     ("tcdf", |a, _| dist_map(a, "tcdf", 2, |v| t_cdf(v[0], v[1]))),
     ("tinv", |a, _| dist_map(a, "tinv", 2, |v| t_inv(v[0], v[1]))),
@@ -73,7 +88,10 @@ fn too_many_outputs(name: &str, max: usize) -> McError {
 /// اولین خروجی یک چندخروجی (مسیر تک‌خروجی: `x = linprog(...)`).
 fn first_of(r: Result<Vec<Value>, McError>) -> Result<Value, McError> {
     let outs = r?;
-    Ok(outs.into_iter().next().unwrap_or(Value::Double(Matrix::full(0, 0, 0.0))))
+    Ok(outs
+        .into_iter()
+        .next()
+        .unwrap_or(Value::Double(Matrix::full(0, 0, 0.0))))
 }
 
 fn flat(m: &Matrix) -> Vec<f64> {
@@ -124,7 +142,11 @@ fn reduce_from_dim(d: f64, name: &str) -> Result<Reduce, McError> {
     match d {
         1.0 => Ok(Reduce::Cols),
         2.0 => Ok(Reduce::Rows),
-        _ => Err(bad_arg(name, "dim must be 1, 2 or 'all'.", "dim باید ۱، ۲ یا «all» باشد.")),
+        _ => Err(bad_arg(
+            name,
+            "dim must be 1, 2 or 'all'.",
+            "dim باید ۱، ۲ یا «all» باشد.",
+        )),
     }
 }
 
@@ -147,7 +169,11 @@ fn reduce_all(m: &Matrix, red: Reduce, f: impl Fn(&[f64]) -> f64) -> Result<Valu
     let (r, c) = if cols { (1, m.cols()) } else { (m.rows(), 1) };
     let mut out = Matrix::try_full(r, c, 0.0)?;
     for k in 0..r * c {
-        let v: Vec<f64> = if cols { column(m, k) } else { (0..m.cols()).map(|j| m.get(k, j)).collect() };
+        let v: Vec<f64> = if cols {
+            column(m, k)
+        } else {
+            (0..m.cols()).map(|j| m.get(k, j)).collect()
+        };
         out.set_linear(k, f(&v));
     }
     Ok(Value::Double(out))
@@ -163,7 +189,11 @@ fn quantile_sorted(v: &[f64], p: f64) -> f64 {
     }
     let h = (n as f64 - 1.0) * p;
     let lo = h.floor();
-    let k = if lo < n as f64 - 1.0 { lo as usize } else { n - 1 };
+    let k = if lo < n as f64 - 1.0 {
+        lo as usize
+    } else {
+        n - 1
+    };
     let hi = (k + 1).min(n - 1);
     v[k] + (h - lo) * (v[hi] - v[k])
 }
@@ -234,19 +264,24 @@ fn prctile_impl(args: &[Value], name: &str, scale: f64) -> Result<Value, McError
     };
     if red == Reduce::All || (is_vector(&xm) && args.len() < 3) {
         // هم‌شکل p
-        return Ok(Value::Double(Matrix::try_full(pr, pc, 0.0).map(|mut m| {
-            for (k, v) in quantiles_of(&flat(&xm), &probs).into_iter().enumerate() {
-                m.set_linear(k, v);
-            }
-            m
-        })?));
+        return Ok(Value::Double(Matrix::try_full(pr, pc, 0.0).map(
+            |mut m| {
+                for (k, v) in quantiles_of(&flat(&xm), &probs).into_iter().enumerate() {
+                    m.set_linear(k, v);
+                }
+                m
+            },
+        )?));
     }
     let np = probs.len();
     Ok(Value::Double(match red {
         Reduce::Cols => {
             let mut out = Matrix::try_full(np, xm.cols(), 0.0)?;
             for c in 0..xm.cols() {
-                for (k, v) in quantiles_of(&column(&xm, c), &probs).into_iter().enumerate() {
+                for (k, v) in quantiles_of(&column(&xm, c), &probs)
+                    .into_iter()
+                    .enumerate()
+                {
                     out.set(k, c, v);
                 }
             }
@@ -302,7 +337,11 @@ fn moment_stat(args: &[Value], name: &str, kurt: bool) -> Result<Value, McError>
                 let v = need_scalar(args, i, name)?;
                 if i == 1 {
                     if v != 0.0 && v != 1.0 {
-                        return Err(bad_arg(name, "flag must be 0 or 1.", "flag باید ۰ یا ۱ باشد."));
+                        return Err(bad_arg(
+                            name,
+                            "flag must be 0 or 1.",
+                            "flag باید ۰ یا ۱ باشد.",
+                        ));
                     }
                     flag1 = v == 1.0;
                 } else {
@@ -431,7 +470,11 @@ fn spread(args: &[Value], name: &str, kind: u8) -> Result<Value, McError> {
                 let v = need_scalar(args, i, name)?;
                 if i == 1 && kind == 1 {
                     if v != 0.0 && v != 1.0 {
-                        return Err(bad_arg(name, "flag must be 0 or 1.", "flag باید ۰ یا ۱ باشد."));
+                        return Err(bad_arg(
+                            name,
+                            "flag must be 0 or 1.",
+                            "flag باید ۰ یا ۱ باشد.",
+                        ));
                     }
                     median = v == 1.0;
                 } else {
@@ -441,7 +484,11 @@ fn spread(args: &[Value], name: &str, kind: u8) -> Result<Value, McError> {
         }
     }
     if args.len() > 2 {
-        return Err(bad_arg(name, "at most two arguments are supported.", "حداکثر دو آرگومان پشتیبانی می‌شود."));
+        return Err(bad_arg(
+            name,
+            "at most two arguments are supported.",
+            "حداکثر دو آرگومان پشتیبانی می‌شود.",
+        ));
     }
     reduce_all(&m, red, |v| {
         let fin = sorted_finite(v);
@@ -451,7 +498,11 @@ fn spread(args: &[Value], name: &str, kind: u8) -> Result<Value, McError> {
         if kind == 0 {
             fin[fin.len() - 1] - fin[0]
         } else {
-            let c = if median { quantile_sorted(&fin, 0.5) } else { mean_of(&fin) };
+            let c = if median {
+                quantile_sorted(&fin, 0.5)
+            } else {
+                mean_of(&fin)
+            };
             fin.iter().map(|x| (x - c).abs()).sum::<f64>() / fin.len() as f64
         }
     })
@@ -489,9 +540,13 @@ fn bi_zscore(args: &[Value], _n: usize) -> Result<Value, McError> {
     let groups: Vec<Vec<usize>> = if red == Reduce::All {
         vec![(0..m.numel()).collect()]
     } else if cols {
-        (0..m.cols()).map(|c| (0..nr).map(move |r| r + c * nr).collect()).collect()
+        (0..m.cols())
+            .map(|c| (0..nr).map(move |r| r + c * nr).collect())
+            .collect()
     } else {
-        (0..m.rows()).map(|r| (0..m.cols()).map(move |c| r + c * nr).collect()).collect()
+        (0..m.rows())
+            .map(|r| (0..m.cols()).map(move |c| r + c * nr).collect())
+            .collect()
     };
     for idx in groups {
         let v: Vec<f64> = idx.iter().map(|&k| m.get_linear(k)).collect();
@@ -510,7 +565,13 @@ fn zscore_col(v: &[f64], omit: bool, n1: bool) -> Vec<f64> {
     let var = fin.iter().map(|x| (x - mu).powi(2)).sum::<f64>() / denom;
     let s = var.sqrt();
     v.iter()
-        .map(|x| if x.is_nan() && !omit { f64::NAN } else { (x - mu) / s })
+        .map(|x| {
+            if x.is_nan() && !omit {
+                f64::NAN
+            } else {
+                (x - mu) / s
+            }
+        })
         .collect()
 }
 
@@ -540,7 +601,10 @@ fn dist_map(
             shape = (m.rows(), m.cols());
         }
     }
-    if mats.iter().any(|m| !m.is_scalar() && (m.rows(), m.cols()) != shape) {
+    if mats
+        .iter()
+        .any(|m| !m.is_scalar() && (m.rows(), m.cols()) != shape)
+    {
         return Err(bad_arg(
             name,
             "arguments must be scalars or arrays of the same size.",
@@ -549,7 +613,16 @@ fn dist_map(
     }
     let mut out = Matrix::try_full(shape.0, shape.1, 0.0)?;
     for k in 0..shape.0 * shape.1 {
-        let vals: Vec<f64> = mats.iter().map(|m| if m.is_scalar() { m.get(0, 0) } else { m.get_linear(k) }).collect();
+        let vals: Vec<f64> = mats
+            .iter()
+            .map(|m| {
+                if m.is_scalar() {
+                    m.get(0, 0)
+                } else {
+                    m.get_linear(k)
+                }
+            })
+            .collect();
         out.set_linear(k, f(&vals));
     }
     Ok(Value::Double(out))
@@ -748,9 +821,10 @@ fn t_pdf(x: f64, nu: f64) -> f64 {
         return 0.0;
     }
     let t1 = (nu + 1.0) / 2.0;
-    ((lgamma(t1) - lgamma(nu / 2.0)) - 0.5 * (nu * std::f64::consts::PI).ln()
+    ((lgamma(t1) - lgamma(nu / 2.0))
+        - 0.5 * (nu * std::f64::consts::PI).ln()
         - t1 * (1.0 + x * x / nu).ln())
-        .exp()
+    .exp()
 }
 
 /// جرم دم بالا: P(T > |t|) = ½·I_{ν/(ν+t²)}(ν/2, ½).
@@ -819,7 +893,11 @@ fn t_inv(p: f64, nu: f64) -> f64 {
         } else {
             lo = x;
         }
-        let mut nxt = if tl > 0.0 && pdf > 0.0 { x + f * tl / pdf } else { f64::NAN };
+        let mut nxt = if tl > 0.0 && pdf > 0.0 {
+            x + f * tl / pdf
+        } else {
+            f64::NAN
+        };
         // گام همگرا (nxt == x == لبهٔ بازه) هم مجاز — با شرط اکید، گام صفرِ
         // نیوتن رد می‌شد و نقطهٔ میانی دوگانیِ ۳e-۸ دور از ریشه برمی‌گشت
         if !(nxt >= lo && nxt <= hi) {
@@ -891,29 +969,35 @@ fn ttest_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> 
         let key = need_char(args, i, NAME)?;
         match key.as_str() {
             "Alpha" => alpha = need_scalar(args, i + 1, NAME)?,
-            "Tail" => match need_char(args, i + 1, NAME)?.as_str() {
-                "both" => {}
-                "left" => left = true,
-                "right" => right = true,
-                other => {
-                    return Err(unsupported(
+            "Tail" => {
+                match need_char(args, i + 1, NAME)?.as_str() {
+                    "both" => {}
+                    "left" => left = true,
+                    "right" => right = true,
+                    other => return Err(unsupported(
                         format!("ttest: Tail must be 'both', 'left' or 'right', got '{other}'."),
-                        format!("ttest: Tail باید «both»، «left» یا «right» باشد؛ «{other}» دریافت شد."),
-                    ))
+                        format!(
+                            "ttest: Tail باید «both»، «left» یا «right» باشد؛ «{other}» دریافت شد."
+                        ),
+                    )),
                 }
-            },
-            "Dim" => {}
-            other => {
-                return Err(unsupported(
-                    format!("ttest: the option '{other}' is not supported (use 'Alpha' or 'Tail')."),
-                    format!("ttest: گزینهٔ «{other}» پشتیبانی نمی‌شود (از «Alpha» یا «Tail» استفاده کنید)."),
-                ))
             }
+            "Dim" => {}
+            other => return Err(unsupported(
+                format!("ttest: the option '{other}' is not supported (use 'Alpha' or 'Tail')."),
+                format!(
+                    "ttest: گزینهٔ «{other}» پشتیبانی نمی‌شود (از «Alpha» یا «Tail» استفاده کنید)."
+                ),
+            )),
         }
         i += 2;
     }
     if alpha.is_nan() || alpha <= 0.0 || alpha >= 1.0 {
-        return Err(bad_arg(NAME, "Alpha must be between 0 and 1.", "Alpha باید بین ۰ و ۱ باشد."));
+        return Err(bad_arg(
+            NAME,
+            "Alpha must be between 0 and 1.",
+            "Alpha باید بین ۰ و ۱ باشد.",
+        ));
     }
     // مشاهدات NaN حذف می‌شوند (رفتار متلب)
     let d: Vec<f64> = d.into_iter().filter(|v| !v.is_nan()).collect();
@@ -928,10 +1012,18 @@ fn ttest_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> 
     let df = nf - 1.0;
     // مرکز فاصلهٔ اطمینان: متلب CI را روی میانگینِ نمونه می‌بندد نه روی
     // x̄ − m (برای جفت‌شده روی میانگین تفاوت‌ها) — آمارهٔ t روی d می‌ماند
-    let center = if n == xs.len() && d.len() == xs.len() && args.get(1).map_or(false, |v| {
-        matches!(v, Value::Double(m) if m.is_scalar())
-    }) {
-        mean_of(&xs.iter().copied().filter(|v| !v.is_nan()).collect::<Vec<_>>())
+    let center = if n == xs.len()
+        && d.len() == xs.len()
+        && args
+            .get(1)
+            .map_or(false, |v| matches!(v, Value::Double(m) if m.is_scalar()))
+    {
+        mean_of(
+            &xs.iter()
+                .copied()
+                .filter(|v| !v.is_nan())
+                .collect::<Vec<_>>(),
+        )
     } else {
         mean
     };
@@ -939,13 +1031,25 @@ fn ttest_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> 
     let t = mean / half_sd;
     let tail_abs = t_tail(t.abs(), df);
     let p = if left {
-        if t <= 0.0 { tail_abs } else { 1.0 - tail_abs }
+        if t <= 0.0 {
+            tail_abs
+        } else {
+            1.0 - tail_abs
+        }
     } else if right {
-        if t >= 0.0 { tail_abs } else { 1.0 - tail_abs }
+        if t >= 0.0 {
+            tail_abs
+        } else {
+            1.0 - tail_abs
+        }
     } else {
         2.0 * tail_abs
     };
-    let crit = if left || right { t_inv(1.0 - alpha, df) } else { t_inv(1.0 - alpha / 2.0, df) };
+    let crit = if left || right {
+        t_inv(1.0 - alpha, df)
+    } else {
+        t_inv(1.0 - alpha / 2.0, df)
+    };
     let half = crit * half_sd;
     let (lo, hi) = if left {
         (f64::NEG_INFINITY, center + half)
@@ -1031,14 +1135,25 @@ fn anova1_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError>
         }
         labels = (1..=groups.len()).map(|i| i.to_string()).collect();
     }
-    let keep: Vec<usize> = (0..groups.len()).filter(|&k| !groups[k].is_empty()).collect();
+    let keep: Vec<usize> = (0..groups.len())
+        .filter(|&k| !groups[k].is_empty())
+        .collect();
     groups = keep.iter().map(|&k| groups[k].clone()).collect();
     labels = keep.iter().map(|&k| labels[k].clone()).collect();
     let means: Vec<f64> = groups.iter().map(|g| mean_of(g)).collect();
     let counts: Vec<f64> = groups.iter().map(|g| g.len() as f64).collect();
     let ntot: f64 = counts.iter().sum();
-    let grand = groups.iter().zip(&means).map(|(g, m)| g.len() as f64 * m).sum::<f64>() / ntot;
-    let ss_g: f64 = counts.iter().zip(&means).map(|(&c, m)| c * (m - grand).powi(2)).sum();
+    let grand = groups
+        .iter()
+        .zip(&means)
+        .map(|(g, m)| g.len() as f64 * m)
+        .sum::<f64>()
+        / ntot;
+    let ss_g: f64 = counts
+        .iter()
+        .zip(&means)
+        .map(|(&c, m)| c * (m - grand).powi(2))
+        .sum();
     let ss_e: f64 = groups
         .iter()
         .zip(&means)
@@ -1117,7 +1232,10 @@ fn anova1_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError>
         ("df", row_value(vec![df1, df2])),
         ("means", Value::Double(means_m)),
         ("s", Value::Double(sd_m)),
-        ("gnames", Value::List(labels.into_iter().map(Value::Char).collect())),
+        (
+            "gnames",
+            Value::List(labels.into_iter().map(Value::Char).collect()),
+        ),
     ]);
     let outs = vec![scalar_val(p), Value::List(cell), stats];
     Ok(outs.into_iter().take(nargout).collect())
@@ -1174,7 +1292,11 @@ fn corrcoef_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McErro
             } else {
                 let mx = mean_of(&cols[i]);
                 let my = mean_of(&cols[j]);
-                let sxy: f64 = cols[i].iter().zip(&cols[j]).map(|(a, b)| (a - mx) * (b - my)).sum();
+                let sxy: f64 = cols[i]
+                    .iter()
+                    .zip(&cols[j])
+                    .map(|(a, b)| (a - mx) * (b - my))
+                    .sum();
                 let sxx: f64 = cols[i].iter().map(|a| (a - mx).powi(2)).sum();
                 let syy: f64 = cols[j].iter().map(|b| (b - my).powi(2)).sum();
                 sxy / (sxx * syy).sqrt()
@@ -1191,7 +1313,10 @@ fn corrcoef_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McErro
             p.set(i, j, pval);
         }
     }
-    Ok(vec![Value::Double(r), Value::Double(p)].into_iter().take(nargout).collect())
+    Ok(vec![Value::Double(r), Value::Double(p)]
+        .into_iter()
+        .take(nargout)
+        .collect())
 }
 
 // ---------- linprog ----------
@@ -1207,7 +1332,12 @@ struct Lin {
 
 impl Lin {
     fn empty(cols: usize) -> Self {
-        Lin { rows: 0, cols, d: Vec::new(), rhs: Vec::new() }
+        Lin {
+            rows: 0,
+            cols,
+            d: Vec::new(),
+            rhs: Vec::new(),
+        }
     }
 
     fn at(&self, r: usize, c: usize) -> f64 {
@@ -1215,7 +1345,9 @@ impl Lin {
     }
 
     fn mul(&self, x: &[f64]) -> Vec<f64> {
-        (0..self.rows).map(|r| (0..self.cols).map(|c| self.at(r, c) * x[c]).sum()).collect()
+        (0..self.rows)
+            .map(|r| (0..self.cols).map(|c| self.at(r, c) * x[c]).sum())
+            .collect()
     }
 
     fn tmul(&self, y: &[f64]) -> Vec<f64> {
@@ -1269,12 +1401,22 @@ fn parse_lin(
     if b.len() != a.rows() {
         return Err(bad_arg(
             name,
-            &format!("{bn} must have {} elements (one per row of {an}).", a.rows()),
-            &format!("{bn} باید {} عنصر داشته باشد (یکی برای هر سطر {an}).", a.rows()),
+            &format!(
+                "{bn} must have {} elements (one per row of {an}).",
+                a.rows()
+            ),
+            &format!(
+                "{bn} باید {} عنصر داشته باشد (یکی برای هر سطر {an}).",
+                a.rows()
+            ),
         ));
     }
     if flat(&a).iter().chain(&b).any(|v| !v.is_finite()) {
-        return Err(bad_arg(name, "A and b must contain only finite numbers.", "A و b باید فقط شامل اعداد متناهی باشند."));
+        return Err(bad_arg(
+            name,
+            "A and b must contain only finite numbers.",
+            "A و b باید فقط شامل اعداد متناهی باشند.",
+        ));
     }
     let mut d = Vec::with_capacity(a.rows() * n);
     for r in 0..a.rows() {
@@ -1282,7 +1424,12 @@ fn parse_lin(
             d.push(a.get(r, c));
         }
     }
-    Ok(Lin { rows: a.rows(), cols: n, d, rhs: b })
+    Ok(Lin {
+        rows: a.rows(),
+        cols: n,
+        d,
+        rhs: b,
+    })
 }
 
 /// lb/ub: خالی → مقدار پیش‌فرض (−Inf/+Inf)؛ اسکالر → گسترش؛ بردار → طول n.
@@ -1312,7 +1459,11 @@ fn parse_bounds(
         ));
     }
     if v.iter().any(|x| x.is_nan()) {
-        return Err(bad_arg(name, "Bounds must not contain NaN.", "کران‌ها نباید NaN داشته باشند."));
+        return Err(bad_arg(
+            name,
+            "Bounds must not contain NaN.",
+            "کران‌ها نباید NaN داشته باشند.",
+        ));
     }
     Ok(v)
 }
@@ -1405,11 +1556,16 @@ impl<'a> LpCtx<'a> {
             .zip(&self.a.rhs)
             .map(|((&v, &s), &b)| v + s - b)
             .collect();
-        let rpe: Vec<f64> = self.ae.mul(&self.x).iter().zip(&self.ae.rhs).map(|(&v, &b)| v - b).collect();
+        let rpe: Vec<f64> = self
+            .ae
+            .mul(&self.x)
+            .iter()
+            .zip(&self.ae.rhs)
+            .map(|(&v, &b)| v - b)
+            .collect();
         let rd: Vec<f64> = (0..self.n())
             .map(|i| {
-                self.f[i] + aty[i] + aety[i]
-                    - if self.lof[i] { self.z[i] } else { 0.0 }
+                self.f[i] + aty[i] + aety[i] - if self.lof[i] { self.z[i] } else { 0.0 }
                     + if self.upf[i] { self.w[i] } else { 0.0 }
             })
             .collect();
@@ -1420,8 +1576,24 @@ impl<'a> LpCtx<'a> {
     fn comp(&self) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
         let m = self.s.len();
         let rcs: Vec<f64> = (0..m).map(|i| self.s[i] * self.y[i]).collect();
-        let rcz: Vec<f64> = (0..self.n()).map(|i| if self.lof[i] { (self.x[i] - self.l[i]) * self.z[i] } else { 0.0 }).collect();
-        let rcw: Vec<f64> = (0..self.n()).map(|i| if self.upf[i] { (self.u[i] - self.x[i]) * self.w[i] } else { 0.0 }).collect();
+        let rcz: Vec<f64> = (0..self.n())
+            .map(|i| {
+                if self.lof[i] {
+                    (self.x[i] - self.l[i]) * self.z[i]
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        let rcw: Vec<f64> = (0..self.n())
+            .map(|i| {
+                if self.upf[i] {
+                    (self.u[i] - self.x[i]) * self.w[i]
+                } else {
+                    0.0
+                }
+            })
+            .collect();
         (rcs, rcz, rcw)
     }
 
@@ -1446,12 +1618,21 @@ impl<'a> LpCtx<'a> {
         let (rps, rpe, rd) = self.resid();
         let (n, m, p) = (self.n(), self.s.len(), self.nu.len());
         let dim = n + p;
-        let g: Vec<f64> = (0..m).map(|i| (self.y[i] * rps[i] - rcs[i]) / self.s[i]).collect();
+        let g: Vec<f64> = (0..m)
+            .map(|i| (self.y[i] * rps[i] - rcs[i]) / self.s[i])
+            .collect();
         let atg = self.a.tmul(&g);
         let mut mat = vec![0.0; dim * dim];
         for i in 0..n {
-            let e = if self.lof[i] { self.z[i] / (self.x[i] - self.l[i]) } else { 0.0 }
-                + if self.upf[i] { self.w[i] / (self.u[i] - self.x[i]) } else { 0.0 };
+            let e = if self.lof[i] {
+                self.z[i] / (self.x[i] - self.l[i])
+            } else {
+                0.0
+            } + if self.upf[i] {
+                self.w[i] / (self.u[i] - self.x[i])
+            } else {
+                0.0
+            };
             mat[i * dim + i] += e + 1e-10;
         }
         for k in 0..m {
@@ -1475,8 +1656,15 @@ impl<'a> LpCtx<'a> {
         }
         let mut rhs = vec![0.0; dim];
         for i in 0..n {
-            let t = if self.lof[i] { rcz[i] / (self.x[i] - self.l[i]) } else { 0.0 }
-                - if self.upf[i] { rcw[i] / (self.u[i] - self.x[i]) } else { 0.0 };
+            let t = if self.lof[i] {
+                rcz[i] / (self.x[i] - self.l[i])
+            } else {
+                0.0
+            } - if self.upf[i] {
+                rcw[i] / (self.u[i] - self.x[i])
+            } else {
+                0.0
+            };
             rhs[i] = -rd[i] - atg[i] - t;
         }
         for r in 0..p {
@@ -1485,15 +1673,42 @@ impl<'a> LpCtx<'a> {
         let sol = lu_solve(mat, dim, &rhs)?;
         let dx = &sol[..n];
         let dnu = &sol[n..];
-        let ds: Vec<f64> = self.a.mul(dx).iter().zip(&rps).map(|(&v, &r)| -r - v).collect();
-        let dy: Vec<f64> = (0..m).map(|i| (-rcs[i] - self.y[i] * ds[i]) / self.s[i]).collect();
+        let ds: Vec<f64> = self
+            .a
+            .mul(dx)
+            .iter()
+            .zip(&rps)
+            .map(|(&v, &r)| -r - v)
+            .collect();
+        let dy: Vec<f64> = (0..m)
+            .map(|i| (-rcs[i] - self.y[i] * ds[i]) / self.s[i])
+            .collect();
         let dz: Vec<f64> = (0..n)
-            .map(|i| if self.lof[i] { (-rcz[i] - self.z[i] * dx[i]) / (self.x[i] - self.l[i]) } else { 0.0 })
+            .map(|i| {
+                if self.lof[i] {
+                    (-rcz[i] - self.z[i] * dx[i]) / (self.x[i] - self.l[i])
+                } else {
+                    0.0
+                }
+            })
             .collect();
         let dw: Vec<f64> = (0..n)
-            .map(|i| if self.upf[i] { (-rcw[i] + self.w[i] * dx[i]) / (self.u[i] - self.x[i]) } else { 0.0 })
+            .map(|i| {
+                if self.upf[i] {
+                    (-rcw[i] + self.w[i] * dx[i]) / (self.u[i] - self.x[i])
+                } else {
+                    0.0
+                }
+            })
             .collect();
-        Some(LpDir { dx: dx.to_vec(), ds, dy, dnu: dnu.to_vec(), dz, dw })
+        Some(LpDir {
+            dx: dx.to_vec(),
+            ds,
+            dy,
+            dnu: dnu.to_vec(),
+            dz,
+            dw,
+        })
     }
 
     /// بزرگ‌ترین گام ممکن بدون خروج از مخروط‌های مثبت.
@@ -1556,7 +1771,12 @@ fn lp_solve(f: &[f64], a: &Lin, ae: &Lin, l: &[f64], u: &[f64]) -> Result<LpSol,
             }
         })
         .collect();
-    let s: Vec<f64> = a.mul(&x).iter().zip(&a.rhs).map(|(&v, &b)| (b - v).max(1.0)).collect();
+    let s: Vec<f64> = a
+        .mul(&x)
+        .iter()
+        .zip(&a.rhs)
+        .map(|(&v, &b)| (b - v).max(1.0))
+        .collect();
     let mut ctx = LpCtx {
         f,
         a,
@@ -1591,16 +1811,35 @@ fn lp_solve(f: &[f64], a: &Lin, ae: &Lin, l: &[f64], u: &[f64]) -> Result<LpSol,
     for it in 0..200 {
         iters = it + 1;
         let (rps, rpe, rd) = ctx.resid();
-        let pn = rps.iter().chain(&rpe).fold(0.0, |acc: f64, v: &f64| acc.max(v.abs()));
+        let pn = rps
+            .iter()
+            .chain(&rpe)
+            .fold(0.0, |acc: f64, v: &f64| acc.max(v.abs()));
         let dn = rd.iter().fold(0.0, |acc: f64, v: &f64| acc.max(v.abs()));
         let obj: f64 = f.iter().zip(&ctx.x).map(|(&c, &v)| c * v).sum();
-        let dual: f64 = -a.rhs.iter().zip(&ctx.y).map(|(&b, &yv)| b * yv).sum::<f64>()
-            - ae.rhs.iter().zip(&ctx.nu).map(|(&b, &v)| b * v).sum::<f64>()
-            + (0..n).filter(|&i| ctx.lof[i]).map(|i| l[i] * ctx.z[i]).sum::<f64>()
-            - (0..n).filter(|&i| ctx.upf[i]).map(|i| u[i] * ctx.w[i]).sum::<f64>();
+        let dual: f64 = -a
+            .rhs
+            .iter()
+            .zip(&ctx.y)
+            .map(|(&b, &yv)| b * yv)
+            .sum::<f64>()
+            - ae.rhs
+                .iter()
+                .zip(&ctx.nu)
+                .map(|(&b, &v)| b * v)
+                .sum::<f64>()
+            + (0..n)
+                .filter(|&i| ctx.lof[i])
+                .map(|i| l[i] * ctx.z[i])
+                .sum::<f64>()
+            - (0..n)
+                .filter(|&i| ctx.upf[i])
+                .map(|i| u[i] * ctx.w[i])
+                .sum::<f64>();
         let gap = (obj - dual).abs() / (1.0 + obj.abs());
         let xn = ctx.x.iter().fold(0.0, |acc: f64, v: &f64| acc.max(v.abs()));
-        let yn = ctx.y
+        let yn = ctx
+            .y
             .iter()
             .chain(&ctx.nu)
             .fold(0.0, |acc: f64, v: &f64| acc.max(v.abs()));
@@ -1635,14 +1874,32 @@ fn lp_solve(f: &[f64], a: &Lin, ae: &Lin, l: &[f64], u: &[f64]) -> Result<LpSol,
             }
         }
         let mu_aff = if cnt > 0.0 { sa / cnt } else { 0.0 };
-        let sigma = if mu > 0.0 { (mu_aff / mu).powi(3).clamp(0.0, 1.0) } else { 0.0 };
+        let sigma = if mu > 0.0 {
+            (mu_aff / mu).powi(3).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let cc = sigma * mu;
-        let rcs2: Vec<f64> = (0..m).map(|i| ctx.s[i] * ctx.y[i] + d1.ds[i] * d1.dy[i] - cc).collect();
+        let rcs2: Vec<f64> = (0..m)
+            .map(|i| ctx.s[i] * ctx.y[i] + d1.ds[i] * d1.dy[i] - cc)
+            .collect();
         let rcz2: Vec<f64> = (0..n)
-            .map(|i| if ctx.lof[i] { (ctx.x[i] - l[i]) * ctx.z[i] + d1.dx[i] * d1.dz[i] - cc } else { 0.0 })
+            .map(|i| {
+                if ctx.lof[i] {
+                    (ctx.x[i] - l[i]) * ctx.z[i] + d1.dx[i] * d1.dz[i] - cc
+                } else {
+                    0.0
+                }
+            })
             .collect();
         let rcw2: Vec<f64> = (0..n)
-            .map(|i| if ctx.upf[i] { (u[i] - ctx.x[i]) * ctx.w[i] - d1.dx[i] * d1.dw[i] - cc } else { 0.0 })
+            .map(|i| {
+                if ctx.upf[i] {
+                    (u[i] - ctx.x[i]) * ctx.w[i] - d1.dx[i] * d1.dw[i] - cc
+                } else {
+                    0.0
+                }
+            })
             .collect();
         let d = match ctx.step(&rcs2, &rcz2, &rcw2) {
             Some(d) => d,
@@ -1668,7 +1925,10 @@ fn lp_solve(f: &[f64], a: &Lin, ae: &Lin, l: &[f64], u: &[f64]) -> Result<LpSol,
     if flag == 0 {
         // تشخیص با euristics: ماندهٔ اولیهٔ بزرگ → غیرممکن؛ x منفجر با q اولیه کوچک → نامحدود
         let (rps, rpe, _rd) = ctx.resid();
-        let pn = rps.iter().chain(&rpe).fold(0.0, |acc: f64, v: &f64| acc.max(v.abs()));
+        let pn = rps
+            .iter()
+            .chain(&rpe)
+            .fold(0.0, |acc: f64, v: &f64| acc.max(v.abs()));
         let xn = ctx.x.iter().fold(0.0, |acc: f64, v: &f64| acc.max(v.abs()));
         let bsc = 1.0
             + l.iter()
@@ -1686,7 +1946,15 @@ fn lp_solve(f: &[f64], a: &Lin, ae: &Lin, l: &[f64], u: &[f64]) -> Result<LpSol,
             ctx.x[i] = l[i];
         }
     }
-    Ok(LpSol { flag, iters, x: ctx.x, y: ctx.y, nu: ctx.nu, z: ctx.z, w: ctx.w })
+    Ok(LpSol {
+        flag,
+        iters,
+        x: ctx.x,
+        y: ctx.y,
+        nu: ctx.nu,
+        z: ctx.z,
+        w: ctx.w,
+    })
 }
 
 /// [x, fval, exitflag, output, lambda] = linprog(f, A, b, Aeq, beq, lb, ub) — مسیر چندخروجی.
@@ -1705,7 +1973,11 @@ fn linprog_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError
     }
     let f = need_vector(args, 0, NAME)?;
     if f.is_empty() || f.iter().any(|v| !v.is_finite()) {
-        return Err(bad_arg(NAME, "f must be a non-empty finite vector.", "f باید بردار ناخالی متناهی باشد."));
+        return Err(bad_arg(
+            NAME,
+            "f must be a non-empty finite vector.",
+            "f باید بردار ناخالی متناهی باشد.",
+        ));
     }
     let n = f.len();
     let a = parse_lin(args, 1, 2, n, NAME, "A", "b")?;
@@ -1714,7 +1986,15 @@ fn linprog_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError
     let ub = parse_bounds(args, 6, n, NAME, "ub", f64::INFINITY)?;
     let bad_bounds = (0..n).any(|i| lb[i] > ub[i]);
     let sol = if bad_bounds {
-        LpSol { flag: -2, iters: 0, x: vec![f64::NAN; n], y: vec![0.0; a.rows], nu: vec![0.0; ae.rows], z: vec![f64::NAN; n], w: vec![f64::NAN; n] }
+        LpSol {
+            flag: -2,
+            iters: 0,
+            x: vec![f64::NAN; n],
+            y: vec![0.0; a.rows],
+            nu: vec![0.0; ae.rows],
+            z: vec![f64::NAN; n],
+            w: vec![f64::NAN; n],
+        }
     } else {
         lp_solve(&f, &a, &ae, &lb, &ub)?
     };
@@ -1728,10 +2008,26 @@ fn linprog_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError
             ("algorithm", Value::Char("interior-point".to_owned())),
         ]),
         st(vec![
-            ("ineqlin", Value::Double(Matrix::from_columns(a.rows, 1, sol.y.clone()))),
-            ("eqlin", Value::Double(Matrix::from_columns(ae.rows, 1, sol.nu.clone()))),
-            ("lower", Value::Double(Matrix::from_columns(n, 1, sol.z.clone()))),
-            ("upper", Value::Double(Matrix::from_columns(n, 1, sol.w.iter().map(|v| -v).collect()))),
+            (
+                "ineqlin",
+                Value::Double(Matrix::from_columns(a.rows, 1, sol.y.clone())),
+            ),
+            (
+                "eqlin",
+                Value::Double(Matrix::from_columns(ae.rows, 1, sol.nu.clone())),
+            ),
+            (
+                "lower",
+                Value::Double(Matrix::from_columns(n, 1, sol.z.clone())),
+            ),
+            (
+                "upper",
+                Value::Double(Matrix::from_columns(
+                    n,
+                    1,
+                    sol.w.iter().map(|v| -v).collect(),
+                )),
+            ),
         ]),
     ];
     Ok(outs.into_iter().take(nargout).collect())
@@ -1806,12 +2102,12 @@ mod tests {
     /// scipy 1.14.1 (numpy percentile، stats.*, optimize.linprog(method="highs")) آمده‌اند.
     fn grades() -> Vec<f64> {
         vec![
-            78.0, 85.0, 92.0, 65.0, 74.0, 88.0, 91.0, 73.0, 69.0, 84.0, 77.0, 90.0, 66.0, 71.0, 83.0,
-            79.0, 86.0, 95.0, 61.0, 70.0, 82.0, 87.0, 75.0, 93.0, 68.0, 80.0, 89.0, 72.0, 76.0, 84.0,
-            67.0, 81.0, 94.0, 70.0, 77.0, 85.0, 62.0, 88.0, 74.0, 91.0, 79.0, 83.0, 69.0, 90.0, 73.0,
-            86.0, 78.0, 66.0, 92.0, 71.0, 84.0, 80.0, 87.0, 63.0, 75.0, 89.0, 68.0, 82.0, 94.0, 72.0,
-            85.0, 76.0, 90.0, 64.0, 81.0, 88.0, 77.0, 93.0, 70.0, 83.0, 79.0, 67.0, 86.0, 88.0, 91.0,
-            79.0, 84.0, 66.0, 72.0, 85.0,
+            78.0, 85.0, 92.0, 65.0, 74.0, 88.0, 91.0, 73.0, 69.0, 84.0, 77.0, 90.0, 66.0, 71.0,
+            83.0, 79.0, 86.0, 95.0, 61.0, 70.0, 82.0, 87.0, 75.0, 93.0, 68.0, 80.0, 89.0, 72.0,
+            76.0, 84.0, 67.0, 81.0, 94.0, 70.0, 77.0, 85.0, 62.0, 88.0, 74.0, 91.0, 79.0, 83.0,
+            69.0, 90.0, 73.0, 86.0, 78.0, 66.0, 92.0, 71.0, 84.0, 80.0, 87.0, 63.0, 75.0, 89.0,
+            68.0, 82.0, 94.0, 72.0, 85.0, 76.0, 90.0, 64.0, 81.0, 88.0, 77.0, 93.0, 70.0, 83.0,
+            79.0, 67.0, 86.0, 88.0, 91.0, 79.0, 84.0, 66.0, 72.0, 85.0,
         ]
     }
 
@@ -1836,10 +2132,22 @@ mod tests {
     #[test]
     fn moments_and_mode_match_scipy() {
         let g = col(grades());
-        assert!(near(one(&call("skewness", &[g.clone()])), -0.19563237943884315, 1e-10));
-        assert!(near(one(&call("kurtosis", &[g.clone()])), -1.0421390486732507, 1e-10));
+        assert!(near(
+            one(&call("skewness", &[g.clone()])),
+            -0.19563237943884315,
+            1e-10
+        ));
+        assert!(near(
+            one(&call("kurtosis", &[g.clone()])),
+            -1.0421390486732507,
+            1e-10
+        ));
         let s = col(vec![1.0, 2.0, 3.0, 4.0, 5.0, 100.0]);
-        assert!(near(one(&call("skewness", &[s.clone()])), 2.4424726389451163, 1e-10));
+        assert!(near(
+            one(&call("skewness", &[s.clone()])),
+            2.4424726389451163,
+            1e-10
+        ));
         assert!(near(one(&call("kurtosis", &[s])), 5.973275097072857, 1e-10));
         assert!(one(&call("skewness", &[col(vec![1.0, 2.0])])).is_nan());
         assert!(near(one(&call("mode", &[g.clone()])), 79.0, 1e-12));
@@ -1849,7 +2157,11 @@ mod tests {
         assert!(near(one(&o[1]), 4.0, 1e-12));
         let o = multi("mode", &[col(vec![1.0, 2.0, 2.0, 3.0, 3.0, 9.0])], 2);
         assert!(near(one(&o[0]), 2.0, 1e-12) && near(one(&o[1]), 2.0, 1e-12));
-        let o = multi("mode", &[mat(4, 2, vec![1.0, 1.0, 5.0, 5.0, 7.0, 7.0, 7.0, 8.0])], 2);
+        let o = multi(
+            "mode",
+            &[mat(4, 2, vec![1.0, 1.0, 5.0, 5.0, 7.0, 7.0, 7.0, 8.0])],
+            2,
+        );
         check("mode cols", &vals(&o[0]), &[1.0, 7.0], 1e-12);
         check("mode counts", &vals(&o[1]), &[2.0, 3.0], 1e-12);
     }
@@ -1858,7 +2170,11 @@ mod tests {
     fn spread_and_zscore_match_scipy() {
         let w = col(vec![2.0, 4.0, 6.0, 12.0, -3.0, 5.0]);
         assert!(near(one(&call("range", &[w.clone()])), 15.0, 1e-12));
-        assert!(near(one(&call("mad", &[w.clone()])), 3.3333333333333335, 1e-12));
+        assert!(near(
+            one(&call("mad", &[w.clone()])),
+            3.3333333333333335,
+            1e-12
+        ));
         check(
             "zscore",
             &vals(&call("zscore", &[w])),
@@ -1880,7 +2196,11 @@ mod tests {
         check(
             "normpdf",
             &vals(&call("normpdf", &[x.clone(), sc(0.5), sc(2.0)])),
-            &[0.06475879783294587, 0.19333405840142465, 0.18413507015166167],
+            &[
+                0.06475879783294587,
+                0.19333405840142465,
+                0.18413507015166167,
+            ],
             1e-10,
         );
         check(
@@ -1891,8 +2211,17 @@ mod tests {
         );
         check(
             "norminv",
-            &vals(&call("norminv", &[nums(&[0.01, 0.25, 0.5, 0.8, 0.999]), sc(1.0), sc(3.0)])),
-            &[-5.979043622122522, -1.0234692505882452, 1.0, 3.524863700718743, 10.27069691850344],
+            &vals(&call(
+                "norminv",
+                &[nums(&[0.01, 0.25, 0.5, 0.8, 0.999]), sc(1.0), sc(3.0)],
+            )),
+            &[
+                -5.979043622122522,
+                -1.0234692505882452,
+                1.0,
+                3.524863700718743,
+                10.27069691850344,
+            ],
             1e-9,
         );
         let e = vals(&call("norminv", &[nums(&[0.0, 1.0, 1.5])]));
@@ -1925,8 +2254,17 @@ mod tests {
         );
         check(
             "tinv",
-            &vals(&call("tinv", &[nums(&[0.05, 0.5, 0.95, 0.975, 0.9995]), sc(9.0)])),
-            &[-1.8331129326536337, 0.0, 1.8331129326536335, 2.2621571628540993, 4.7809125859335495],
+            &vals(&call(
+                "tinv",
+                &[nums(&[0.05, 0.5, 0.95, 0.975, 0.9995]), sc(9.0)],
+            )),
+            &[
+                -1.8331129326536337,
+                0.0,
+                1.8331129326536335,
+                2.2621571628540993,
+                4.7809125859335495,
+            ],
             1e-9,
         );
         check(
@@ -1944,7 +2282,12 @@ mod tests {
         assert!(matches!(&o[0], Value::Double(m) if m.is_logical()));
         assert!(near(one(&o[0]), 1.0, 0.0));
         assert!(near(one(&o[1]), 2.7029085368198054e-14, 1e-10));
-        check("ci", &vals(&o[2]), &[77.43400779191548, 81.49099220808453], 1e-9);
+        check(
+            "ci",
+            &vals(&o[2]),
+            &[77.43400779191548, 81.49099220808453],
+            1e-9,
+        );
         assert!(near(one(field(&o[3], "tstat")), 9.28504188442893, 1e-10));
         assert!(near(one(field(&o[3], "df")), 79.0, 0.0));
         assert!(near(one(field(&o[3], "sd")), 9.115217141917343, 1e-10));
@@ -1955,7 +2298,12 @@ mod tests {
         let o = multi("ttest", &[col(g[..10].to_vec()), col(y)], 3);
         assert!(near(one(&o[0]), 0.0, 0.0));
         assert!(near(one(&o[1]), 0.21396011317404626, 1e-10));
-        check("paired ci", &vals(&o[2]), &[-2.9608448538041157, 0.7608448538041155], 1e-9);
+        check(
+            "paired ci",
+            &vals(&o[2]),
+            &[-2.9608448538041157, 0.7608448538041155],
+            1e-9,
+        );
         let z = col(g[..10].to_vec());
         assert!(lookup_multi("ttest").unwrap()(&[z.clone(), z], 5).is_err());
         assert!(lookup("corrcoef").is_none());
@@ -1964,7 +2312,8 @@ mod tests {
     #[test]
     fn anova1_matches_scipy() {
         let y = col(vec![
-            72.0, 74.0, 68.0, 70.0, 71.0, 80.0, 82.0, 75.0, 78.0, 69.0, 73.0, 81.0, 72.0, 79.0, 71.0,
+            72.0, 74.0, 68.0, 70.0, 71.0, 80.0, 82.0, 75.0, 78.0, 69.0, 73.0, 81.0, 72.0, 79.0,
+            71.0,
         ]);
         let gr = col(vec![
             1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 1.0, 3.0, 2.0, 1.0, 3.0, 2.0, 3.0, 1.0,
@@ -1976,14 +2325,28 @@ mod tests {
             Value::List(c) => {
                 assert_eq!(c.len(), 24);
                 assert!(is_char(&c[0], "Source") && is_char(&c[5], "Prob>F"));
-                assert!(is_char(&c[6], "Groups") && is_char(&c[12], "Error") && is_char(&c[18], "Total"));
-                check("tbl df", &[one(&c[8]), one(&c[14]), one(&c[20])], &[2.0, 12.0, 14.0], 0.0);
+                assert!(
+                    is_char(&c[6], "Groups")
+                        && is_char(&c[12], "Error")
+                        && is_char(&c[18], "Total")
+                );
+                check(
+                    "tbl df",
+                    &[one(&c[8]), one(&c[14]), one(&c[20])],
+                    &[2.0, 12.0, 14.0],
+                    0.0,
+                );
             }
             other => panic!("tbl must be a cell array, got {}", other.class_name()),
         }
         assert!(near(one(field(&o[2], "fstat")), 52.66666666666667, 1e-10));
         check("stats df", &vals(field(&o[2], "df")), &[2.0, 12.0], 0.0);
-        check("means", &vals(field(&o[2], "means")), &[73.0, 70.0, 80.0], 1e-12);
+        check(
+            "means",
+            &vals(field(&o[2], "means")),
+            &[73.0, 70.0, 80.0],
+            1e-12,
+        );
         assert!(matches!(field(&o[2], "gnames"), Value::List(g) if g.len() == 3));
     }
 
@@ -1991,7 +2354,9 @@ mod tests {
     fn corrcoef_matches_scipy() {
         let g = grades();
         let x = col(g[..12].to_vec());
-        let y = col(vec![3.0, 7.0, 4.0, 9.0, 2.0, 8.0, 5.0, 1.0, 6.0, 0.0, 11.0, 3.0]);
+        let y = col(vec![
+            3.0, 7.0, 4.0, 9.0, 2.0, 8.0, 5.0, 1.0, 6.0, 0.0, 11.0, 3.0,
+        ]);
         let o = multi("corrcoef", &[x, y], 2);
         assert_eq!(o.len(), 2);
         let r = vals(&o[0]);
@@ -2012,7 +2377,15 @@ mod tests {
         let lb = col(vec![0.0, 0.0, 0.0]);
         let o = multi(
             "linprog",
-            &[f, a, b, empty(), empty(), lb.clone(), col(vec![100.0, 80.0, 120.0])],
+            &[
+                f,
+                a,
+                b,
+                empty(),
+                empty(),
+                lb.clone(),
+                col(vec![100.0, 80.0, 120.0]),
+            ],
             5,
         );
         assert_eq!(o.len(), 5);
@@ -2021,10 +2394,25 @@ mod tests {
         assert!(near(one(&o[2]), 1.0, 0.0));
         assert!(one(field(&o[3], "iterations")) >= 1.0);
         assert!(is_char(field(&o[3], "algorithm"), "interior-point"));
-        check("mix ineqlin", &vals(field(&o[4], "ineqlin")), &[18.75, 7.5, 0.0], 1e-5);
+        check(
+            "mix ineqlin",
+            &vals(field(&o[4], "ineqlin")),
+            &[18.75, 7.5, 0.0],
+            1e-5,
+        );
         assert_eq!(vals(field(&o[4], "eqlin")).len(), 0);
-        check("mix lower", &vals(field(&o[4], "lower")), &[0.0, 0.0, 0.0], 1e-5);
-        check("mix upper", &vals(field(&o[4], "upper")), &[0.0, 0.0, -8.125], 1e-5);
+        check(
+            "mix lower",
+            &vals(field(&o[4], "lower")),
+            &[0.0, 0.0, 0.0],
+            1e-5,
+        );
+        check(
+            "mix upper",
+            &vals(field(&o[4], "upper")),
+            &[0.0, 0.0, -8.125],
+            1e-5,
+        );
         // ایستایی KKT: f + Aᵀy − λ_lower − λ_upper = 0 — A ستونی‌است (av[i*3+k] = A(k,i))
         let (xv, yv) = (vals(&o[0]), vals(field(&o[4], "ineqlin")));
         let (lo, up) = (vals(field(&o[4], "lower")), vals(field(&o[4], "upper")));
@@ -2040,7 +2428,14 @@ mod tests {
 
         let o = multi(
             "linprog",
-            &[col(vec![1.0, 2.0, 3.0]), empty(), empty(), mat(1, 3, vec![1.0, 1.0, 1.0]), col(vec![10.0]), lb],
+            &[
+                col(vec![1.0, 2.0, 3.0]),
+                empty(),
+                empty(),
+                mat(1, 3, vec![1.0, 1.0, 1.0]),
+                col(vec![10.0]),
+                lb,
+            ],
             5,
         );
         check("eq x", &vals(&o[0]), &[10.0, 0.0, 0.0], 1e-6);
@@ -2048,7 +2443,12 @@ mod tests {
         assert!(near(one(&o[2]), 1.0, 0.0));
         assert_eq!(vals(field(&o[4], "ineqlin")).len(), 0);
         check("eq eqlin", &vals(field(&o[4], "eqlin")), &[-1.0], 1e-5);
-        check("eq lower", &vals(field(&o[4], "lower")), &[0.0, 1.0, 2.0], 1e-5);
+        check(
+            "eq lower",
+            &vals(field(&o[4], "lower")),
+            &[0.0, 1.0, 2.0],
+            1e-5,
+        );
 
         let o = multi(
             "linprog",
@@ -2065,8 +2465,18 @@ mod tests {
         );
         check("bounds x", &vals(&o[0]), &[1.0, 4.0, 0.0], 1e-6);
         assert!(near(one(&o[1]), -10.0, 1e-6));
-        check("bounds lower", &vals(field(&o[4], "lower")), &[2.0, 0.0, 1.0], 1e-5);
-        check("bounds upper", &vals(field(&o[4], "upper")), &[0.0, -3.0, 0.0], 1e-5);
+        check(
+            "bounds lower",
+            &vals(field(&o[4], "lower")),
+            &[2.0, 0.0, 1.0],
+            1e-5,
+        );
+        check(
+            "bounds upper",
+            &vals(field(&o[4], "upper")),
+            &[0.0, -3.0, 0.0],
+            1e-5,
+        );
 
         // مسئلهٔ بی‌همانها (A = [[1,2],[1,1],[2,0]]، مرجع scipy highs):
         // x = [1.5, 1.25]، fval = −۲.۷۵، دوگان‌ها y = [0.5, 0, 0.25] ≥ ۰ (قرارداد متلب)
@@ -2085,11 +2495,23 @@ mod tests {
         check("degenerate x", &vals(&o[0]), &[1.5, 1.25], 1e-6);
         assert!(near(one(&o[1]), -2.75, 1e-6));
         assert!(near(one(&o[2]), 1.0, 0.0));
-        check("degenerate y", &vals(field(&o[4], "ineqlin")), &[0.5, 0.0, 0.25], 1e-5);
+        check(
+            "degenerate y",
+            &vals(field(&o[4], "ineqlin")),
+            &[0.5, 0.0, 0.25],
+            1e-5,
+        );
 
         let o = multi(
             "linprog",
-            &[col(vec![1.0, 1.0]), mat(1, 2, vec![1.0, 1.0]), col(vec![-1.0]), empty(), empty(), col(vec![0.0, 0.0])],
+            &[
+                col(vec![1.0, 1.0]),
+                mat(1, 2, vec![1.0, 1.0]),
+                col(vec![-1.0]),
+                empty(),
+                empty(),
+                col(vec![0.0, 0.0]),
+            ],
             3,
         );
         assert_eq!(one(&o[2]), -2.0);

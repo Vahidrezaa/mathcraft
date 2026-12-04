@@ -153,21 +153,19 @@ pub fn input_value(
                         Value::Double(Matrix::scalar(head))
                     }
                 }
-                other => {
-                    return Err(McError::new(
-                        ids::TYPE_ERROR,
-                        line,
-                        col,
-                        format!(
-                            "input: MC_INPUTS entries must be char strings or numeric scalars, got {}.",
-                            other.class_name()
-                        ),
-                        format!(
-                            "input: اعضای MC_INPUTS باید رشتهٔ char یا اسکالر عددی باشند؛ {} دریافت شد.",
-                            other.class_name()
-                        ),
-                    ))
-                }
+                other => return Err(McError::new(
+                    ids::TYPE_ERROR,
+                    line,
+                    col,
+                    format!(
+                        "input: MC_INPUTS entries must be char strings or numeric scalars, got {}.",
+                        other.class_name()
+                    ),
+                    format!(
+                        "input: اعضای MC_INPUTS باید رشتهٔ char یا اسکالر عددی باشند؛ {} دریافت شد.",
+                        other.class_name()
+                    ),
+                )),
             };
             let rest_items = items[1..].to_vec();
             let rest = if rest_items.is_empty() {
@@ -259,8 +257,14 @@ fn atoms_of(name: &str, args: &[Value], line: u32, col: u32) -> Result<Vec<Atom>
                     ids::TYPE_ERROR,
                     line,
                     col,
-                    format!("{name}: data arguments must be numeric or char, got {}.", other.class_name()),
-                    format!("{name}: آرگومان‌های داده باید عددی یا char باشند؛ {} دریافت شد.", other.class_name()),
+                    format!(
+                        "{name}: data arguments must be numeric or char, got {}.",
+                        other.class_name()
+                    ),
+                    format!(
+                        "{name}: آرگومان‌های داده باید عددی یا char باشند؛ {} دریافت شد.",
+                        other.class_name()
+                    ),
                 ));
             }
         }
@@ -348,7 +352,11 @@ fn escape_at(fmt: &str, at: usize) -> Option<(char, usize)> {
         let close = rest[2..].find('}')?;
         return hex_val(&rest[2..2 + close]).map(|ch| (ch, close + 3));
     }
-    let h: String = rest[1..].chars().take(2).take_while(char::is_ascii_hexdigit).collect();
+    let h: String = rest[1..]
+        .chars()
+        .take(2)
+        .take_while(char::is_ascii_hexdigit)
+        .collect();
     if h.is_empty() {
         return None;
     }
@@ -386,7 +394,13 @@ fn parse_conv(rest: &str) -> Option<Conv<'_>> {
     })
 }
 
-fn format_atom(name: &str, cv: &Conv<'_>, atom: &Atom, line: u32, col: u32) -> Result<String, McError> {
+fn format_atom(
+    name: &str,
+    cv: &Conv<'_>,
+    atom: &Atom,
+    line: u32,
+    col: u32,
+) -> Result<String, McError> {
     let num = || -> Result<f64, McError> {
         match atom {
             Atom::Num(v) => Ok(*v),
@@ -456,7 +470,9 @@ fn format_atom(name: &str, cv: &Conv<'_>, atom: &Atom, line: u32, col: u32) -> R
         'c' => {
             let s = match atom {
                 Atom::Str(s) => s.chars().next().map(String::from).unwrap_or_default(),
-                Atom::Num(v) => char::from_u32(*v as u32).map(String::from).unwrap_or_default(),
+                Atom::Num(v) => char::from_u32(*v as u32)
+                    .map(String::from)
+                    .unwrap_or_default(),
             };
             pad(&s, cv.flags, cv.width, false)
         }
@@ -659,10 +675,7 @@ mod tests {
         // اتم کمتر از تبدیل‌ها: متن ثابت تا تبدیلِ بی‌آرگومان چاپ و همان‌جا قطع می‌شود
         assert_eq!(f("%d %d", &[d(1.0)]), "1 ");
         // NaN/Inf به سبک متلب
-        assert_eq!(
-            f("%d %f\n", &[d(f64::NAN), d(f64::INFINITY)]),
-            "NaN Inf\n"
-        );
+        assert_eq!(f("%d %f\n", &[d(f64::NAN), d(f64::INFINITY)]), "NaN Inf\n");
     }
 
     fn row2(a: f64, b: f64) -> Value {

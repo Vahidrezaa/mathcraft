@@ -1461,19 +1461,24 @@ fn logical_index_oob(line: u32, col: u32) -> McError {
 }
 
 /// موضع‌های یک ماسک منطقی در یک بعد (۰-پایه)؛ true بیرون از اندازهٔ بعد = خطا
-fn mask_positions0(kind: &Idx, size: usize, line: u32, col: u32) -> Option<Result<Vec<usize>, McError>> {
+fn mask_positions0(
+    kind: &Idx,
+    size: usize,
+    line: u32,
+    col: u32,
+) -> Option<Result<Vec<usize>, McError>> {
     match kind {
-        Idx::Mask { idx, .. } => Some(
-            idx.iter()
-                .try_fold(Vec::with_capacity(idx.len()), |mut acc, &i| {
-                    if i > size {
-                        Err(logical_index_oob(line, col))
-                    } else {
-                        acc.push(i - 1);
-                        Ok(acc)
-                    }
-                }),
-        ),
+        Idx::Mask { idx, .. } => Some(idx.iter().try_fold(
+            Vec::with_capacity(idx.len()),
+            |mut acc, &i| {
+                if i > size {
+                    Err(logical_index_oob(line, col))
+                } else {
+                    acc.push(i - 1);
+                    Ok(acc)
+                }
+            },
+        )),
         _ => None,
     }
 }
@@ -1618,7 +1623,8 @@ fn index_double(m: &Matrix, resolved: &[Idx], line: u32, col: u32) -> Result<Val
             Idx::Mask { idx, rows, cols } => {
                 let k = idx.len();
                 let as_row = m.rows() == 1 && *rows == 1 && *cols > 1;
-                let mut out = Matrix::full(if as_row { 1 } else { k }, if as_row { k } else { 1 }, 0.0);
+                let mut out =
+                    Matrix::full(if as_row { 1 } else { k }, if as_row { k } else { 1 }, 0.0);
                 for (pos, &i) in idx.iter().enumerate() {
                     if i > m.numel() {
                         return Err(logical_index_oob(line, col));
@@ -2278,7 +2284,11 @@ fn linear_assign(m: &mut Matrix, idx: &Idx, v: &Matrix) -> Result<(), McError> {
                 if i == 0 || i > m.numel() {
                     return Err(logical_index_oob(0, 0));
                 }
-                let val = if v.is_scalar() { v.get(0, 0) } else { v.get_linear(k) };
+                let val = if v.is_scalar() {
+                    v.get(0, 0)
+                } else {
+                    v.get_linear(k)
+                };
                 m.set_linear(i - 1, val);
             }
             Ok(())
@@ -2630,7 +2640,13 @@ fn eval_expr_end(
             let r = eval_expr_end(rhs, env, depth, target, sub_i)?;
             apply_compare(*op, &l, &r, *line, *col)
         }
-        Expr::Logic { op, lhs, rhs, line, col } => {
+        Expr::Logic {
+            op,
+            lhs,
+            rhs,
+            line,
+            col,
+        } => {
             // short-circuit (`&&`/`||` — سند ۰۳ §8) یا عنصری (`&`/`|` — تسک ۶۰)
             let short_circuit_is_and = match op {
                 LogicOp::And => Some(true),
@@ -2659,7 +2675,9 @@ fn eval_expr_end(
             } else {
                 lb || truthy_scalar(&eval_expr_end(rhs, env, depth, target, sub_i)?)?
             };
-            Ok(Value::Double(Matrix::scalar(result as i32 as f64).as_logical()))
+            Ok(Value::Double(
+                Matrix::scalar(result as i32 as f64).as_logical(),
+            ))
         }
         Expr::Transpose {
             operand,
@@ -3832,13 +3850,22 @@ fn apply_binary(op: BinOp, l: &Value, r: &Value, line: u32, col: u32) -> Result<
     let m = match op {
         BinOp::Add | BinOp::Sub => {
             // + و −: همان بروزکست عنصری (گسترش ضمنی R2016b+ — تسک ۶۰)
-            broadcast2(&a, &b, if matches!(op, BinOp::Add) { "plus" } else { "minus" }, |x, y| {
+            broadcast2(
+                &a,
+                &b,
                 if matches!(op, BinOp::Add) {
-                    x + y
+                    "plus"
                 } else {
-                    x - y
-                }
-            })?
+                    "minus"
+                },
+                |x, y| {
+                    if matches!(op, BinOp::Add) {
+                        x + y
+                    } else {
+                        x - y
+                    }
+                },
+            )?
         }
         BinOp::Mul => {
             // ضرب ماتریسی؛ اسکالرها بروزکست (سند ۰۲ §5)

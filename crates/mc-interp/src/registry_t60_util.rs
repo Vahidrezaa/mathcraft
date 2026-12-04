@@ -51,8 +51,14 @@ pub(crate) fn matrix_of(v: &Value, name: &str) -> Result<Matrix, McError> {
             format!("{name}: ورودی مختلط اینجا پشتیبانی نمی‌شود؛ اول از real() استفاده کنید."),
         )),
         other => Err(err(
-            format!("{name}: numeric input expected, got {}.", other.class_name()),
-            format!("{name}: ورودی عددی لازم است؛ {} دریافت شد.", other.class_name()),
+            format!(
+                "{name}: numeric input expected, got {}.",
+                other.class_name()
+            ),
+            format!(
+                "{name}: ورودی عددی لازم است؛ {} دریافت شد.",
+                other.class_name()
+            ),
         )),
     }
 }
@@ -189,7 +195,11 @@ pub(crate) fn erf(x: f64) -> f64 {
         return x.signum();
     }
     let z = x * x;
-    let p = if z < 1.5 { gamma_p_series(0.5, z) } else { 1.0 - gamma_q_contfrac(0.5, z) };
+    let p = if z < 1.5 {
+        gamma_p_series(0.5, z)
+    } else {
+        1.0 - gamma_q_contfrac(0.5, z)
+    };
     x.signum() * p
 }
 
@@ -243,7 +253,11 @@ mod tests {
             (26.5, 1.0, 2.2109076642637343e-307),
         ];
         for (x, e, c) in cases {
-            assert!((erf(x) - e).abs() <= 1e-14 * e.abs().max(1e-300), "erf({x}) = {}", erf(x));
+            assert!(
+                (erf(x) - e).abs() <= 1e-14 * e.abs().max(1e-300),
+                "erf({x}) = {}",
+                erf(x)
+            );
             let tol = 1e-13 * c.abs().max(1e-300);
             assert!((erfc(x) - c).abs() <= tol, "erfc({x}) = {}", erfc(x));
         }
