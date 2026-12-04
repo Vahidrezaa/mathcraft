@@ -153,19 +153,21 @@ pub fn input_value(
                         Value::Double(Matrix::scalar(head))
                     }
                 }
-                other => return Err(McError::new(
-                    ids::TYPE_ERROR,
-                    line,
-                    col,
-                    format!(
+                other => {
+                    return Err(McError::new(
+                        ids::TYPE_ERROR,
+                        line,
+                        col,
+                        format!(
                         "input: MC_INPUTS entries must be char strings or numeric scalars, got {}.",
                         other.class_name()
                     ),
-                    format!(
+                        format!(
                         "input: اعضای MC_INPUTS باید رشتهٔ char یا اسکالر عددی باشند؛ {} دریافت شد.",
                         other.class_name()
                     ),
-                )),
+                    ))
+                }
             };
             let rest_items = items[1..].to_vec();
             let rest = if rest_items.is_empty() {

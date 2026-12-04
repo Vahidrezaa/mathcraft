@@ -969,26 +969,30 @@ fn ttest_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> 
         let key = need_char(args, i, NAME)?;
         match key.as_str() {
             "Alpha" => alpha = need_scalar(args, i + 1, NAME)?,
-            "Tail" => {
-                match need_char(args, i + 1, NAME)?.as_str() {
-                    "both" => {}
-                    "left" => left = true,
-                    "right" => right = true,
-                    other => return Err(unsupported(
+            "Tail" => match need_char(args, i + 1, NAME)?.as_str() {
+                "both" => {}
+                "left" => left = true,
+                "right" => right = true,
+                other => {
+                    return Err(unsupported(
                         format!("ttest: Tail must be 'both', 'left' or 'right', got '{other}'."),
                         format!(
                             "ttest: Tail باید «both»، «left» یا «right» باشد؛ «{other}» دریافت شد."
                         ),
-                    )),
+                    ))
                 }
-            }
+            },
             "Dim" => {}
-            other => return Err(unsupported(
-                format!("ttest: the option '{other}' is not supported (use 'Alpha' or 'Tail')."),
-                format!(
+            other => {
+                return Err(unsupported(
+                    format!(
+                        "ttest: the option '{other}' is not supported (use 'Alpha' or 'Tail')."
+                    ),
+                    format!(
                     "ttest: گزینهٔ «{other}» پشتیبانی نمی‌شود (از «Alpha» یا «Tail» استفاده کنید)."
                 ),
-            )),
+                ))
+            }
         }
         i += 2;
     }
