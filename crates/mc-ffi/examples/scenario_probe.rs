@@ -46,6 +46,7 @@ fn main() {
         .clone();
     let mut data_files = Vec::new();
     let mut helpers = Vec::new();
+    let mut inputs: Vec<f64> = Vec::new();
     let mut scenarios = Vec::new();
     let mut i = 1;
     while i < args.len() {
@@ -57,6 +58,16 @@ fn main() {
             "--helper" => {
                 i += 1;
                 helpers.push(args[i].clone());
+            }
+            "--inputs" => {
+                i += 1;
+                // صف ورودی interactive: «۲۴۰,۳۰۰» → MC_INPUTS ستونی (تسک ۶۰)
+                inputs.extend(
+                    args[i]
+                        .split(',')
+                        .filter(|s| !s.trim().is_empty())
+                        .map(|s| s.trim().parse::<f64>().unwrap_or(f64::NAN)),
+                );
             }
             a => {
                 let (name, path) = a.split_once('=').expect("scenario must be name=path");
@@ -123,6 +134,14 @@ fn main() {
             mc_io::vfs::register(name, bytes);
         }
         let mut env = Environment::new();
+        if !inputs.is_empty() {
+            // صف پاسخ‌های input() — سناریوی s07 (تسک ۶۰)
+            let n = inputs.len();
+            env.set(
+                "MC_INPUTS",
+                mc_core::Value::Double(mc_core::Matrix::from_columns(n, 1, inputs.clone())),
+            );
+        }
         for (stem, source) in &helper_sources {
             mc_interp::register_source(&mut env, stem, source)
                 .unwrap_or_else(|e| panic!("helper {stem}: {e:?}"));

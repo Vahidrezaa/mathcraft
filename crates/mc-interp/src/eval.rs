@@ -279,6 +279,7 @@ fn expr_pos(e: &Expr) -> (u32, u32) {
         | Expr::Logic { line, col, .. }
         | Expr::Transpose { line, col, .. }
         | Expr::Matrix { line, col, .. }
+        | Expr::CellLit { line, col, .. }
         | Expr::Call { line, col, .. }
         | Expr::AnonFn { line, col, .. }
         | Expr::FnHandle { line, col, .. }
@@ -716,7 +717,6 @@ fn exec_stmt_inner(
                     return Ok((Flow::Normal, Vec::new()));
                 }
             }
-<<<<<<< HEAD
             // `set(gca|gcf, 'Prop', value, ...)` — مقصد ارزیابی نمی‌شود (هندل
             // گرافیکی نداریم)؛ بقیهٔ آرگومان‌ها ارزیابی و به لایهٔ رسم می‌روند.
             if let Expr::Call {
