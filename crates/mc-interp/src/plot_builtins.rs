@@ -141,7 +141,7 @@ pub fn apply(name: &str, args: &[Value], line: u32, col: u32) -> Result<(), McEr
         "sgtitle" => bi_title(args, line, col),
         "saveas" => bi_exportgraphics(args, line, col),
         "imagesc" => bi_imagesc_stub(args, line, col),
-        "boxplot" => Ok(()),         // جعبه‌ای؛ DTO ندارد (انحراف مستند)
+        "boxplot" => Ok(()), // جعبه‌ای؛ DTO ندارد (انحراف مستند)
         "set" => bi_set(args, line, col),
         "xline" => bi_const_line(args, true, line, col),
         "yline" => bi_const_line(args, false, line, col),
@@ -3568,7 +3568,6 @@ fn bi_figure(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     Ok(())
 }
 
-
 /// imagesc(A) — سطح تخت با نمای بالا؛ SurfKind::Surf + AxisEqual/Tight
 fn bi_imagesc_stub(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     if args.is_empty() || args.len() > 3 {
@@ -3621,7 +3620,6 @@ fn bi_imagesc_stub(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     session::emit(PlotOp::AxisTight);
     Ok(())
 }
-
 
 /// اعتبارسنجی می‌شوند (تسک ۶۰ — انحراف مستند COMPATIBILITY §رسم).
 fn bi_set(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
