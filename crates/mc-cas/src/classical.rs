@@ -50,19 +50,21 @@ pub fn with_numeric_constants(e: &Sym) -> Sym {
 
 fn relation_symbol(name: &str) -> Option<&'static str> {
     match name {
-        "eq" => Some("=="),
-        "ne" => Some("~="),
-        "lt" => Some("<"),
-        "le" => Some("<="),
-        "gt" => Some(">"),
-        "ge" => Some(">="),
+        "eq" | "==" => Some("=="),
+        "ne" | "~=" => Some("~="),
+        "lt" | "<" => Some("<"),
+        "le" | "<=" => Some("<="),
+        "gt" | ">" => Some(">"),
+        "ge" | ">=" => Some(">="),
         _ => None,
     }
 }
 
 /// گرهٔ رابطه — معادلهٔ متلب‌گونهٔ `lhs == rhs` به‌صورت گرهٔ Fn دوآرگومانی.
 pub fn relation(name: &str, lhs: Sym, rhs: Sym) -> Sym {
-    Sym::Fn(Arc::from(name), vec![lhs, rhs])
+    // نام خام (`==`) یا معیاری (`eq`)؟ هر دو → نام معیاری تا as_relation بشناسد
+    let canon = relation_symbol(name).unwrap_or("==");
+    Sym::Fn(Arc::from(canon), vec![lhs, rhs])
 }
 
 /// اگر گره رابطه باشد → (نماد متلب‌گونه، سمت چپ، سمت راست).

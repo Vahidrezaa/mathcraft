@@ -293,7 +293,17 @@ fn has_var_fn(e: &Sym, var: &str) -> bool {
         }
         Sym::Add(ts) => ts.iter().any(|t| has_var_fn(t, var)),
         Sym::Mul(fs) => fs.iter().any(|f| has_var_fn(f, var)),
-        Sym::Pow(b, ex) => has_var_fn(b, var) || has_var_fn(ex, var),
+        // توانِ صحیحِ متغیر چندجمله‌ای است نه تابع روی متغیر (x^2 نباید
+        // گارد «فراتر از جدول وارون‌ها» را فعال کند) — توان غیرصحیح (x^a،
+        // a نمادین) همان گارد قدیمی را می‌گیرد.
+        Sym::Pow(b, ex) => {
+            let int_exp = matches!(**ex, Sym::Integer(_));
+            if int_exp {
+                has_var_fn(b, var)
+            } else {
+                has_var_fn(b, var) || has_var_fn(ex, var)
+            }
+        }
         _ => false,
     }
 }

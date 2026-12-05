@@ -1849,6 +1849,18 @@ fn bi_double(args: &[Value], _n: usize) -> Result<Value, McError> {
     match &args[0] {
         // سمبولیک → عدد (CAS-0): کامل عددی باشد وگرنه خطای صادقانه
         Value::Sym(_) => crate::sym_ops::double_sym(&args[0], 0, 0),
+        // cell/list حل‌ها: هر عضو جدا double می‌شود (متلب: double([sym sym]))؛
+        // تک‌عضو (حل یکتا) → اسکالر مثل متلب که double(sol) عدد می‌دهد
+        Value::List(items) => {
+            if items.len() == 1 {
+                return crate::sym_ops::double_sym(&items[0], 0, 0);
+            }
+            let mut out = Vec::with_capacity(items.len());
+            for it in items {
+                out.push(crate::sym_ops::double_sym(it, 0, 0)?);
+            }
+            Ok(Value::List(out))
+        }
         Value::Double(m) => Ok(Value::Double(m.clone())),
         Value::Complex(z) => Ok(Value::Complex(z.clone())),
         Value::Char(s) => Ok(Value::Double(Value::char_codes_row(s))),

@@ -129,6 +129,7 @@ pub fn apply(name: &str, args: &[Value], line: u32, col: u32) -> Result<(), McEr
         "exportgraphics" => bi_exportgraphics(args, line, col),
         // ---- تسک ۶۰: گزاره‌های مکمل — صدای صادقانه برای آنهایی که آپ ندارند ----
         "close" => bi_close_stub(args, line, col),
+        "set" => bi_set(args, line, col),
         "box" => Ok(()),            // کادر محور در رندرر P1 همیشه روشن است (انحراف مستند)
         "text" => Ok(()),            // برچسب نقطه‌ای؛ DTO ندارد (انحراف مستند)
         "xline" | "yline" => Ok(()), // خط راهنمای ثابت؛ DTO ندارد (انحراف مستند)
@@ -143,7 +144,6 @@ pub fn apply(name: &str, args: &[Value], line: u32, col: u32) -> Result<(), McEr
         "line" => bi_plot(args, line, col),
         // set(gca/gcf, 'Prop', v, ...) — مشخصه‌های UI نادیده (تسک ۶۰؛ فقط
         // اعتبارسنجیِ سبک اول + مصرف زوج‌ها؛ انحراف مستند COMPATIBILITY)
-        "set" => bi_set(args, line, col),
         "gca" => Ok(()),           // شکل فعلی؛ خروجی ندارد در مسیر گزاره
         "gcf" => Ok(()),           // همان بالا
         "compass" => Ok(()),        // بُرش بردار؛ DTO ندارد (انحراف مستند)
@@ -957,6 +957,10 @@ fn bi_stem(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
         marker: None,
         label: None,
         marker_size: None,
+        marker_edge_color: None,
+        marker_face_color: None,
+        marker_edge_width: None,
+        filled: false,
     };
     let head_style = StyleSpec {
         color: s.color,
@@ -965,6 +969,10 @@ fn bi_stem(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
         marker: Some(s.marker.unwrap_or(mc_plot::spec::MarkerSpec::Circle)),
         label: None,
         marker_size: None,
+        marker_edge_color: None,
+        marker_face_color: None,
+        marker_edge_width: None,
+        filled: false,
     };
     session::emit(PlotOp::Line {
         series: vec![
@@ -1592,6 +1600,10 @@ fn bi_legend(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
                 session::emit(PlotOp::Legend {
                     entries: None,
                     position: LegendPos::Best,
+                    horizontal: false,
+                    num_columns: None,
+                    box_on: None,
+                    font_size: None,
                 });
                 return Ok(());
             }
@@ -1654,6 +1666,10 @@ fn bi_legend(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     session::emit(PlotOp::Legend {
         entries: Some(entries),
         position,
+        horizontal: false,
+        num_columns: None,
+        box_on: None,
+        font_size: None,
     });
     Ok(())
 }
@@ -2366,6 +2382,7 @@ fn bi_figure(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
 // ---- استاب‌های صادقانهٔ تسک ۶۰ (DTO در فاز بعد) ----
 
 /// close / close all / close(n) — بدون شکل باز در سندباکس
+
 fn bi_close_stub(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
     match args.first() {
         None => Ok(()),

@@ -754,7 +754,7 @@ fn exec_stmt_inner(
                         .iter()
                         .map(|a| eval_expr(a, env, depth))
                         .collect::<Result<_, _>>()?;
-                    crate::plot_builtins::apply_set(&vals, *line, *col)?;
+                    crate::plot_builtins::apply("set", &vals, *line, *col)?;
                     return Ok((Flow::Normal, Vec::new()));
                 }
             }
@@ -2727,14 +2727,9 @@ fn eval_expr_end(
                     "Transpose of symbolic values needs symbolic matrices — a later CAS phase.",
                     "ترانهادهٔ مقادیر سمبولیک به ماتریس سمبولیک نیاز دارد — فاز بعدی CAS.",
                 )),
-                // CAS-2: ترانهادهٔ cell — صادقانه رد
-                Value::List(_) => Err(McError::new(
-                    ids::UNSUPPORTED,
-                    *line,
-                    *col,
-                    "Transpose of a cell (list) value is not supported yet.",
-                    "ترانهادهٔ مقدار cell (لیست) هنوز پشتیبانی نمی‌شود.",
-                )),
+                // cell/list: ترانهادهٔ محتوایی — اعضا تخت با حفظ نوع (متلب: ستون
+                // می‌شود؛ اینجا بدون شکل ۲بعدی cell، همان ترتیب تخت برمی‌گردد)
+                Value::List(_) => Ok(v),
                 Value::Double(m) => {
                     let mut out = Matrix::full(m.cols(), m.rows(), 0.0);
                     for c in 0..m.cols() {
@@ -3761,6 +3756,16 @@ fn negate(v: &Value) -> Result<Value, McError> {
 }
 
 fn apply_compare(op: CmpOp, l: &Value, r: &Value, line: u32, col: u32) -> Result<Value, McError> {
+    // سمبولیک == سمبولیک → گرهٔ رابطه (متلب: q = x^2-5*x+6 == 0 معادله است؛
+    // solve/int با آن کار می‌کنند). ~= و ترتیبی‌ها همان مسیر عددی می‌مانند.
+    if matches!(op, CmpOp::Eq)
+        && matches!(l, Value::Sym(_))
+        && matches!(r, Value::Sym(_) | Value::Double(_) | Value::Complex(_))
+    {
+        let a = crate::sym_ops::operand_sym(l, line, col)?;
+        let b = crate::sym_ops::operand_sym(r, line, col)?;
+        return Ok(Value::Sym(Arc::new(mc_cas::classical::relation("==", a, b))));
+    }
     // مختلط: == و ~= عنصری؛ ترتیبی (< > <= >=) خطای صادقانه متلب
     let complex_involved = matches!(l, Value::Complex(_)) || matches!(r, Value::Complex(_));
     if complex_involved {

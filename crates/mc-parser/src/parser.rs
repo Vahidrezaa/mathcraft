@@ -916,34 +916,6 @@ impl Parser {
         Ok(expr)
     }
 
-    /// آرایهٔ سلولی لفظی `{'a', 'b'}` / `{1; 2}` (تسک ۶۰) — اعضا با `,`/فاصله
-    /// یا `;`/newline جدا می‌شوند؛ همه در یک بردار تخت (شکل ۲بعدی cell
-    /// هنوز مدل نشده — انحراف مستند COMPATIBILITY).
-    fn parse_cell_literal(&mut self) -> Result<Expr, McError> {
-        let t = self.bump(); // {
-        let mut items: Vec<Expr> = Vec::new();
-        if !self.at(&Tok::RBrace) {
-            loop {
-                let item = self.parse_expr()?;
-                items.push(item);
-                if self.at(&Tok::Comma) {
-                    self.bump();
-                    continue;
-                }
-                if self.at(&Tok::Semicolon) || self.at(&Tok::Newline) {
-                    self.bump(); // جداکنندهٔ عضو بعدی (شکل سطری/ستونی تخت می‌شود)
-                    continue;
-                }
-                break;
-            }
-        }
-        self.expect_tok(&Tok::RBrace, "'}'", "«}»")?;
-        Ok(Expr::CellLit {
-            items,
-            line: t.line,
-            col: t.col,
-        })
-    }
 
     /// اندیس آکولادی پسوندی `base{i}` — گام 4.3/CAS-2: همیشه `BraceIndex`
     /// (فراخوانی با آکولاد معنا ندارد)؛ خالی → خطا مثل `expr(2)`.
@@ -1092,11 +1064,7 @@ impl Parser {
                 Ok(Expr::Str(s))
             }
             Tok::LBracket => self.parse_matrix(),
-            Tok::LBrace => {
-                // آرایهٔ سلولی لفظی `{'a', 1.5}` (تسک ۶۰) — درخت CellLit؛
-                // ارزیاب Value::List می‌سازد
-                self.parse_cell_literal()
-            }
+            Tok::LBrace => self.parse_cell(),
             Tok::At => {
                 self.bump();
                 // هندل نام‌دار `@f` — توکن بعد Ident است نه پرانتز (سمانتیک متلب §9)
