@@ -13,7 +13,7 @@ use crate::registry_t60_util as u;
 /// دو برابر π — دورهٔ امواج square/sawtooth و دامنهٔ پرشِ unwrap.
 const TAU: f64 = 2.0 * std::f64::consts::PI;
 /// ۲/√π — مشتق erf در صفر (برای رفینمنت نیوتنی).
-const TWO_OVER_SQRT_PI: f64 = 1.1283791670955126;
+const TWO_OVER_SQRT_PI: f64 = std::f64::consts::FRAC_2_SQRT_PI;
 
 pub type Builtin = crate::registry::Builtin;
 pub type MultiBuiltin = crate::registry_p2::MultiBuiltin;
@@ -177,7 +177,7 @@ fn fft_pow2(re: &mut [f64], im: &mut [f64], inverse: bool) {
 
 /// FFT طول دلخواه: توان ۲ → هستهٔ مستقیم؛ غیر آن → الگوریتم Bluestein
 /// (chirp-z) روی هستهٔ توان ۲. اندازهٔ کاری m ≥ 2n−1 از بودجه می‌گذرد.
-fn fft_1d(re: &mut Vec<f64>, im: &mut Vec<f64>, inverse: bool) -> Result<(), McError> {
+fn fft_1d(re: &mut [f64], im: &mut [f64], inverse: bool) -> Result<(), McError> {
     let n = re.len();
     if n.is_power_of_two() {
         fft_pow2(re, im, inverse);
@@ -660,8 +660,8 @@ fn trapz_common(args: &[Value], name: &str, cumulative: bool) -> Result<Value, M
     }
     let dim = match dim_given {
         None => first_non_singleton(&ym),
-        Some(d) if d == 1.0 => 1,
-        Some(d) if d == 2.0 => 2,
+        Some(1.0) => 1,
+        Some(2.0) => 2,
         Some(d) => {
             return Err(u::err(
                 format!("{name}: dim must be 1 or 2, got {d}."),
@@ -965,7 +965,7 @@ fn bi_erfcinv(args: &[Value], _n: usize) -> Result<Value, McError> {
 /// هم‌شکل A. هر فراخوانی باید اسکالر عددی برگرداند (UniformOutput=true).
 fn bi_arrayfun(args: &[Value], _n: usize) -> Result<Value, McError> {
     const NAME: &str = "arrayfun";
-    let f = match args.get(0) {
+    let f = match args.first() {
         Some(Value::Anon(f)) => f.clone(),
         Some(other) => {
             return Err(u::err(
@@ -1308,16 +1308,16 @@ fn prominence_of(x: &[f64], p: usize) -> f64 {
         l -= 1;
     }
     let mut left = f64::INFINITY;
-    for i in l..p {
-        left = left.min(x[i]);
+    for &xi in &x[l..p] {
+        left = left.min(xi);
     }
     let mut r = p;
     while r + 1 < x.len() && x[r + 1] <= v {
         r += 1;
     }
     let mut right = f64::INFINITY;
-    for i in p + 1..=r {
-        right = right.min(x[i]);
+    for &xi in &x[p + 1..=r] {
+        right = right.min(xi);
     }
     v - left.max(right)
 }

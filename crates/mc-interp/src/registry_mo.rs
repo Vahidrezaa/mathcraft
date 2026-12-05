@@ -97,7 +97,7 @@ fn is_vector(m: &Matrix) -> bool {
 /// [m, n] = size(A) / [d1, d2] = size(A, dim)
 fn mo_size(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
     const NAME: &str = "size";
-    if nargout < 1 || nargout > 2 {
+    if !(1..=2).contains(&nargout) {
         return Err(err(
             format!("{NAME}: needs one or two outputs."),
             format!("{NAME}: یک یا دو خروجی لازم است."),
@@ -267,7 +267,7 @@ fn reduce_cols(a: &Matrix, is_max: bool, omitnan: bool) -> (Vec<f64>, Vec<f64>) 
 /// مسیر مشترک max/min چندخروجی — خروجی‌ها به تعداد nargout.
 fn mo_maxmin(args: &[Value], nargout: usize, is_max: bool) -> Result<Vec<Value>, McError> {
     let name = if is_max { "max" } else { "min" };
-    if nargout < 1 || nargout > 2 {
+    if !(1..=2).contains(&nargout) {
         return Err(err(
             format!("{name}: needs one or two outputs."),
             format!("{name}: یک یا دو خروجی لازم است."),
@@ -350,7 +350,7 @@ fn mo_min(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
 
 fn mo_meshgrid(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
     const NAME: &str = "meshgrid";
-    if nargout < 1 || nargout > 2 {
+    if !(1..=2).contains(&nargout) {
         return Err(err(
             format!("{NAME}: needs one or two outputs."),
             format!("{NAME}: یک یا دو خروجی لازم است."),
@@ -414,7 +414,7 @@ fn mo_meshgrid(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
 /// (نسخهٔ تک‌خروجی در registry::bi_find جداگانه k می‌گیرد).
 fn mo_find(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
     const NAME: &str = "find";
-    if nargout < 2 || nargout > 3 {
+    if !(2..=3).contains(&nargout) {
         return Err(err(
             format!("{NAME}: needs two or three outputs."),
             format!("{NAME}: دو یا سه خروجی لازم است."),

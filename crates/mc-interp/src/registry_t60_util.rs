@@ -37,10 +37,6 @@ pub(crate) fn row_value(v: Vec<f64>) -> Value {
 }
 
 /// آیا مقدار عددی است (double یا مختلط)؟
-pub(crate) fn is_numeric(v: &Value) -> bool {
-    matches!(v, Value::Double(_) | Value::Complex(_))
-}
-
 /// ماتریس حقیقی از یک مقدار — double، یا مختلطِ کاملاً حقیقی.
 pub(crate) fn matrix_of(v: &Value, name: &str) -> Result<Matrix, McError> {
     match v {
@@ -88,18 +84,6 @@ pub(crate) fn need_scalar(args: &[Value], i: usize, name: &str) -> Result<f64, M
             format!("{name}: آرگومان {} لازم است.", i + 1),
         )),
     }
-}
-
-/// اسکالر صحیح از آرگومان `i` (خطا اگر اعشار داشته باشد).
-pub(crate) fn need_index(args: &[Value], i: usize, name: &str) -> Result<usize, McError> {
-    let k = need_scalar(args, i, name)?;
-    if !k.is_finite() || k.fract() != 0.0 || k < 1.0 {
-        return Err(err(
-            format!("{name}: argument {} must be a positive integer.", i + 1),
-            format!("{name}: آرگومان {} باید صحیح مثبت باشد.", i + 1),
-        ));
-    }
-    Ok(k as usize)
 }
 
 /// بردار تخت از آرگومان `i` (هر جهتی، به ترتیب ستونی).

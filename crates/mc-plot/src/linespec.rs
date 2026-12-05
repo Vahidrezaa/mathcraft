@@ -68,9 +68,10 @@ pub fn parse(spec: &str) -> Result<LineSpecParts, String> {
     // NV معنا دارد؛ در رشتهٔ LineSpec جای مستقیم ندارد ولی این‌جا پذیرفته
     // می‌شود تا set-style مسیر مقدار بپذیرد (تسک ۶۰).
     if s.eq_ignore_ascii_case("none") {
-        let mut parts = LineSpecParts::default();
-        parts.dash = Some(DashSpec::Invisible);
-        return Ok(parts);
+        return Ok(LineSpecParts {
+            dash: Some(DashSpec::Invisible),
+            ..Default::default()
+        });
     }
     let mut parts = LineSpecParts::default();
     let mut chars = s.chars().peekable();

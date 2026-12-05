@@ -286,8 +286,8 @@ fn expr_pos(e: &Expr) -> (u32, u32) {
         | Expr::Field { line, col, .. }
         | Expr::Index { line, col, .. }
         | Expr::BraceIndex { line, col, .. }
-        | Expr::CellLit { line, col, .. } => (*line, *col),
-        Expr::Unary { line, col, .. } | Expr::Range { line, col, .. } => (*line, *col),
+        | Expr::Unary { line, col, .. }
+        | Expr::Range { line, col, .. } => (*line, *col),
         Expr::Num(_) | Expr::Imag(_) | Expr::Str(_) => (0, 0),
     }
 }
@@ -3764,7 +3764,9 @@ fn apply_compare(op: CmpOp, l: &Value, r: &Value, line: u32, col: u32) -> Result
     {
         let a = crate::sym_ops::operand_sym(l, line, col)?;
         let b = crate::sym_ops::operand_sym(r, line, col)?;
-        return Ok(Value::Sym(Arc::new(mc_cas::classical::relation("==", a, b))));
+        return Ok(Value::Sym(Arc::new(mc_cas::classical::relation(
+            "==", a, b,
+        ))));
     }
     // مختلط: == و ~= عنصری؛ ترتیبی (< > <= >=) خطای صادقانه متلب
     let complex_involved = matches!(l, Value::Complex(_)) || matches!(r, Value::Complex(_));

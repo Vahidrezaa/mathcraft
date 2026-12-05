@@ -663,7 +663,7 @@ fn norm_inv_std(p: f64) -> f64 {
         -3.969683028665376e+01,
         2.209460984245205e+02,
         -2.759285104469687e+02,
-        1.383577518672690e+02,
+        1.383_577_518_672_69e2,
         -3.066479806614716e+01,
         2.506628277459239e+00,
     ];
@@ -717,14 +717,14 @@ fn norm_inv_std(p: f64) -> f64 {
 /// ln Γ(x) — Lanczos (g=7)؛ بازتاب برای x < ½.
 fn lgamma(x: f64) -> f64 {
     const C: [f64; 9] = [
-        0.99999999999980993,
+        0.999_999_999_999_809_9,
         676.5203681218851,
         -1259.1392167224028,
-        771.32342877765313,
-        -176.61502916214059,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
         12.507343278686905,
         -0.13857109526572012,
-        9.9843695780195716e-6,
+        9.984_369_578_019_572e-6,
         1.5056327351493116e-7,
     ];
     let pi = std::f64::consts::PI;
@@ -741,8 +741,8 @@ fn lgamma(x: f64) -> f64 {
         let y = x - 1.0;
         let mut a = C[0];
         let t = y + 7.5;
-        for i in 1..9 {
-            a += C[i] / (y + i as f64);
+        for (i, &ci) in C.iter().enumerate().take(9).skip(1) {
+            a += ci / (y + i as f64);
         }
         0.5 * (2.0 * pi).ln() + (y + 0.5) * t.ln() - t + a.ln()
     }
@@ -1020,7 +1020,7 @@ fn ttest_outputs(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> 
         && d.len() == xs.len()
         && args
             .get(1)
-            .map_or(false, |v| matches!(v, Value::Double(m) if m.is_scalar()))
+            .is_some_and(|v| matches!(v, Value::Double(m) if m.is_scalar()))
     {
         mean_of(
             &xs.iter()
@@ -1356,9 +1356,9 @@ impl Lin {
 
     fn tmul(&self, y: &[f64]) -> Vec<f64> {
         let mut out = vec![0.0; self.cols];
-        for r in 0..self.rows {
-            for c in 0..self.cols {
-                out[c] += self.at(r, c) * y[r];
+        for (r, &yr) in y.iter().enumerate().take(self.rows) {
+            for (c, oc) in out.iter_mut().enumerate() {
+                *oc += self.at(r, c) * yr;
             }
         }
         out
@@ -1910,7 +1910,7 @@ fn lp_solve(f: &[f64], a: &Lin, ae: &Lin, l: &[f64], u: &[f64]) -> Result<LpSol,
             None => break,
         };
         let alpha = (0.995 * ctx.ratio(&d)).min(1.0);
-        if !(alpha > 0.0) {
+        if alpha <= 0.0 || alpha.is_nan() {
             break;
         }
         for i in 0..n {

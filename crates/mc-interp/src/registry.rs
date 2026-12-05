@@ -1878,13 +1878,6 @@ fn bi_double(args: &[Value], _n: usize) -> Result<Value, McError> {
             "double: structs have no numeric form; extract fields with s.f first.",
             "double: ساختار شکل عددی ندارد؛ ابتدا فیلد را با s.f بیرون بکشید.",
         )),
-        Value::List(_) => Err(McError::new(
-            ids::TYPE_ERROR,
-            0,
-            0,
-            "double: cell (list) has no numeric form; extract elements first (planned).",
-            "double: cell (لیست) شکل عددی ندارد؛ ابتدا اعضا را جدا کنید (در برنامه).",
-        )),
     }
 }
 
@@ -2056,7 +2049,7 @@ fn bi_mat2str(args: &[Value], _n: usize) -> Result<Value, McError> {
             // log10(0) ناهم‌متناهی است — صفر صریحاً (وگرنه i32 سرریز می‌کند)
             "0".to_owned()
         } else {
-            let t = format!("{x:.d$e}", d = digits - 1);
+            let _t = format!("{x:.d$e}", d = digits - 1);
             let t = format!("{x:.d$e}", d = digits - 1);
             // بازنویسی نماد علمی به شکل قابل-eval: 1.2345e+04 → 1.2345e+04 متلب
             let v: f64 = t.parse().unwrap_or(x);
@@ -2221,7 +2214,7 @@ fn bi_lines(args: &[Value], _n: usize) -> Result<Value, McError> {
         [0.929_0, 0.694_0, 0.125_0],
         [0.494_0, 0.184_0, 0.556_0],
         [0.466_0, 0.674_0, 0.188_0],
-        [0.301_0, 0.745_0, 0.933_0],
+        [0.3010_1, 0.745_0, 0.933_0],
         [0.635_0, 0.078_0, 0.184_0],
     ];
     let n = match args.first() {

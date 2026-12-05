@@ -316,8 +316,7 @@ fn numeric_fallback(eq: &Sym, var: &str, e: CasError) -> Result<Vec<Sym>, CasErr
 fn sort_roots(roots: Vec<Sym>) -> Vec<Sym> {
     let keyed: Option<Vec<(f64, Sym)>> = roots
         .iter()
-        .cloned()
-        .map(|r| r.to_f64().ok().map(|v| (v, r)))
+        .map(|r| r.to_f64().ok().map(|v| (v, r.clone())))
         .collect();
     match keyed {
         Some(mut k) => {

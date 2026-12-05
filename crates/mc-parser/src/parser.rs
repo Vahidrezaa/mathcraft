@@ -916,7 +916,6 @@ impl Parser {
         Ok(expr)
     }
 
-
     /// اندیس آکولادی پسوندی `base{i}` — گام 4.3/CAS-2: همیشه `BraceIndex`
     /// (فراخوانی با آکولاد معنا ندارد)؛ خالی → خطا مثل `expr(2)`.
     fn parse_brace_postfix(&mut self, expr: Expr) -> Result<Expr, McError> {
