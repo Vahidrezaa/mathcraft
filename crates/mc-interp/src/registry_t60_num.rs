@@ -1759,12 +1759,12 @@ mod tests {
             24.24871130596428,
             -24.24871130596428,
         ];
-        check(&bi_fft(&[m34.clone()], 1).unwrap(), &wre, &wim, 3, 4, 1e-9);
+        check(&bi_fft(std::slice::from_ref(&m34), 1).unwrap(), &wre, &wim, 3, 4, 1e-9);
         let shifted = [
             4.5, 7.0, -16.0, 6.0, 10.0, -22.0, 1.5, 1.0, -4.0, 3.0, 4.0, -10.0,
         ];
         check(
-            &bi_fftshift(&[m34.clone()], 1).unwrap(),
+            &bi_fftshift(std::slice::from_ref(&m34), 1).unwrap(),
             &shifted,
             &[],
             3,
@@ -1772,7 +1772,7 @@ mod tests {
             1e-12,
         );
         // معکوس بودن جابه‌جایی‌ها
-        let sh = bi_fftshift(&[m34.clone()], 1).unwrap();
+        let sh = bi_fftshift(std::slice::from_ref(&m34), 1).unwrap();
         assert_eq!(bi_ifftshift(&[sh], 1).unwrap(), m34);
         check(
             &bi_fftshift(&[row((0..5).map(|i| i as f64).collect())], 1).unwrap(),
@@ -1802,7 +1802,7 @@ mod tests {
             Value::Complex(_)
         ));
         assert_eq!(
-            bi_ifftshift(&[bi_fftshift(&[z.clone()], 1).unwrap()], 1).unwrap(),
+            bi_ifftshift(&[bi_fftshift(std::slice::from_ref(&z), 1).unwrap()], 1).unwrap(),
             z
         );
     }
@@ -1819,7 +1819,7 @@ mod tests {
                 4.283185307179586,
                 1.2831853071795862,
                 3.2831853071795862,
-                6.283185307179586,
+                std::f64::consts::TAU,
             ],
             &[],
             1,
@@ -1997,7 +1997,7 @@ mod tests {
         assert!(nzr[0].is_nan() && nzr[1] == 2.0);
         // trapz(y) با گام ۱؛ cumtrapz با x نامنظم
         let y = row(vec![1.0, 2.0, 1.5, -1.0, 4.0]);
-        assert_eq!(bi_trapz(&[y.clone()], 1).unwrap(), s(5.0));
+        assert_eq!(bi_trapz(std::slice::from_ref(&y), 1).unwrap(), s(5.0));
         let x = row(vec![0.0, 0.5, 1.1, 2.0, 3.3]);
         assert!((parts(&bi_trapz(&[x.clone(), y.clone()], 1).unwrap()).0[0] - 3.975).abs() < 1e-12);
         check(
@@ -2011,7 +2011,7 @@ mod tests {
         // ماتریس: انتگرال هر ستون → سطر
         let ym = mat(3, 3, vec![1.0, 4.0, 7.0, 2.0, 5.0, 8.0, 3.0, 6.0, 9.0]);
         check(
-            &bi_trapz(&[ym.clone()], 1).unwrap(),
+            &bi_trapz(std::slice::from_ref(&ym), 1).unwrap(),
             &[8.0, 10.0, 12.0],
             &[],
             1,
@@ -2174,7 +2174,7 @@ mod tests {
         let (re, _, r, c) = parts(&out);
         assert_eq!((r, c), (1, 2));
         assert!((re[0] - 248.68519909842224).abs() < 1e-9, "{}", re[0]);
-        assert!((re[1] - 272.32480293652376).abs() < 1e-9, "{}", re[1]);
+        assert!((re[1] - 272.3248029365238).abs() < 1e-9, "{}", re[1]);
         // ماتریس 2×2 → شکل حفظ می‌شود؛ خروجی مختلط → مختلط
         let sq: mc_core::AnonCall = Arc::new(|args: &[Value]| {
             let x = match args.first() {
@@ -2267,16 +2267,16 @@ mod tests {
         );
         // درجه‌ها: صفرهای دقیق
         let angs = row(vec![30.0, 90.0, 180.0, 0.0, 45.0, 270.0, -90.0]);
-        let sin_d = parts(&bi_sind(&[angs.clone()], 1).unwrap()).0;
+        let sin_d = parts(&bi_sind(std::slice::from_ref(&angs), 1).unwrap()).0;
         assert!(
             (sin_d[0] - 0.5).abs() < 1e-15 && sin_d[1] == 1.0 && sin_d[2] == 0.0 && sin_d[3] == 0.0
         );
         assert!(
-            (sin_d[4] - 0.7071067811865476).abs() < 1e-15 && sin_d[5] == -1.0 && sin_d[6] == -1.0
+            (sin_d[4] - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-15 && sin_d[5] == -1.0 && sin_d[6] == -1.0
         );
-        let cos_d = parts(&bi_cosd(&[angs.clone()], 1).unwrap()).0;
+        let cos_d = parts(&bi_cosd(std::slice::from_ref(&angs), 1).unwrap()).0;
         assert!(cos_d[1] == 0.0 && cos_d[2] == -1.0 && cos_d[3] == 1.0);
-        let tan_d = parts(&bi_tand(&[angs.clone()], 1).unwrap()).0;
+        let tan_d = parts(&bi_tand(std::slice::from_ref(&angs), 1).unwrap()).0;
         assert!(tan_d[1].is_infinite() && tan_d[5].is_infinite() && tan_d[6].is_infinite());
         assert!((tan_d[3] - 0.0).abs() < 1e-15 && (tan_d[4] - 1.0).abs() < 1e-15);
         assert!((parts(&bi_asind(&[s(0.5)], 1).unwrap()).0[0] - 30.0).abs() < 1e-12);
@@ -2292,14 +2292,14 @@ mod tests {
         let v = u::col_value(vec![
             0.0, 1.0, 0.0, 3.0, 3.0, 2.0, 1.0, 5.0, 0.0, 4.0, 1.0, 0.0, 2.0, 2.0, 0.0,
         ]);
-        let outs = bi_findpeaks_multi(&[v.clone()], 2).unwrap();
+        let outs = bi_findpeaks_multi(std::slice::from_ref(&v), 2).unwrap();
         assert_eq!(outs.len(), 2);
         check(&outs[0], &[1.0, 3.0, 5.0, 4.0, 2.0], &[], 5, 1, 0.0);
         check(&outs[1], &[2.0, 4.0, 8.0, 10.0, 13.0], &[], 5, 1, 0.0);
         // nargout=1 فقط قله‌ها؛ شکل تک‌خروجی همان
-        assert_eq!(bi_findpeaks_multi(&[v.clone()], 1).unwrap().len(), 1);
-        assert_eq!(bi_findpeaks(&[v.clone()], 1).unwrap(), outs[0]);
-        assert!(bi_findpeaks_multi(&[v.clone()], 3).is_err());
+        assert_eq!(bi_findpeaks_multi(std::slice::from_ref(&v), 1).unwrap().len(), 1);
+        assert_eq!(bi_findpeaks(std::slice::from_ref(&v), 1).unwrap(), outs[0]);
+        assert!(bi_findpeaks_multi(std::slice::from_ref(&v), 3).is_err());
         // MinPeakHeight=2.5 → [4 8 10]؛ MinPeakProminence=1.5 → [4 8 10 13]
         // (قلهٔ ۲ برجستگی ۱ دارد: هر دو سویش کمینهٔ ۰)
         let h = Value::Char("MinPeakHeight".into());

@@ -688,6 +688,318 @@ abstract class ConsoleEvent_ClearConsole extends ConsoleEvent {
 }
 
 /// @nodoc
+mixin _$FsOpResult {
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function() ok,
+    required TResult Function(String message) err,
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function()? ok,
+    TResult? Function(String message)? err,
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function()? ok,
+    TResult Function(String message)? err,
+    required TResult orElse(),
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(FsOpResult_Ok value) ok,
+    required TResult Function(FsOpResult_Err value) err,
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(FsOpResult_Ok value)? ok,
+    TResult? Function(FsOpResult_Err value)? err,
+  }) =>
+      throw _privateConstructorUsedError;
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(FsOpResult_Ok value)? ok,
+    TResult Function(FsOpResult_Err value)? err,
+    required TResult orElse(),
+  }) =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $FsOpResultCopyWith<$Res> {
+  factory $FsOpResultCopyWith(
+          FsOpResult value, $Res Function(FsOpResult) then) =
+      _$FsOpResultCopyWithImpl<$Res, FsOpResult>;
+}
+
+/// @nodoc
+class _$FsOpResultCopyWithImpl<$Res, $Val extends FsOpResult>
+    implements $FsOpResultCopyWith<$Res> {
+  _$FsOpResultCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
+}
+
+/// @nodoc
+abstract class _$$FsOpResult_OkImplCopyWith<$Res> {
+  factory _$$FsOpResult_OkImplCopyWith(
+          _$FsOpResult_OkImpl value, $Res Function(_$FsOpResult_OkImpl) then) =
+      __$$FsOpResult_OkImplCopyWithImpl<$Res>;
+}
+
+/// @nodoc
+class __$$FsOpResult_OkImplCopyWithImpl<$Res>
+    extends _$FsOpResultCopyWithImpl<$Res, _$FsOpResult_OkImpl>
+    implements _$$FsOpResult_OkImplCopyWith<$Res> {
+  __$$FsOpResult_OkImplCopyWithImpl(
+      _$FsOpResult_OkImpl _value, $Res Function(_$FsOpResult_OkImpl) _then)
+      : super(_value, _then);
+
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
+}
+
+/// @nodoc
+
+class _$FsOpResult_OkImpl extends FsOpResult_Ok {
+  const _$FsOpResult_OkImpl() : super._();
+
+  @override
+  String toString() {
+    return 'FsOpResult.ok()';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is _$FsOpResult_OkImpl);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function() ok,
+    required TResult Function(String message) err,
+  }) {
+    return ok();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function()? ok,
+    TResult? Function(String message)? err,
+  }) {
+    return ok?.call();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function()? ok,
+    TResult Function(String message)? err,
+    required TResult orElse(),
+  }) {
+    if (ok != null) {
+      return ok();
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(FsOpResult_Ok value) ok,
+    required TResult Function(FsOpResult_Err value) err,
+  }) {
+    return ok(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(FsOpResult_Ok value)? ok,
+    TResult? Function(FsOpResult_Err value)? err,
+  }) {
+    return ok?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(FsOpResult_Ok value)? ok,
+    TResult Function(FsOpResult_Err value)? err,
+    required TResult orElse(),
+  }) {
+    if (ok != null) {
+      return ok(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class FsOpResult_Ok extends FsOpResult {
+  const factory FsOpResult_Ok() = _$FsOpResult_OkImpl;
+  const FsOpResult_Ok._() : super._();
+}
+
+/// @nodoc
+abstract class _$$FsOpResult_ErrImplCopyWith<$Res> {
+  factory _$$FsOpResult_ErrImplCopyWith(_$FsOpResult_ErrImpl value,
+          $Res Function(_$FsOpResult_ErrImpl) then) =
+      __$$FsOpResult_ErrImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({String message});
+}
+
+/// @nodoc
+class __$$FsOpResult_ErrImplCopyWithImpl<$Res>
+    extends _$FsOpResultCopyWithImpl<$Res, _$FsOpResult_ErrImpl>
+    implements _$$FsOpResult_ErrImplCopyWith<$Res> {
+  __$$FsOpResult_ErrImplCopyWithImpl(
+      _$FsOpResult_ErrImpl _value, $Res Function(_$FsOpResult_ErrImpl) _then)
+      : super(_value, _then);
+
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? message = null,
+  }) {
+    return _then(_$FsOpResult_ErrImpl(
+      message: null == message
+          ? _value.message
+          : message // ignore: cast_nullable_to_non_nullable
+              as String,
+    ));
+  }
+}
+
+/// @nodoc
+
+class _$FsOpResult_ErrImpl extends FsOpResult_Err {
+  const _$FsOpResult_ErrImpl({required this.message}) : super._();
+
+  @override
+  final String message;
+
+  @override
+  String toString() {
+    return 'FsOpResult.err(message: $message)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$FsOpResult_ErrImpl &&
+            (identical(other.message, message) || other.message == message));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, message);
+
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$FsOpResult_ErrImplCopyWith<_$FsOpResult_ErrImpl> get copyWith =>
+      __$$FsOpResult_ErrImplCopyWithImpl<_$FsOpResult_ErrImpl>(
+          this, _$identity);
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function() ok,
+    required TResult Function(String message) err,
+  }) {
+    return err(message);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function()? ok,
+    TResult? Function(String message)? err,
+  }) {
+    return err?.call(message);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function()? ok,
+    TResult Function(String message)? err,
+    required TResult orElse(),
+  }) {
+    if (err != null) {
+      return err(message);
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(FsOpResult_Ok value) ok,
+    required TResult Function(FsOpResult_Err value) err,
+  }) {
+    return err(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(FsOpResult_Ok value)? ok,
+    TResult? Function(FsOpResult_Err value)? err,
+  }) {
+    return err?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(FsOpResult_Ok value)? ok,
+    TResult Function(FsOpResult_Err value)? err,
+    required TResult orElse(),
+  }) {
+    if (err != null) {
+      return err(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class FsOpResult_Err extends FsOpResult {
+  const factory FsOpResult_Err({required final String message}) =
+      _$FsOpResult_ErrImpl;
+  const FsOpResult_Err._() : super._();
+
+  String get message;
+
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$FsOpResult_ErrImplCopyWith<_$FsOpResult_ErrImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
 mixin _$PlotColor {
   @optionalTypeArgs
   TResult when<TResult extends Object?>({

@@ -107,6 +107,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileWrite dco_decode_file_write(dynamic raw);
 
   @protected
+  FsEntry dco_decode_fs_entry(dynamic raw);
+
+  @protected
+  FsListResult dco_decode_fs_list_result(dynamic raw);
+
+  @protected
+  FsListing dco_decode_fs_listing(dynamic raw);
+
+  @protected
+  FsOpResult dco_decode_fs_op_result(dynamic raw);
+
+  @protected
+  FsReadResult dco_decode_fs_read_result(dynamic raw);
+
+  @protected
   HAlign dco_decode_h_align(dynamic raw);
 
   @protected
@@ -144,6 +159,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FileWrite> dco_decode_list_file_write(dynamic raw);
+
+  @protected
+  List<FsEntry> dco_decode_list_fs_entry(dynamic raw);
 
   @protected
   List<Float64List> dco_decode_list_list_prim_f_64_strict(dynamic raw);
@@ -381,6 +399,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileWrite sse_decode_file_write(SseDeserializer deserializer);
 
   @protected
+  FsEntry sse_decode_fs_entry(SseDeserializer deserializer);
+
+  @protected
+  FsListResult sse_decode_fs_list_result(SseDeserializer deserializer);
+
+  @protected
+  FsListing sse_decode_fs_listing(SseDeserializer deserializer);
+
+  @protected
+  FsOpResult sse_decode_fs_op_result(SseDeserializer deserializer);
+
+  @protected
+  FsReadResult sse_decode_fs_read_result(SseDeserializer deserializer);
+
+  @protected
   HAlign sse_decode_h_align(SseDeserializer deserializer);
 
   @protected
@@ -420,6 +453,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FileWrite> sse_decode_list_file_write(SseDeserializer deserializer);
+
+  @protected
+  List<FsEntry> sse_decode_list_fs_entry(SseDeserializer deserializer);
 
   @protected
   List<Float64List> sse_decode_list_list_prim_f_64_strict(
@@ -668,6 +704,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_file_write(FileWrite self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fs_entry(FsEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_fs_list_result(FsListResult self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_fs_listing(FsListing self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_fs_op_result(FsOpResult self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_fs_read_result(FsReadResult self, SseSerializer serializer);
+
+  @protected
   void sse_encode_h_align(HAlign self, SseSerializer serializer);
 
   @protected
@@ -709,6 +760,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_file_write(
       List<FileWrite> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_fs_entry(List<FsEntry> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_list_prim_f_64_strict(

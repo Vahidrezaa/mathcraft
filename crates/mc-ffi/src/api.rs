@@ -1663,6 +1663,101 @@ pub fn which_name(name: String) -> Option<String> {
     None
 }
 
+// ---------------------------------------------------------------------------
+// مدیریت فایل داخلی (task61) — قرارداد fs_* روی فاساد fs_facade
+// الحاقی غیر‌شکننده: قرارداد v1 دست‌نخورده می‌ماند (فقط افزودن).
+// انواع باید «مستقیماً» در api تعریف شوند تا FRB codegen ببیندشان —
+// re-export از ماژول دیگر توسط codegen نادیده گرفته می‌شود.
+// ---------------------------------------------------------------------------
+
+/// یک مدخل فایل‌منیجر — همان فیلدهای FsEntry در mc-fs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FsEntry {
+    pub name: String,
+    /// مسیر منطقی UI (نسبی به ریشه کاربر، با / جدا).
+    pub path: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub ext: String,
+    /// mtime در ثانیه epoch — 0 اگر نامعلوم.
+    pub modified: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FsListing {
+    pub entries: Vec<FsEntry>,
+    pub truncated: bool,
+}
+
+/// نتیجه یک عملیات فایل — `ok` یا خطای ساختاریافته مثل بقیه قرارداد.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FsOpResult {
+    Ok,
+    Err { message: String },
+}
+
+/// نتیجه fs_read — متن یا خطا (هر دو None = هرگز).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FsReadResult {
+    pub text: Option<String>,
+    pub error: Option<String>,
+}
+
+/// نتیجه fs_list — داده + خطای اختیاری (الگوی RegisterResult).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FsListResult {
+    pub listing: FsListing,
+    pub error: Option<String>,
+}
+
+pub fn fs_list(path: String) -> FsListResult {
+    crate::fs_facade::list(path)
+}
+
+pub fn fs_mkdir(path: String) -> FsOpResult {
+    crate::fs_facade::make_dir(path)
+}
+
+pub fn fs_create_file(path: String) -> FsOpResult {
+    crate::fs_facade::create_file(path)
+}
+
+pub fn fs_write(path: String, text: String) -> FsOpResult {
+    crate::fs_facade::write_file(path, text)
+}
+
+pub fn fs_read(path: String) -> FsReadResult {
+    crate::fs_facade::read_file(path)
+}
+
+pub fn fs_append(path: String, text: String) -> FsOpResult {
+    crate::fs_facade::append_file(path, text)
+}
+
+pub fn fs_delete(path: String) -> FsOpResult {
+    crate::fs_facade::delete_path(path)
+}
+
+pub fn fs_move(from: String, to: String) -> FsOpResult {
+    crate::fs_facade::rename_or_move(from, to)
+}
+
+pub fn fs_copy(from: String, to: String) -> FsOpResult {
+    crate::fs_facade::copy_file(from, to)
+}
+
+pub fn fs_init_root(root: String) -> FsOpResult {
+    crate::fs_facade::init_user_root(root)
+}
+
+pub fn fs_set_aux_root(which: String, path: String) -> FsOpResult {
+    crate::fs_facade::set_aux_root(which, path)
+}
+
+pub fn fs_roots() -> Vec<String> {
+    crate::fs_facade::roots()
+}
+
 fn build_delta(before: &HashMap<String, Value>, env: &Environment) -> WorkspaceDelta {
     let mut changed: Vec<VarSummary> = env
         .iter()
@@ -2387,5 +2482,70 @@ mod tests {
             "clear/close are silent; unsuppressed x echoes after the clear"
         );
         let _ = clear_workspace();
+    }
+    /// قرارداد مدیریت فایل (task61) — همان نشست سراسری، ادامه‌ی سناریوها.
+    /// ریشه تست: tmp منحصربه‌فرد برای تداخل‌نگرفتن با بقیه تست‌ها.
+    #[test]
+    fn fs_contract_scenarios() {
+        let base = std::env::temp_dir().join("mc-ffi-api-fs");
+        let _ = std::fs::remove_dir_all(&base);
+        let root = format!("{}", base.to_string_lossy());
+
+        // init + roots
+        let r = fs_init_root(root.clone());
+        assert_eq!(r, FsOpResult::Ok);
+        let roots = fs_roots();
+        assert_eq!(roots, vec![root.clone(), root.clone(), root.clone()]);
+
+        // aux داخل ریشه
+        let r = fs_set_aux_root("input".to_owned(), format!("{root}/inputs"));
+        assert_eq!(r, FsOpResult::Ok);
+        let roots = fs_roots();
+        assert_eq!(roots[1], format!("{root}/inputs"));
+
+        // ساخت پوشه و فایل، فهرست مرتب
+        let r = fs_mkdir("proj".to_owned());
+        assert_eq!(r, FsOpResult::Ok);
+        let r = fs_write("proj/a.m".to_owned(), "x = 1\n".to_owned());
+        assert_eq!(r, FsOpResult::Ok);
+        let r = fs_append("proj/a.m".to_owned(), "y = 2\n".to_owned());
+        assert_eq!(r, FsOpResult::Ok);
+        let read = fs_read("proj/a.m".to_owned());
+        assert_eq!(read.text.as_deref(), Some("x = 1\ny = 2\n"));
+        assert_eq!(read.error, None);
+
+        let listing = fs_list("".to_owned());
+        assert_eq!(listing.error, None);
+        let names: Vec<&str> = listing
+            .listing
+            .entries
+            .iter()
+            .map(|e| e.name.as_str())
+            .collect();
+        assert!(names.contains(&"proj"));
+        let inner = fs_list("proj".to_owned());
+        assert!(inner.listing.entries.iter().any(|e| e.name == "a.m"));
+
+        // کپی/جابه‌جایی
+        let r = fs_copy("proj/a.m".to_owned(), "proj/b.m".to_owned());
+        assert_eq!(r, FsOpResult::Ok);
+        let r = fs_move("proj/b.m".to_owned(), "b.m".to_owned());
+        assert_eq!(r, FsOpResult::Ok);
+
+        // خطای ساختاریافته با کد MC:E7004 برای موجود
+        let r = fs_create_file("proj/a.m".to_owned());
+        assert!(matches!(r, FsOpResult::Err { ref message } if message.starts_with("MC:E7004")));
+
+        // خطای sandbox با کد MC:E7001
+        let r = fs_write("/etc/passwd".to_owned(), "x".to_owned());
+        assert!(matches!(r, FsOpResult::Err { ref message } if message.starts_with("MC:E7001")));
+
+        // حذف
+        let r = fs_delete("b.m".to_owned());
+        assert_eq!(r, FsOpResult::Ok);
+        let r = fs_delete("proj".to_owned());
+        assert_eq!(r, FsOpResult::Ok);
+        let read = fs_read("proj/a.m".to_owned());
+        assert!(read.text.is_none() && read.error.is_some());
     }
 }

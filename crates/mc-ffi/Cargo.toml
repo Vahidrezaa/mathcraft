@@ -18,3 +18,6 @@ mc-parser.workspace = true
 mc-interp.workspace = true
 mc-io.workspace = true
 flutter_rust_bridge = "=2.12.0"
+
+[dependencies.mc-fs]
+workspace = true

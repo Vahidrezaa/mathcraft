@@ -1121,6 +1121,7 @@ version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
  "mc-core",
+ "mc-fs",
  "mc-interp",
  "mc-io",
  "mc-parser",
@@ -1128,11 +1129,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mc-fs"
+version = "0.1.0"
+
+[[package]]
 name = "mc-interp"
 version = "0.1.0"
 dependencies = [
  "mc-cas",
  "mc-core",
+ "mc-fs",
  "mc-io",
  "mc-num",
  "mc-parser",

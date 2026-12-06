@@ -2124,7 +2124,7 @@ mod tests {
         let q = call("quantile", &[g.clone(), col(vec![0.1, 0.33, 0.66, 0.95])]);
         assert_eq!(q.shape(), (4, 1));
         check("quantile", &vals(&q), &[66.9, 75.0, 85.0, 93.0], 1e-12);
-        assert!(near(one(&call("iqr", &[g.clone()])), 15.0, 1e-12));
+        assert!(near(one(&call("iqr", std::slice::from_ref(&g))), 15.0, 1e-12));
         let m = mat(4, 2, vec![1.0, 2.0, 3.0, 4.0, 10.0, 20.0, 30.0, 40.0]);
         let q = call("prctile", &[m, nums(&[10.0, 50.0])]);
         assert_eq!(q.shape(), (2, 2));
@@ -2137,24 +2137,24 @@ mod tests {
     fn moments_and_mode_match_scipy() {
         let g = col(grades());
         assert!(near(
-            one(&call("skewness", &[g.clone()])),
+            one(&call("skewness", std::slice::from_ref(&g))),
             -0.19563237943884315,
             1e-10
         ));
         assert!(near(
-            one(&call("kurtosis", &[g.clone()])),
+            one(&call("kurtosis", std::slice::from_ref(&g))),
             -1.0421390486732507,
             1e-10
         ));
         let s = col(vec![1.0, 2.0, 3.0, 4.0, 5.0, 100.0]);
         assert!(near(
-            one(&call("skewness", &[s.clone()])),
+            one(&call("skewness", std::slice::from_ref(&s))),
             2.4424726389451163,
             1e-10
         ));
         assert!(near(one(&call("kurtosis", &[s])), 5.973275097072857, 1e-10));
         assert!(one(&call("skewness", &[col(vec![1.0, 2.0])])).is_nan());
-        assert!(near(one(&call("mode", &[g.clone()])), 79.0, 1e-12));
+        assert!(near(one(&call("mode", std::slice::from_ref(&g))), 79.0, 1e-12));
         let o = multi("mode", &[g], 2);
         assert_eq!(o.len(), 2);
         assert!(near(one(&o[0]), 79.0, 1e-12));
@@ -2173,9 +2173,9 @@ mod tests {
     #[test]
     fn spread_and_zscore_match_scipy() {
         let w = col(vec![2.0, 4.0, 6.0, 12.0, -3.0, 5.0]);
-        assert!(near(one(&call("range", &[w.clone()])), 15.0, 1e-12));
+        assert!(near(one(&call("range", std::slice::from_ref(&w))), 15.0, 1e-12));
         assert!(near(
-            one(&call("mad", &[w.clone()])),
+            one(&call("mad", std::slice::from_ref(&w))),
             3.3333333333333335,
             1e-12
         ));

@@ -10,7 +10,7 @@ part 'api.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `build_delta`, `clear_active`, `engine`, `eval_core`, `from_value`, `map_axes3d`, `map_axes`, `map_cell`, `map_color`, `map_colormap`, `map_err_band`, `map_err_series`, `map_figure`, `map_hist_norm`, `map_label_style`, `map_legend`, `map_series`, `map_shading`, `map_style`, `map_text`, `map_tick`, `new`, `panic_error`, `set_active`, `vfs_drain_outputs`, `vfs_sync_from_engine`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Engine`, `JobGuard`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 /// نسخه قرارداد — UI در startup چک می‌کند (سند ۰۲ بخش ۳ بند ۴).
 Future<int> apiVersion() => RustLib.instance.api.crateApiApiVersion();
@@ -91,6 +91,42 @@ Future<BigInt> clearMFunctions() =>
 /// "variable" > "function" > "script" > "builtin"؛ None = تعریف‌نشده.
 Future<String?> whichName({required String name}) =>
     RustLib.instance.api.crateApiWhichName(name: name);
+
+Future<FsListResult> fsList({required String path}) =>
+    RustLib.instance.api.crateApiFsList(path: path);
+
+Future<FsOpResult> fsMkdir({required String path}) =>
+    RustLib.instance.api.crateApiFsMkdir(path: path);
+
+Future<FsOpResult> fsCreateFile({required String path}) =>
+    RustLib.instance.api.crateApiFsCreateFile(path: path);
+
+Future<FsOpResult> fsWrite({required String path, required String text}) =>
+    RustLib.instance.api.crateApiFsWrite(path: path, text: text);
+
+Future<FsReadResult> fsRead({required String path}) =>
+    RustLib.instance.api.crateApiFsRead(path: path);
+
+Future<FsOpResult> fsAppend({required String path, required String text}) =>
+    RustLib.instance.api.crateApiFsAppend(path: path, text: text);
+
+Future<FsOpResult> fsDelete({required String path}) =>
+    RustLib.instance.api.crateApiFsDelete(path: path);
+
+Future<FsOpResult> fsMove({required String from, required String to}) =>
+    RustLib.instance.api.crateApiFsMove(from: from, to: to);
+
+Future<FsOpResult> fsCopy({required String from, required String to}) =>
+    RustLib.instance.api.crateApiFsCopy(from: from, to: to);
+
+Future<FsOpResult> fsInitRoot({required String root}) =>
+    RustLib.instance.api.crateApiFsInitRoot(root: root);
+
+Future<FsOpResult> fsSetAuxRoot(
+        {required String which, required String path}) =>
+    RustLib.instance.api.crateApiFsSetAuxRoot(which: which, path: path);
+
+Future<List<String>> fsRoots() => RustLib.instance.api.crateApiFsRoots();
 
 /// محورهای ۲بعدی حل‌شده — حدود مؤثر + تیک‌های 1-2-5 با برچسب `%.4g`
 /// (سند ۰۴ §8.1: تیک‌ها در Rust تولید می‌شوند تا Dart فقط بکشد).
@@ -507,6 +543,128 @@ class FileWrite {
           runtimeType == other.runtimeType &&
           name == other.name &&
           bytes == other.bytes;
+}
+
+/// یک مدخل فایل‌منیجر — همان فیلدهای FsEntry در mc-fs.
+class FsEntry {
+  final String name;
+
+  /// مسیر منطقی UI (نسبی به ریشه کاربر، با / جدا).
+  final String path;
+  final bool isDir;
+  final BigInt size;
+  final String ext;
+
+  /// mtime در ثانیه epoch — 0 اگر نامعلوم.
+  final BigInt modified;
+
+  const FsEntry({
+    required this.name,
+    required this.path,
+    required this.isDir,
+    required this.size,
+    required this.ext,
+    required this.modified,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      path.hashCode ^
+      isDir.hashCode ^
+      size.hashCode ^
+      ext.hashCode ^
+      modified.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FsEntry &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          path == other.path &&
+          isDir == other.isDir &&
+          size == other.size &&
+          ext == other.ext &&
+          modified == other.modified;
+}
+
+/// نتیجه fs_list — داده + خطای اختیاری (الگوی RegisterResult).
+class FsListResult {
+  final FsListing listing;
+  final String? error;
+
+  const FsListResult({
+    required this.listing,
+    this.error,
+  });
+
+  @override
+  int get hashCode => listing.hashCode ^ error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FsListResult &&
+          runtimeType == other.runtimeType &&
+          listing == other.listing &&
+          error == other.error;
+}
+
+class FsListing {
+  final List<FsEntry> entries;
+  final bool truncated;
+
+  const FsListing({
+    required this.entries,
+    required this.truncated,
+  });
+
+  @override
+  int get hashCode => entries.hashCode ^ truncated.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FsListing &&
+          runtimeType == other.runtimeType &&
+          entries == other.entries &&
+          truncated == other.truncated;
+}
+
+@freezed
+sealed class FsOpResult with _$FsOpResult {
+  const FsOpResult._();
+
+  const factory FsOpResult.ok() = FsOpResult_Ok;
+  const factory FsOpResult.err({
+    required String message,
+  }) = FsOpResult_Err;
+}
+
+/// نتیجه fs_read — متن یا خطا (هر دو None = هرگز).
+class FsReadResult {
+  final String? text;
+  final String? error;
+
+  const FsReadResult({
+    this.text,
+    this.error,
+  });
+
+  static Future<FsReadResult> default_() =>
+      RustLib.instance.api.crateApiFsReadResultDefault();
+
+  @override
+  int get hashCode => text.hashCode ^ error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FsReadResult &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          error == other.error;
 }
 
 /// تراز افقی `text` (v4).

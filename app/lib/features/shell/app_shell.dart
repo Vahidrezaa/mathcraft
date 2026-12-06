@@ -8,11 +8,13 @@ import '../editor/editor_page.dart';
 import '../empty/empty_tabs.dart';
 import '../plots/plots_page.dart';
 import '../vars/vars_page.dart';
+import '../files/files_page.dart';
+import '../files/storage_settings_page.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_settings.dart';
 import '../../state/plots_state.dart';
 
-/// پوسته ناوبری پرتره — ۵ تب (سند ۰۶ بخش ۵.۱).
+/// پوسته ناوبری پرتره — ۶ تب (سند ۰۶ بخش ۵.۱ + task61 تب فایل‌ها).
 /// لنداسکیپ/تبلت (ریل کناری و سه‌پنل) با breakpoint در همین فایل توسعه می‌یابد
 /// (قاعده سند ۰۲ بخش ۱۱ بند ۵: جداسازی Layout برای آمادگی دسکتاپ).
 class AppShell extends ConsumerStatefulWidget {
@@ -28,18 +30,20 @@ class _AppShellState extends ConsumerState<AppShell> {
   static const _tabIcons = [
     CraftIcons.navConsole,
     CraftIcons.navEditor,
+    CraftIcons.navFiles,
     CraftIcons.navPlots,
     CraftIcons.navVars,
     CraftIcons.navLearn,
   ];
 
-  /// هر پنج صفحه همیشه زنده می‌مانند (بازخورد P0.2 — لگ تب‌سوییچ):
+  /// هر شش صفحه همیشه زنده می‌مانند (بازخورد P0.2 — لگ تب‌سوییچ):
   /// IndexedStack به‌جای AnimatedSwitcher؛ سوییچ آنی است، state هر تب
   /// (مثلاً تاریخچه کنسول) حفظ می‌شود و ساخت مجدد صفحه‌ها حذف می‌شود.
   /// لیست const = بدون rebuild فرزندان هنگام هر build پوسته.
   static const _pages = <Widget>[
     ConsolePage(),
     EditorPage(),
+    FilesPage(),
     PlotsTab(),
     // گام 5.1 — تب متغیرها فعال شد (سند ۰۶ §7.4): بازرس فضای کار
     VarsPage(),
@@ -55,6 +59,13 @@ class _AppShellState extends ConsumerState<AppShell> {
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
+          IconButton(
+            tooltip: l10n.storageTitle,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const StorageSettingsPage()),
+            ),
+            icon: const CraftIcon(CraftIcons.actionSettings),
+          ),
           IconButton(
             tooltip: l10n.themeTooltip,
             onPressed: () {
@@ -111,8 +122,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   String _tabLabel(int i, AppLocalizations l10n) => switch (i) {
         0 => l10n.navConsole,
         1 => l10n.navEditor,
-        2 => l10n.navPlots,
-        3 => l10n.navVars,
+        2 => l10n.navFiles,
+        3 => l10n.navPlots,
+        4 => l10n.navVars,
         _ => l10n.navLearn,
       };
 }

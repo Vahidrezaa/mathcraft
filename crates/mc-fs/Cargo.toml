@@ -1,0 +1,12 @@
+[package]
+name = "mc-fs"
+description = "Sandboxed filesystem facade for MathCraft (task61): all engine/UI/CLI IO passes through it (doc 02 §6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+# عمداً بدون وابستگی workspace دیگر — لایه I/O خالص؛ خطاها رشته‌ی
+# ساختاریافته «MC:E700x: پیام» برمی‌گردند که لایه بالا به McError ترجمه می‌کند
+# (ایزوله‌ماندن از قراردادها؛ mc-ffi خودش fs_* را روی همین می‌سازد).

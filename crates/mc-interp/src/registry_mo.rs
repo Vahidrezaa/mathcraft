@@ -522,7 +522,7 @@ mod tests {
         assert_eq!(flatv(&o[1]), [5.0]);
         // ماتریس → کاهش ستونی؛ اندیس نخستین وقوع — A = [1 9 3; 2 4 8]
         let a = mat(2, 3, vec![1.0, 2.0, 9.0, 4.0, 3.0, 8.0]);
-        let o = mo_max(&[a.clone()], 2).unwrap();
+        let o = mo_max(std::slice::from_ref(&a), 2).unwrap();
         assert_eq!(flatv(&o[0]), [2.0, 9.0, 8.0]);
         assert_eq!(flatv(&o[1]), [2.0, 1.0, 2.0]);
         // max(A, [], 2) → ستون خروجی؛ سطرها [1 9 3] و [2 4 8]
@@ -573,10 +573,10 @@ mod tests {
     fn find_row_column_values() {
         // x = [0 9 0; 7 0 8] — ترتیب ستونی: (2,1)=7، (1,2)=9، (2,3)=8
         let x = mat(2, 3, vec![0.0, 7.0, 9.0, 0.0, 0.0, 8.0]);
-        let o = mo_find(&[x.clone()], 2).unwrap();
+        let o = mo_find(std::slice::from_ref(&x), 2).unwrap();
         assert_eq!(flatv(&o[0]), [2.0, 1.0, 2.0]);
         assert_eq!(flatv(&o[1]), [1.0, 2.0, 3.0]);
-        let o = mo_find(&[x.clone()], 3).unwrap();
+        let o = mo_find(std::slice::from_ref(&x), 3).unwrap();
         assert_eq!(flatv(&o[2]), [7.0, 9.0, 8.0]);
         // k = 1
         let o = mo_find(&[col(vec![0.0, 5.0, 0.0, 6.0]), scalar_val(1.0)], 2).unwrap();

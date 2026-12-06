@@ -628,6 +628,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This class has no numeric preview yet — metadata only.'**
   String get varsNoPreviewNote;
+
+  /// No description provided for @navFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get navFiles;
+
+  /// No description provided for @filesHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get filesHome;
+
+  /// No description provided for @filesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet — create a folder or file'**
+  String get filesEmpty;
+
+  /// No description provided for @filesTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'More than 500 items — showing the first 500'**
+  String get filesTruncated;
+
+  /// No description provided for @filesNewFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get filesNewFolder;
+
+  /// No description provided for @filesNewFile.
+  ///
+  /// In en, this message translates to:
+  /// **'New file'**
+  String get filesNewFile;
+
+  /// No description provided for @filesRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get filesRename;
+
+  /// No description provided for @filesCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get filesCopy;
+
+  /// No description provided for @filesMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move (type a path)'**
+  String get filesMove;
+
+  /// No description provided for @filesDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get filesDeleteTitle;
+
+  /// No description provided for @filesDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String filesDeleteConfirm(Object name);
+
+  /// No description provided for @filesCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get filesCancel;
+
+  /// No description provided for @filesProperties.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties'**
+  String get filesProperties;
+
+  /// No description provided for @filesPropPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get filesPropPath;
+
+  /// No description provided for @filesPropType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get filesPropType;
+
+  /// No description provided for @filesPropFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get filesPropFolder;
+
+  /// No description provided for @filesPropFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get filesPropFile;
+
+  /// No description provided for @filesPropSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get filesPropSize;
+
+  /// No description provided for @storageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage settings'**
+  String get storageTitle;
+
+  /// No description provided for @storageRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'User root'**
+  String get storageRoot;
+
+  /// No description provided for @storageInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Input folder'**
+  String get storageInput;
+
+  /// No description provided for @storageOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Output folder'**
+  String get storageOutput;
+
+  /// No description provided for @storageRootField.
+  ///
+  /// In en, this message translates to:
+  /// **'User root (absolute path)'**
+  String get storageRootField;
+
+  /// No description provided for @storageRootHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything the engine reads/writes stays inside this folder'**
+  String get storageRootHelper;
+
+  /// No description provided for @storageSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get storageSave;
+
+  /// No description provided for @storageSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage updated'**
+  String get storageSaved;
+
+  /// No description provided for @storageSandboxNote.
+  ///
+  /// In en, this message translates to:
+  /// **'All file access is sandboxed to the roots above. Relative paths in scripts (readtext/writetext) resolve against the user root, never arbitrary device storage.'**
+  String get storageSandboxNote;
+
+  /// No description provided for @filesOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get filesOk;
+
+  /// No description provided for @filesOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened — switch to the Editor tab'**
+  String get filesOpened;
+
+  /// No description provided for @fsErrSandbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside permitted roots'**
+  String get fsErrSandbox;
+
+  /// No description provided for @fsErrNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Path not found'**
+  String get fsErrNotFound;
+
+  /// No description provided for @fsErrNotDir.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a directory'**
+  String get fsErrNotDir;
+
+  /// No description provided for @fsErrExists.
+  ///
+  /// In en, this message translates to:
+  /// **'Already exists'**
+  String get fsErrExists;
+
+  /// No description provided for @fsErrInvalidPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid path'**
+  String get fsErrInvalidPath;
+
+  /// No description provided for @fsErrTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'File too large'**
+  String get fsErrTooLarge;
+
+  /// No description provided for @fsErrIo.
+  ///
+  /// In en, this message translates to:
+  /// **'File system error'**
+  String get fsErrIo;
+
+  /// No description provided for @editorSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get editorSave;
+
+  /// No description provided for @editorSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'File saved'**
+  String get editorSaved;
+
+  /// No description provided for @editorSaveAsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as — path inside the user root'**
+  String get editorSaveAsTitle;
+
+  /// No description provided for @storageInputField.
+  ///
+  /// In en, this message translates to:
+  /// **'Input folder (inside root)'**
+  String get storageInputField;
+
+  /// No description provided for @storageOutputField.
+  ///
+  /// In en, this message translates to:
+  /// **'Output folder (inside root)'**
+  String get storageOutputField;
+
+  /// No description provided for @storageAuxHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Must be inside the user root'**
+  String get storageAuxHelper;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -294,4 +294,132 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get varsNoPreviewNote => 'این کلاس هنوز پیش‌نمایش عددی ندارد — فقط فراداده.';
+
+  @override
+  String get navFiles => 'فایل‌ها';
+
+  @override
+  String get filesHome => 'خانه';
+
+  @override
+  String get filesEmpty => 'این‌جا خالی است — یک پوشه یا فایل بسازید';
+
+  @override
+  String get filesTruncated => 'بیش از ۵۰۰ مورد — فقط ۵۰۰ مورد اول نمایش داده می‌شود';
+
+  @override
+  String get filesNewFolder => 'پوشه جدید';
+
+  @override
+  String get filesNewFile => 'فایل جدید';
+
+  @override
+  String get filesRename => 'تغییر نام';
+
+  @override
+  String get filesCopy => 'کپی';
+
+  @override
+  String get filesMove => 'جابه‌جایی (مسیر را بنویسید)';
+
+  @override
+  String get filesDeleteTitle => 'حذف';
+
+  @override
+  String filesDeleteConfirm(Object name) {
+    return '«$name» حذف شود؟';
+  }
+
+  @override
+  String get filesCancel => 'انصراف';
+
+  @override
+  String get filesProperties => 'مشخصات';
+
+  @override
+  String get filesPropPath => 'مسیر';
+
+  @override
+  String get filesPropType => 'نوع';
+
+  @override
+  String get filesPropFolder => 'پوشه';
+
+  @override
+  String get filesPropFile => 'فایل';
+
+  @override
+  String get filesPropSize => 'اندازه';
+
+  @override
+  String get storageTitle => 'تنظیمات ذخیره‌سازی';
+
+  @override
+  String get storageRoot => 'ریشه کاربر';
+
+  @override
+  String get storageInput => 'پوشه ورودی';
+
+  @override
+  String get storageOutput => 'پوشه خروجی';
+
+  @override
+  String get storageRootField => 'ریشه کاربر (مسیر مطلق)';
+
+  @override
+  String get storageRootHelper => 'هر چیزی که موتور می‌خواند/می‌نویسد داخل همین پوشه می‌ماند';
+
+  @override
+  String get storageSave => 'اعمال';
+
+  @override
+  String get storageSaved => 'ذخیره‌سازی به‌روز شد';
+
+  @override
+  String get storageSandboxNote => 'همه‌ی دسترسی فایل‌ها به ریشه‌های بالا sandbox شده است. مسیرهای نسبی اسکریپت‌ها (readtext/writetext) نسبت به ریشه کاربر resolve می‌شوند، نه کل حافظه دستگاه.';
+
+  @override
+  String get filesOk => 'باشه';
+
+  @override
+  String get filesOpened => 'باز شد — به تب ادیتور بروید';
+
+  @override
+  String get fsErrSandbox => 'خارج از ریشه‌های مجاز';
+
+  @override
+  String get fsErrNotFound => 'مسیر پیدا نشد';
+
+  @override
+  String get fsErrNotDir => 'پوشه نیست';
+
+  @override
+  String get fsErrExists => 'از قبل وجود دارد';
+
+  @override
+  String get fsErrInvalidPath => 'مسیر نامعتبر';
+
+  @override
+  String get fsErrTooLarge => 'فایل بیش از حد بزرگ است';
+
+  @override
+  String get fsErrIo => 'خطای سیستم فایل';
+
+  @override
+  String get editorSave => 'ذخیره';
+
+  @override
+  String get editorSaved => 'فایل ذخیره شد';
+
+  @override
+  String get editorSaveAsTitle => 'ذخیره با نام — مسیر داخل ریشه کاربر';
+
+  @override
+  String get storageInputField => 'پوشه ورودی (داخل ریشه)';
+
+  @override
+  String get storageOutputField => 'پوشه خروجی (داخل ریشه)';
+
+  @override
+  String get storageAuxHelper => 'باید داخل ریشه کاربر باشد';
 }

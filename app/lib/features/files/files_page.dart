@@ -1,0 +1,615 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/cds/cds_tokens.dart';
+import '../../core/fs/fs_service.dart';
+import '../../core/icons/craft_icons.dart';
+import '../../l10n/app_localizations.dart';
+import '../shell/app_shell.dart';
+import 'fs_errors.dart';
+
+/// فایل‌منیجر داخلی (task61 — سند ۰۲ §۶):
+/// - مرور مسیر منطقی (نسبی به ریشه کاربر) با breadcrumb جزیره LTR
+/// - لمس پوشه = ورود؛ لمس فایل = بازکردن در ادیتور (openFileNotifier)
+/// - نگه‌داشتن = شیت عملیات: تغییرنام/کپی/جابه‌جایی/مشخصات/حذف با تأیید
+/// - همه‌ی عملیات از FsClient (قرارداد sandbox شده mc-fs)؛ هیچ fs خامی
+///   در UI نیست و خطاها دوزبانه با fs_errors نشان داده می‌شوند.
+class FilesPage extends ConsumerStatefulWidget {
+  const FilesPage({super.key});
+
+  @override
+  ConsumerState<FilesPage> createState() => _FilesPageState();
+}
+
+class _FilesPageState extends ConsumerState<FilesPage> {
+  String _dir = '';
+  final _entries = <FsEntry>[];
+  bool _truncated = false;
+  String? _error;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _loading = true);
+    final r = await ref.read(fsProvider).list(_dir);
+    if (!mounted) return;
+    setState(() {
+      _entries
+        ..clear()
+        ..addAll(r.listing.entries);
+      _truncated = r.listing.truncated;
+      _error = r.error;
+      _loading = false;
+    });
+  }
+
+  /// یک عملیات نوشتنی: خطا → SnackBar دوزبانه؛ همیشه reload.
+  Future<bool> _apply(FsOpResult r) async {
+    final err = switch (r) {
+      FsOpResult_Ok() => null,
+      FsOpResult_Err(:final message) => message,
+    };
+    if (err != null && mounted) showFsError(context, err);
+    await _reload();
+    return err == null;
+  }
+
+  Future<String?> _askName(String title, String initial) async {
+    final controller = TextEditingController(text: initial);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'notes.m'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppLocalizations.of(ctx)!.filesCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text(AppLocalizations.of(ctx)!.filesOk),
+          ),
+        ],
+      ),
+    );
+    // کنترلر هم‌زمان با pop dispose نمی‌شود — انیمیشن خروج دیالوگ هنوز از
+    // آن استفاده می‌کند (کرش used-after-disposed؛ یافتهٔ تست ویجت task61)
+    return result;
+  }
+
+  String _join(String parent, String name) =>
+      parent.isEmpty ? name : '$parent/$name';
+
+  String _parentOf(String path) {
+    final i = path.lastIndexOf('/');
+    return i <= 0 ? '' : path.substring(0, i);
+  }
+
+  Future<void> _create(bool dir) async {
+    final l10n = AppLocalizations.of(context)!;
+    final name =
+        await _askName(dir ? l10n.filesNewFolder : l10n.filesNewFile, '');
+    if (name == null || name.isEmpty) return;
+    await _apply(dir
+        ? await ref.read(fsProvider).mkdir(_join(_dir, name))
+        : await ref.read(fsProvider).createFile(_join(_dir, name)));
+  }
+
+  /// فایل → ادیتور (محتوا با fsRead خوانده و push می‌شود؛ ادیتور گوش می‌دهد).
+  Future<void> _openInEditor(FsEntry e) async {
+    final r = await ref.read(fsProvider).read(e.path);
+    if (!mounted) return;
+    if (r.error != null) {
+      showFsError(context, r.error!);
+      return;
+    }
+    HapticFeedback.lightImpact();
+    openFileNotifier.value = e.path;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppLocalizations.of(context)!.filesOpened)),
+    );
+  }
+
+  Future<void> _delete(FsEntry e) async {
+    final l10n = AppLocalizations.of(context)!;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.filesDeleteTitle),
+        content: Text(l10n.filesDeleteConfirm(e.name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(AppLocalizations.of(ctx)!.filesCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(
+                Theme.of(ctx).colorScheme.error,
+              ),
+            ),
+            child: Text(AppLocalizations.of(ctx)!.filesDeleteTitle),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    await _apply(await ref.read(fsProvider).delete(e.path));
+  }
+
+  Future<void> _rename(FsEntry e) async {
+    final l10n = AppLocalizations.of(context)!;
+    final to = await _askName(l10n.filesRename, e.name);
+    if (to == null || to.isEmpty || to == e.name) return;
+    await _apply(
+        await ref.read(fsProvider).move(e.path, _join(_parentOf(e.path), to)));
+  }
+
+  Future<void> _copy(FsEntry e) async {
+    final l10n = AppLocalizations.of(context)!;
+    final dot = e.name.lastIndexOf('.');
+    final stem = dot > 0 ? e.name.substring(0, dot) : e.name;
+    final ext = dot > 0 ? e.name.substring(dot) : '';
+    final to = await _askName(l10n.filesCopy, '$stem copy$ext');
+    if (to == null || to.isEmpty) return;
+    await _apply(
+        await ref.read(fsProvider).copy(e.path, _join(_parentOf(e.path), to)));
+  }
+
+  Future<void> _move(FsEntry e) async {
+    final l10n = AppLocalizations.of(context)!;
+    final to = await _askName(l10n.filesMove, e.path);
+    if (to == null || to.isEmpty || to == e.path) return;
+    await _apply(await ref.read(fsProvider).move(e.path, to));
+  }
+
+  Future<void> _properties(FsEntry e) async {
+    final l10n = AppLocalizations.of(context)!;
+    final kb = (e.size.toInt() / 1024).toStringAsFixed(1);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(e.name),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${l10n.filesPropPath}:'),
+            Text(e.path),
+            const SizedBox(height: 8),
+            Text(
+              '${l10n.filesPropType}: ${e.isDir ? l10n.filesPropFolder : (e.ext.isEmpty ? l10n.filesPropFile : e.ext)}',
+            ),
+            if (!e.isDir) ...[
+              const SizedBox(height: 8),
+              Text('${l10n.filesPropSize}: $kb KB'),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(AppLocalizations.of(ctx)!.filesOk),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openFolder(FsEntry e) async {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dir = e.path;
+      _entries.clear();
+    });
+    await _reload();
+  }
+
+  void _goHome() {
+    setState(() {
+      _dir = '';
+      _entries.clear();
+    });
+    _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Column(
+      children: [
+        // نوار مسیر + ساخت پوشه/فایل — breadcrumb جزیره LTR است (مسیرها
+        // همیشه LTR، سند ۰۶ §4.2) ولی دکمه‌ها با جهت UI می‌مانند.
+        SafeArea(
+          bottom: false,
+          child: Container(
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              border: Border(bottom: BorderSide(color: scheme.outline)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: CdsDimens.gutterPortrait / 2,
+                      ),
+                      child: Row(
+                        children: [
+                          _Crumb(label: l10n.filesHome, onTap: _goHome),
+                          for (var i = 0; i < _segments().length; i++)
+                            Row(
+                              children: [
+                                Text(
+                                  ' / ',
+                                  style: TextStyle(
+                                    color: scheme.onSurfaceVariant,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                _Crumb(
+                                  label: _segments()[i],
+                                  onTap: () => _jumpTo(i),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                _ToolbarButton(
+                  icon: CraftIcons.actionNewFolder,
+                  tooltip: l10n.filesNewFolder,
+                  onTap: () => _create(true),
+                ),
+                const SizedBox(width: 8),
+                _ToolbarButton(
+                  icon: CraftIcons.actionNewFile,
+                  tooltip: l10n.filesNewFile,
+                  onTap: () => _create(false),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding:
+                            const EdgeInsets.all(CdsDimens.gutterPortrait),
+                        child: Text(
+                          '${fsErrorTitle(context, _error!)} — ${fsErrorDetail(_error!)}',
+                          style: TextStyle(color: scheme.error),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    )
+                  : _entries.isEmpty
+                      ? _EmptyState(
+                          onNewFolder: () => _create(true),
+                          onNewFile: () => _create(false),
+                        )
+                      : ListView.builder(
+                          itemCount: _entries.length + (_truncated ? 1 : 0),
+                          itemBuilder: (context, i) {
+                            if (_truncated && i == _entries.length) {
+                              return Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(
+                                  l10n.filesTruncated,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              );
+                            }
+                            final e = _entries[i];
+                            return ListTile(
+                              leading: CraftIcon(
+                                e.isDir
+                                    ? CraftIcons.navFiles
+                                    : CraftIcons.actionNewFile,
+                                size: 22,
+                                color: e.isDir
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                              title: Text(e.name),
+                              subtitle: e.isDir
+                                  ? null
+                                  : Directionality(
+                                      textDirection: TextDirection.ltr,
+                                      child: Text(
+                                        e.path,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                    ),
+                              onTap: e.isDir
+                                  ? () => _openFolder(e)
+                                  : () => _openInEditor(e),
+                              onLongPress: () => _sheet(e),
+                            );
+                          },
+                        ),
+        ),
+      ],
+    );
+  }
+
+  List<String> _segments() => _dir.isEmpty ? const [] : _dir.split('/');
+
+  /// پرش breadcrumb به سطح i (۰ = نخستین پوشه زیر ریشه).
+  void _jumpTo(int index) {
+    setState(() {
+      _dir = _segments().sublist(0, index + 1).join('/');
+      _entries.clear();
+    });
+    _reload();
+  }
+
+  Future<void> _sheet(FsEntry e) async {
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    HapticFeedback.mediumImpact();
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        // اسکرول ایمن: در ارتفاع کم (تست/گوشی کوچک) شیت سرریز نکند و
+        // آیتم «حذف» همیشه قابل لمس بماند (یافتهٔ تست ویجت)
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                e.name,
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+            ),
+            _SheetItem(
+              icon: CraftIcons.actionRename,
+              label: l10n.filesRename,
+              onTap: () {
+                Navigator.pop(ctx);
+                _rename(e);
+              },
+            ),
+            _SheetItem(
+              icon: CraftIcons.actionCopy,
+              label: l10n.filesCopy,
+              onTap: () {
+                Navigator.pop(ctx);
+                _copy(e);
+              },
+            ),
+            _SheetItem(
+              icon: CraftIcons.actionMove,
+              label: l10n.filesMove,
+              onTap: () {
+                Navigator.pop(ctx);
+                _move(e);
+              },
+            ),
+            _SheetItem(
+              icon: CraftIcons.actionInfo,
+              label: l10n.filesProperties,
+              onTap: () {
+                Navigator.pop(ctx);
+                _properties(e);
+              },
+            ),
+            _SheetItem(
+              icon: CraftIcons.actionDelete,
+              label: l10n.filesDeleteTitle,
+              color: scheme.error,
+              onTap: () {
+                Navigator.pop(ctx);
+                _delete(e);
+              },
+            ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// دکمه مربعی ۴۰dp نوار ابزار — همان الگوی دکمه‌های کنسول/ادیتور (CDS).
+class _ToolbarButton extends StatelessWidget {
+  const _ToolbarButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final CraftIconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return CdsPressable(
+      onTap: onTap,
+      child: Tooltip(
+        message: tooltip,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(CdsDimens.radiusSmall),
+            border: Border.all(color: scheme.outline),
+          ),
+          child: CraftIcon(icon, color: scheme.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+}
+
+/// ردیف شیت عملیات — Craft Icon + برچسب (CDS، بدون Material icon).
+class _SheetItem extends StatelessWidget {
+  const _SheetItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color,
+  });
+
+  final CraftIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: CraftIcon(
+        icon,
+        color: color ?? Theme.of(context).iconTheme.color,
+      ),
+      title: Text(label, style: TextStyle(color: color)),
+      onTap: onTap,
+    );
+  }
+}
+
+/// حالت خالی «خوش‌آمد عملی» (سند ۰۶ §9) — دکمه‌های واقعی می‌سازند.
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.onNewFolder, required this.onNewFile});
+
+  final VoidCallback onNewFolder;
+  final VoidCallback onNewFile;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CraftIcon(
+            CraftIcons.navFiles,
+            size: 48,
+            color: scheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.filesEmpty,
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(color: scheme.onSurfaceVariant, height: 1.7),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _EmptyButton(
+                icon: CraftIcons.actionNewFolder,
+                label: l10n.filesNewFolder,
+                onTap: onNewFolder,
+              ),
+              const SizedBox(width: 12),
+              _EmptyButton(
+                icon: CraftIcons.actionNewFile,
+                label: l10n.filesNewFile,
+                onTap: onNewFile,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyButton extends StatelessWidget {
+  const _EmptyButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final CraftIconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return CdsPressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(CdsDimens.radiusSmall),
+          border: Border.all(color: scheme.outline),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CraftIcon(icon, size: 18, color: scheme.primary),
+            const SizedBox(width: 8),
+            Text(label),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// یک segment breadcrumb — متن با رنگ accent.
+class _Crumb extends StatelessWidget {
+  const _Crumb({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        child: Text(
+          label,
+          style: TextStyle(color: Theme.of(context).colorScheme.primary),
+        ),
+      ),
+    );
+  }
+}

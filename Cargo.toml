@@ -14,6 +14,7 @@ members = [
     "crates/mc-plot",
     "crates/mc-io",
     "crates/mc-ffi",
+    "crates/mc-fs",
     "crates/mc-cli",
 ]
 
@@ -41,6 +42,9 @@ mc-io = { path = "crates/mc-io" }
 # فقط بک‌اند rust (miniz_oxide) — بدون C؛ الزام F-Droid (سند ۰۸ §7).
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 mc-ffi = { path = "crates/mc-ffi" }
+# I/O داخلی task61 — فاساد fs با sandbox؛ موتور/CLI/UI همه از این می‌گذرند
+# تا سیاست «همه‌ی I/O نسبت به ریشه‌های کاربر resolve می‌شود» یک‌جا بماند.
+mc-fs = { path = "crates/mc-fs" }
 
 # doc 02 §8: release budget — stripped, LTO, panic=abort (last line of defense;
 # product path returns Result<_, McError> everywhere, doc 02 §9).

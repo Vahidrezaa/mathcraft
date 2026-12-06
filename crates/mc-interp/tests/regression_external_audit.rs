@@ -489,8 +489,14 @@ fn fprintf_prints_exactly_without_auto_newline() {
 
 #[test]
 fn fprintf_unsupported_specifier_is_honest_error() {
-    let (_, _, err) = run("fprintf('%e\\n', 1.5);");
+    // تسک ۶۰: کاتالوگ تبدیل‌ها گسترش یافت و %e/%E حالا پشتیبانی می‌شوند —
+    // «خطای صادقانه» فقط برای مشخصهٔ واقعاً نامعتبر (کاتالوگ خطای stdio §).
+    let (_, _, err) = run("fprintf('%q\\n', 1.5);");
     assert!(err.is_some(), "unsupported specifier must error honestly");
+    // و %e دیگر خطا نیست: قالب C-مانند با ۶ اعشار + نمای دورقمی
+    let (_, texts, err) = run("fprintf('%e\\n', 1.5);");
+    assert!(err.is_none(), "engine error: {err:?}");
+    assert_eq!(texts, vec!["1.500000e+00\n".to_string()]);
 }
 
 #[test]

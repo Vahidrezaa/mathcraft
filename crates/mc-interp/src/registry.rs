@@ -216,6 +216,15 @@ static REGISTRY: &[(&str, Builtin)] = &[
     ("figure", bi_plot_no_value),
     ("fprintf", bi_display_no_value),
     ("sprintf", bi_sprintf),
+    ("isreal", el_isreal),
+    // ---- فایل متنی (task61 — سند ۰۲ §۶) ----
+    // همه از فاساد sandbox شده mc-fs می‌گذرند؛ بدون ریشه‌ی ست‌شده خطای
+    // E7001 می‌گیرند (fail-closed). مسیر نسبی نسبت به ریشه کاربر resolve
+    // می‌شود (نه cwd فرآیند). سمانتیک MATLAB-like اما نام‌ها صادقانه
+    // «متنی»اند تا با fscanf/csvread پهن متلب اشتباه نشوند (P2).
+    ("readtext", bi_readtext),
+    ("writetext", bi_writetext),
+    ("appendtext", bi_appendtext),
 ];
 
 /// هسته مشترک توابع عنصری ۱-آرگومانی — روی همه عناصر ماتریس.
@@ -2474,4 +2483,80 @@ fn bi_readmatrix(args: &[Value], line: usize) -> Result<Value, McError> {
 /// `readtable` — ارجاع صادقانه به readmatrix (نوع table = E4؛ پیمان ضد-انحراف).
 fn bi_readtable(args: &[Value], line: usize) -> Result<Value, McError> {
     crate::io_builtins::readtable_fn(args, line)
+}
+
+// ---------------------------------------------------------------------------
+// فایل متنی (task61) — readtext/writetext/appendtext از mc-fs
+// ---------------------------------------------------------------------------
+
+/// استخراج آرگومان رشته‌ای موقعیت i — Value::Char (رشته متلب).
+fn need_str(args: &[Value], i: usize, name: &str) -> Result<String, McError> {
+    match args.get(i) {
+        Some(Value::Char(s)) => Ok(s.clone()),
+        _ => Err(McError::new(
+            ids::PARSE_ERROR,
+            0,
+            0,
+            format!("{name}: expected a text argument."),
+            format!("{name}: آرگومان متن انتظار می‌رود."),
+        )),
+    }
+}
+
+/// ترجمه خطای mc-fs («MC:Exxxx_NAME: پیام») → McError ساختاریافته؛
+/// شناسه = بخش قبل از اولین «: » (split(':') روی «MC:E7001_…» خودِ
+/// «MC» را می‌دهد — با split_once درست است).
+fn fs_err(name: &str, message: String) -> McError {
+    let id = message
+        .split_once(": ")
+        .map(|(id, _)| id)
+        .unwrap_or("MC:E7007_FS_IO")
+        .to_owned();
+    McError::new(
+        &id,
+        0,
+        0,
+        format!("{name}: {message}"),
+        format!("{name}: {message}"),
+    )
+}
+
+/// `txt = readtext('proj/notes.txt')` — کل فایل به‌عنوان char.
+/// بدون ریشه (E7001) هم خطای واضح می‌گیرد نه رفتار سیستمی.
+fn bi_readtext(args: &[Value], _n: usize) -> Result<Value, McError> {
+    if args.len() != 1 {
+        return Err(arity_err("readtext", "1", args.len()));
+    }
+    let path = need_str(args, 0, "readtext")?;
+    match mc_fs::read_file(path) {
+        Ok(text) => Ok(Value::Char(text)),
+        Err(message) => Err(fs_err("readtext", message)),
+    }
+}
+
+/// `writetext('proj/out.txt', txt)` — بازنویسی کامل (عدد → num2str خودکار
+/// چون writetext فقط متن می‌پذیرد؛ عمداً صادقانه).
+fn bi_writetext(args: &[Value], _n: usize) -> Result<Value, McError> {
+    if args.len() != 2 {
+        return Err(arity_err("writetext", "2", args.len()));
+    }
+    let path = need_str(args, 0, "writetext")?;
+    let text = need_str(args, 1, "writetext")?;
+    match mc_fs::write_file(path, text) {
+        Ok(()) => Ok(scalar_val(1.0)), // 1 = موفق (متلب: fwrite)
+        Err(message) => Err(fs_err("writetext", message)),
+    }
+}
+
+/// `appendtext('proj/log.txt', txt)` — الحاق (ایجاد اگر نیست).
+fn bi_appendtext(args: &[Value], _n: usize) -> Result<Value, McError> {
+    if args.len() != 2 {
+        return Err(arity_err("appendtext", "2", args.len()));
+    }
+    let path = need_str(args, 0, "appendtext")?;
+    let text = need_str(args, 1, "appendtext")?;
+    match mc_fs::append_file(path, text) {
+        Ok(()) => Ok(scalar_val(1.0)),
+        Err(message) => Err(fs_err("appendtext", message)),
+    }
 }

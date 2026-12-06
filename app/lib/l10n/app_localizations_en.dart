@@ -294,4 +294,132 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get varsNoPreviewNote => 'This class has no numeric preview yet — metadata only.';
+
+  @override
+  String get navFiles => 'Files';
+
+  @override
+  String get filesHome => 'Home';
+
+  @override
+  String get filesEmpty => 'Nothing here yet — create a folder or file';
+
+  @override
+  String get filesTruncated => 'More than 500 items — showing the first 500';
+
+  @override
+  String get filesNewFolder => 'New folder';
+
+  @override
+  String get filesNewFile => 'New file';
+
+  @override
+  String get filesRename => 'Rename';
+
+  @override
+  String get filesCopy => 'Copy';
+
+  @override
+  String get filesMove => 'Move (type a path)';
+
+  @override
+  String get filesDeleteTitle => 'Delete';
+
+  @override
+  String filesDeleteConfirm(Object name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get filesCancel => 'Cancel';
+
+  @override
+  String get filesProperties => 'Properties';
+
+  @override
+  String get filesPropPath => 'Path';
+
+  @override
+  String get filesPropType => 'Type';
+
+  @override
+  String get filesPropFolder => 'Folder';
+
+  @override
+  String get filesPropFile => 'File';
+
+  @override
+  String get filesPropSize => 'Size';
+
+  @override
+  String get storageTitle => 'Storage settings';
+
+  @override
+  String get storageRoot => 'User root';
+
+  @override
+  String get storageInput => 'Input folder';
+
+  @override
+  String get storageOutput => 'Output folder';
+
+  @override
+  String get storageRootField => 'User root (absolute path)';
+
+  @override
+  String get storageRootHelper => 'Everything the engine reads/writes stays inside this folder';
+
+  @override
+  String get storageSave => 'Apply';
+
+  @override
+  String get storageSaved => 'Storage updated';
+
+  @override
+  String get storageSandboxNote => 'All file access is sandboxed to the roots above. Relative paths in scripts (readtext/writetext) resolve against the user root, never arbitrary device storage.';
+
+  @override
+  String get filesOk => 'OK';
+
+  @override
+  String get filesOpened => 'Opened — switch to the Editor tab';
+
+  @override
+  String get fsErrSandbox => 'Outside permitted roots';
+
+  @override
+  String get fsErrNotFound => 'Path not found';
+
+  @override
+  String get fsErrNotDir => 'Not a directory';
+
+  @override
+  String get fsErrExists => 'Already exists';
+
+  @override
+  String get fsErrInvalidPath => 'Invalid path';
+
+  @override
+  String get fsErrTooLarge => 'File too large';
+
+  @override
+  String get fsErrIo => 'File system error';
+
+  @override
+  String get editorSave => 'Save';
+
+  @override
+  String get editorSaved => 'File saved';
+
+  @override
+  String get editorSaveAsTitle => 'Save as — path inside the user root';
+
+  @override
+  String get storageInputField => 'Input folder (inside root)';
+
+  @override
+  String get storageOutputField => 'Output folder (inside root)';
+
+  @override
+  String get storageAuxHelper => 'Must be inside the user root';
 }

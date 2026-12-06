@@ -24,6 +24,7 @@ class CraftIcons {
   static const navPlots = CraftIconData('ic_nav_plots');
   static const navVars = CraftIconData('ic_nav_vars');
   static const navLearn = CraftIconData('ic_nav_learn');
+  static const navFiles = CraftIconData('ic_nav_files');
 
   // اکشن‌های اصلی P0
   static const actionRun = CraftIconData('ic_action_run');
@@ -43,6 +44,12 @@ class CraftIcons {
   static const actionShare = CraftIconData('ic_action_share');
   static const actionInfo = CraftIconData('ic_action_info');
   static const plotList = CraftIconData('ic_plot_list');
+  // فایل‌منیجر task61 — سند ۰۶ §2.5 (ترکیب Material Icons ممنوع)
+  static const actionNewFolder = CraftIconData('ic_action_new_folder');
+  static const actionNewFile = CraftIconData('ic_action_new_file');
+  static const actionRename = CraftIconData('ic_action_rename');
+  static const actionMove = CraftIconData('ic_action_move');
+  static const actionDelete = CraftIconData('ic_action_delete');
 }
 
 /// ویجت آیکون CDS — SVG با `currentColor` (رنگ فقط از توکن‌ها می‌آید؛

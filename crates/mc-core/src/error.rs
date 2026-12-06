@@ -40,6 +40,14 @@ pub mod ids {
     // MC:E4003 — سقف تخصیص حافظه: چک «قبل از تخصیص» در mc-core::budget
     // (ROADMAP 2.5 — بستن بند ۲ ممیزی؛ abort تخصیص با catch_unwind مهار نمی‌شود).
     pub const OUT_OF_MEMORY: &str = "MC:E4003_OUT_OF_MEMORY";
+    // MC:E7xxx — خانواده ذخیره‌سازی (task61؛ mc-fs sandbox — سند ۰۲ §۶).
+    pub const FS_OUT_OF_ROOTS: &str = "MC:E7001_FS_OUT_OF_ROOTS";
+    pub const FS_NOT_FOUND: &str = "MC:E7002_FS_NOT_FOUND";
+    pub const FS_NOT_DIRECTORY: &str = "MC:E7003_FS_NOT_DIRECTORY";
+    pub const FS_ALREADY_EXISTS: &str = "MC:E7004_FS_ALREADY_EXISTS";
+    pub const FS_INVALID_PATH: &str = "MC:E7005_FS_INVALID_PATH";
+    pub const FS_FILE_TOO_LARGE: &str = "MC:E7006_FS_FILE_TOO_LARGE";
+    pub const FS_IO: &str = "MC:E7007_FS_IO";
     pub const UNSUPPORTED: &str = "MC:E9xxx_UNSUPPORTED";
 }
 

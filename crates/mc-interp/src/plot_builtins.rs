@@ -3632,7 +3632,7 @@ fn bi_set(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
         ));
     }
     // هندل اول: هر چیزی (متغیر گره)؛ خودش مدل نشده
-    if args.len() % 2 == 0 {
+    if args.len().is_multiple_of(2) {
         return Err(perr(
             line,
             col,

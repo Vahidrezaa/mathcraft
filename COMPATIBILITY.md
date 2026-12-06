@@ -253,3 +253,20 @@ MC:E4003 + بودجهٔ «یک جای مستند» + گارد CI به scripts/pa
 | `conv(u,v,'same'/'full'/'valid')` | سه شکل | پشتیبانی ۱-D |
 | `colormap(M)` ماتریسی | نگاشت دلخواه | ماتریس N×۳ → gray(N) (انحراف: نگاشت رنگ دلخواه رندرر P3-c) |
 | `axis` چند-پرچمی (`image off`, `equal tight`, `ij xy`) | هرکدام شکل جدا | چند پرچم در یک گزاره اعمال می‌شود |
+
+
+## تسک ۶۱ — فایل‌های متنی و ذخیره‌سازی — انحراف‌های مستند (۲۰۲۶-۱۲-۰۵)
+
+| مورد | MATLAB | MathCraft task61 | برچسب |
+|---|---|---|---|
+| `readtext/writetext/appendtext` | نیست (fopen/fread/fscanf) | سه تابع صادقانه «متنی» از فاساد sandbox شده | addition |
+| مسیر نسبی | نسبت به cwd فرآیند | نسبت به ریشه کاربر (sandbox) | deviation |
+| `..` در مسیر | مجاز | خطای E7005 (قطعی/امن) | deviation |
+| symlink بیرون‌رو | دنبال می‌کند | E7001 (canonicalize امن) | deviation |
+| writetext والد نبود | fopen خطا می‌دهد | والدِ درون ریشه ساخته می‌شود | deviation |
+| کپی/جابه‌جایی پوشه | غالباً دستی | بازگشتی پوشه کامل؛ move با EXDEV fallback | addition |
+| دسترسی خارج ریشه | هر مسیر مجاز | خطای E7001 (fail-closed) | deviation |
+| سقف خواندن | نامحدود | ۲MB (متن موبایل) | deviation |
+
+کاتالوگ خطا: MC:E7001..E7007 (سند ۰۳ §۱۴ + error.rs). استثنای fs خام:
+mc-cli (ترمینال توسعه) — سند ۰۲ §۶.
