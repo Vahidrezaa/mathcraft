@@ -1759,7 +1759,14 @@ mod tests {
             24.24871130596428,
             -24.24871130596428,
         ];
-        check(&bi_fft(std::slice::from_ref(&m34), 1).unwrap(), &wre, &wim, 3, 4, 1e-9);
+        check(
+            &bi_fft(std::slice::from_ref(&m34), 1).unwrap(),
+            &wre,
+            &wim,
+            3,
+            4,
+            1e-9,
+        );
         let shifted = [
             4.5, 7.0, -16.0, 6.0, 10.0, -22.0, 1.5, 1.0, -4.0, 3.0, 4.0, -10.0,
         ];
@@ -2272,7 +2279,9 @@ mod tests {
             (sin_d[0] - 0.5).abs() < 1e-15 && sin_d[1] == 1.0 && sin_d[2] == 0.0 && sin_d[3] == 0.0
         );
         assert!(
-            (sin_d[4] - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-15 && sin_d[5] == -1.0 && sin_d[6] == -1.0
+            (sin_d[4] - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-15
+                && sin_d[5] == -1.0
+                && sin_d[6] == -1.0
         );
         let cos_d = parts(&bi_cosd(std::slice::from_ref(&angs), 1).unwrap()).0;
         assert!(cos_d[1] == 0.0 && cos_d[2] == -1.0 && cos_d[3] == 1.0);
@@ -2297,7 +2306,12 @@ mod tests {
         check(&outs[0], &[1.0, 3.0, 5.0, 4.0, 2.0], &[], 5, 1, 0.0);
         check(&outs[1], &[2.0, 4.0, 8.0, 10.0, 13.0], &[], 5, 1, 0.0);
         // nargout=1 فقط قله‌ها؛ شکل تک‌خروجی همان
-        assert_eq!(bi_findpeaks_multi(std::slice::from_ref(&v), 1).unwrap().len(), 1);
+        assert_eq!(
+            bi_findpeaks_multi(std::slice::from_ref(&v), 1)
+                .unwrap()
+                .len(),
+            1
+        );
         assert_eq!(bi_findpeaks(std::slice::from_ref(&v), 1).unwrap(), outs[0]);
         assert!(bi_findpeaks_multi(std::slice::from_ref(&v), 3).is_err());
         // MinPeakHeight=2.5 → [4 8 10]؛ MinPeakProminence=1.5 → [4 8 10 13]
