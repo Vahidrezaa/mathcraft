@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mathcraft/app.dart';
 import 'package:mathcraft/core/fs/fs_service.dart';
+import 'package:mathcraft/core/fs/manage_storage_permission.dart';
 import 'package:mathcraft/features/editor/editor_page.dart';
 import 'package:mathcraft/features/files/files_page.dart';
 import 'package:mathcraft/features/files/storage_settings_page.dart';
@@ -137,6 +139,9 @@ class FakeFsClient implements FsClient {
 
   @override
   Future<api.FsOpResult> initExternal(String external) async => _ok();
+
+  @override
+  Future<api.FsOpResult> retryExternal() async => _ok();
 
   @override
   Future<bool> externalReady() async => true;
@@ -324,4 +329,119 @@ void main() {
     expect(find.text('حافظهٔ اشتراکی'), findsOneWidget);
     expect(find.text('/fake/shared'), findsOneWidget);
   });
+
+  // r6 — جریان کامل دکمهٔ فعال‌سازی حافظهٔ اشتراکی با Fake مجوز:
+  // دکمه → request صفحهٔ All files access → retryExternal → ریشهٔ جدید.
+  // (رفتار اندرویدی صفحه، در تست ویجت با Fake شبیه‌سازی می‌شود؛ خود
+  // permission_handler فقط روی دستگاه واقعی معنا دارد — سند ۰۸ §۶.)
+  group('r6 shared-storage permission flow', () {
+    Widget appWith(FsClient fs, ManageStoragePermission perm) =>
+        ProviderScope(
+          overrides: [
+            fsProvider.overrideWithValue(fs),
+            manageStoragePermissionProvider.overrideWithValue(perm),
+          ],
+          child: const MathCraftApp(),
+        );
+
+    testWidgets('enable button retries external after grant', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final fs = _ExternalFakeFs();
+      var granted = false;
+      final perm = _FakePerm(
+        onIsGranted: () async => granted,
+        onRequest: () async => granted = true,
+      );
+      await tester.pumpWidget(appWith(fs, perm));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('تنظیمات ذخیره‌سازی'));
+      await tester.pumpAndSettle();
+
+      // دکمه در انتهای ListView است — اسکرول تا نمایان شود.
+      await tester.scrollUntilVisible(
+        find.text('فعال‌سازی حافظهٔ اشتراکی'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('فعال‌سازی حافظهٔ اشتراکی'));
+      await tester.pumpAndSettle();
+      expect(fs.retried, isTrue, reason: 'retryExternal after grant');
+      expect(fs.rootInited, isNotNull,
+          reason: 'user root re-inited after grant (path is '
+              'platform-dependent: /storage/emulated/0/MathCraft on '
+              'Android, \$HOME/MathCraft under the linux test host)');
+      expect(find.text('ذخیره‌سازی به‌روز شد'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('denied permission keeps app storage + snackbar',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final fs = _ExternalFakeFs();
+      final perm = _FakePerm(
+        onIsGranted: () async => false,
+        onRequest: () async => false,
+      );
+      await tester.pumpWidget(appWith(fs, perm));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('تنظیمات ذخیره‌سازی'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('فعال‌سازی حافظهٔ اشتراکی'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('فعال‌سازی حافظهٔ اشتراکی'));
+      await tester.pumpAndSettle();
+      expect(fs.retried, isFalse, reason: 'no retry when denied');
+      expect(
+          find.text(
+              'دسترسی «همهٔ فایل‌ها» داده نشد — پروژه‌ها در حافظهٔ اپ می‌مانند.'),
+          findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  });
+}
+
+/// Fake مجوز r6 — شمارش فراخوانی‌ها برای ادعاهای تست.
+class _FakePerm implements ManageStoragePermission {
+  _FakePerm({required this.onIsGranted, required this.onRequest});
+  final Future<bool> Function() onIsGranted;
+  final Future<bool> Function() onRequest;
+  int requests = 0;
+
+  @override
+  Future<bool> isGranted() => onIsGranted();
+
+  @override
+  Future<bool> request() async {
+    requests++;
+    return onRequest();
+  }
+}
+
+/// Fake با external آماده و ریشهٔ قابل انتقال برای جریان r6.
+class _ExternalFakeFs extends FakeFsClient {
+  _ExternalFakeFs();
+  bool _externalReady = false;
+  bool retried = false;
+  String? rootInited;
+
+  @override
+  Future<bool> externalReady() async => _externalReady;
+
+  @override
+  Future<api.FsOpResult> retryExternal() async {
+    retried = true;
+    rootInited = defaultRootPath();
+    _externalReady = true;
+    return _ok();
+  }
+
+  @override
+  Future<List<String>> roots() async =>
+      ['/storage/emulated/0/MathCraft', 'i', 'o', '/storage/emulated/0'];
 }

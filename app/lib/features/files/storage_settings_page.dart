@@ -1,10 +1,10 @@
-import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/cds/cds_tokens.dart';
 import '../../core/fs/fs_service.dart';
+import '../../core/fs/manage_storage_permission.dart';
 import '../../core/icons/craft_icons.dart';
 import '../../l10n/app_localizations.dart';
 import 'fs_errors.dart';
@@ -100,6 +100,50 @@ class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
     }
   }
 
+  /// r6 — دکمهٔ فعال‌سازی حافظهٔ اشتراکی: اول وضعیت مجوز All files
+  /// access را می‌پرسد؛ اگر داده شده فقط retryExternal می‌کنیم (بدون
+  /// ری‌استارت)، وگرنه request() صفحهٔ مخصوص «All files access» سیستم
+  /// را باز می‌کند (نه صفحهٔ Permissions که در اندروید ۱۳+ خالی است).
+  /// بعد از بازگشت کاربر دوباره چک می‌کنیم — کاربر ممکن است بدون
+  /// برگراندن سوییچ برگشته باشد.
+  Future<void> _enableSharedStorage() async {
+    setState(() => _busy = true);
+    final perm = ref.read(manageStoragePermissionProvider);
+    var granted = await perm.isGranted();
+    if (!granted) {
+      await perm.request();
+      // کاربر از صفحهٔ سیستم برگشته؛ دوباره وضعیت واقعی را می‌خوانیم.
+      granted = await perm.isGranted();
+    }
+    if (!mounted) return;
+    if (!granted) {
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(AppLocalizations.of(context)!.storagePermDenied)),
+      );
+      return;
+    }
+    final r = await ref.read(fsProvider).retryExternal();
+    final err = switch (r) {
+      FsOpResult_Ok() => null,
+      FsOpResult_Err(:final message) => message,
+    };
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (err != null) {
+      showFsError(context, err);
+      return;
+    }
+    await _load();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.storageSaved)),
+      );
+    }
+  }
+
+
   @override
   void dispose() {
     _rootCtl.dispose();
@@ -180,8 +224,19 @@ class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
               height: 1.7,
             ),
           ),
-          if (Platform.isAndroid) ...[
+          if (isAndroidForUi()) ...[
             const SizedBox(height: 16),
+            if (!_extReady) ...[
+              // r6 — دکمهٔ فعال‌سازی: صفحهٔ All files access سیستم را از
+              // درون اپ باز می‌کند (در اندروید ۱۳+ سوییچ در Permissions
+              // نیست؛ در Special app access است و این مسیر درست است).
+              FilledButton.tonalIcon(
+                onPressed: _busy ? null : _enableSharedStorage,
+                icon: CraftIcon(CraftIcons.actionSave, size: 18),
+                label: Text(l10n.storageEnableExternal),
+              ),
+              const SizedBox(height: 8),
+            ],
             Text(
               _extReady
                   ? l10n.storageExternalReadyNote

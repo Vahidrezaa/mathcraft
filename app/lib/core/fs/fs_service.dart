@@ -41,6 +41,14 @@ abstract class FsClient {
 
   /// r4 — ریشهٔ external فعال است؟ (پیش‌فرض: خیر).
   Future<bool> externalReady() async => false;
+
+  /// r6 — بعد از دادن مجوز All files access از درون اپ: تلاش دوبارهٔ
+  /// فعال‌سازی external و انتقال ریشه کاربر به /storage/emulated/0/MathCraft
+  /// (بدون ری‌استارت اپ). پیش‌فرض no-op Err تا Fakeهای تست دست‌نخورده
+  /// بمانند؛ RustFsClient واقعی‌اش را override می‌کند.
+  Future<api.FsOpResult> retryExternal() async =>
+      api.FsOpResult_Err(
+          message: 'MC:E7008_FS_EXTERNAL_UNAVAILABLE: not supported');
 }
 
 /// ریشهٔ حافظهٔ اشتراکی دستگاه — r4:
@@ -198,6 +206,23 @@ class RustFsClient implements FsClient {
     await ensureInitialized();
     if (!_initialized) return false;
     return api.fsExternalReady();
+  }
+
+  /// r6 — بعد از دادن مجوز از درون اپ: initExternal دوباره (probe
+  /// نوشتن در /storage/emulated/0) و در صورت موفقیت initRoot به
+  /// /storage/emulated/0/MathCraft — همه بدون ری‌استارت اپ.
+  @override
+  Future<api.FsOpResult> retryExternal() async {
+    await ensureInitialized();
+    if (!_initialized) return api.FsOpResult_Err(message: _initError!);
+    final ext = defaultExternalRootPath();
+    if (ext.isEmpty) {
+      return api.FsOpResult_Err(
+          message: 'MC:E7008_FS_EXTERNAL_UNAVAILABLE: not android');
+    }
+    final r = await api.fsInitExternal(external_: ext);
+    if (r case api.FsOpResult_Err()) return r;
+    return api.fsInitRoot(root: defaultRootPath());
   }
 
   @override
