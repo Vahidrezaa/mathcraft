@@ -26,4 +26,8 @@
 .vscode/
 test-corpus/generated/
 /octave-workspace
-core
+# Root-level core dumps (e332248's disk-full session). MUST stay anchored:
+# bare `core` ignored app/lib/core/ too, so `git add` silently skipped the new
+# r6 file manage_storage_permission.dart — CI #56 failed with
+# "Target of URI doesn't exist". Tracked files stay tracked either way.
+/core
