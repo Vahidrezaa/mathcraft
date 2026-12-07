@@ -648,3 +648,38 @@ x^(1/x). **انجام‌نشده (فاز‌های بعد):** سیم‌کشی bui
   کاتالوگ تبدیل‌های تسک ۶۰ ناسازگار شده بود — به رفتار فعلی به‌روز شد.
 - ریشه پیش‌فرض موبایل بدون path_provider: TMPDIR اپ (embedder دارت) →
   والد/files/MathCraft؛ قابل بازنویسی از تنظیمات.
+
+### §3.40 — task61-r4: حافظهٔ اشتراکی دستگاه (/storage/emulated/0) — ۲۰۲۶-۱۲-۰۷
+- **خواستهٔ کاربر**: پروژه‌ها در حافظهٔ داخلی در دسترس آسان ساخته شوند تا
+  (۱) با آپدیت/حذف اپ پاک نشوند، (۲) از فایل‌منیجرهای دیگر قابل دسترس
+  باشند، (۳) نسخه‌های جدید از همان پوشه بخوانند.
+- **mc-fs (r4)**: `init_external_root(path)` — ریشهٔ چهارم با probe
+  عملی نوشتن (write→read→delete `.mc-probe`؛ روی اندروید ۱۱+ بدون
+  MANAGE_EXTERNAL_STORAGE همین‌جا E7008 می‌شکند — fail-closed، بدون
+  کرش). خطای جدید `MC:E7008_FS_EXTERNAL_UNAVAILABLE`. مسیرهای «مطلقِ»
+  داخل ریشهٔ external از همهٔ عملیات‌ها می‌گذرند (resolve دو مرحله‌ای:
+  لغوی + canonical پس از symlink)؛ مسیرهای نسبی همچنان فقط نسبت به
+  root کاربر. `fs_roots` چهار-عضوی شد (طول‌پایدار برای UI). `roots()`
+  r4 چهارمین = external تهی/مسیر.
+- **قرارداد FFI**: `fs_init_external(external_)`، `fs_external_ready()`
+  (افزودنی؛ FRB regen با codegen 2.12.0). `current_roots` حالا
+  (root, input, output, external).
+- **Dart**: `defaultRootPath()` روی اندروید مستقیم
+  `/storage/emulated/0/MathCraft` (fallback خودکار به files اپ اگر
+  probe شکست بخورد — fail-soft v0.6 حفظ شد)؛ `defaultExternalRootPath()`
+  = `/storage/emulated/0` روی اندروید، تهی روی بقیه؛ `FsClient` دو
+  عضو جدید با پیش‌فرض no-op (الگوی vfsRegister — فیک‌های قدیمی بدون
+  تغییر کامپایل می‌مانند، ولی فایل‌های تست فیکِ کامل آپدیت شدند).
+- **UI**: صفحهٔ تنظیمات ذخیره‌سازی ردیف «حافظهٔ اشتراکی» + نکتهٔ دوزبانه
+  (فعال: مسیر /storage/emulated/0/MathCraft و پایداری با آپدیت؛ غیرفعال:
+  راهنمای All files access در تنظیمات اندروید). تب فایل‌ها در حالت خالی
+  مسیر کامل ریشه را نشان می‌دهد (جزیره LTR).
+- **اندروید build**: ci-build-apk.sh/bootstrap.sh — پچ manifest بعد از
+  flutter create: `READ_EXTERNAL_STORAGE` (تا 32) + `WRITE_EXTERNAL_STORAGE`
+  (تا 28) + `MANAGE_EXTERNAL_STORAGE` (Android 11+) +
+  `requestLegacyExternalStorage` (Android 10). گارد grep-able.
+- **تست**: mc-fs 11/11 (۴ تست جدید: init/probe/idempotency، مسیریابی
+  مطلق، جابه‌جایی بین دو ریشه، probe readonly=E7008 بدون ثبت)؛ mc-ffi
+  18/18 (قرارداد چهار-عضوی)؛ workspace 1016/1016؛ flutter ۱۱ تِست
+  task61 (۱۰۵ pass، ۵ خطای golden همان‌های شناخته‌شدهٔ SDK-پایه —
+  بی‌ربط به تغییر، روی بیسب‌لاین هم بودند).

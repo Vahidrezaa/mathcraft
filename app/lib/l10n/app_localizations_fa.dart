@@ -1,3 +1,5 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -43,7 +45,8 @@ class AppLocalizationsFa extends AppLocalizations {
   String get consoleEmptyTitle => 'اولین دستورت را امتحان کن';
 
   @override
-  String get consoleEmptyHint => 'یک نمونه را لمس کن — واقعاً روی موتور Rust اجرا می‌شود';
+  String get consoleEmptyHint =>
+      'یک نمونه را لمس کن — واقعاً روی موتور Rust اجرا می‌شود';
 
   @override
   String get runTooltip => 'اجرا';
@@ -79,13 +82,15 @@ class AppLocalizationsFa extends AppLocalizations {
   String get emptyLearnHint => 'دوزبانه، آفلاین، با مثال‌های قابل اجرا.';
 
   @override
-  String get editorHint => '% کد به سبک متلب — دکمهٔ اجرا کل بافر را اجرا می‌کند';
+  String get editorHint =>
+      '% کد به سبک متلب — دکمهٔ اجرا کل بافر را اجرا می‌کند';
 
   @override
   String get editorOutputTitle => 'خروجی';
 
   @override
-  String get editorEmptyOutput => 'خروجی اجرا اینجا می‌آید. فایل‌های تابع فوراً ثبت می‌شوند — در تب کنسول صدا بزنیدشان.';
+  String get editorEmptyOutput =>
+      'خروجی اجرا اینجا می‌آید. فایل‌های تابع فوراً ثبت می‌شوند — در تب کنسول صدا بزنیدشان.';
 
   @override
   String get editorClearTooltip => 'پاک‌کردن ادیتور';
@@ -112,7 +117,8 @@ class AppLocalizationsFa extends AppLocalizations {
   String get editorOpenTitle => 'بازکردن اسکریپت';
 
   @override
-  String get editorNoScripts => 'هنوز فایل .m‌ای در پوشهٔ MathCraft نیست — اول یکی ذخیره کنید';
+  String get editorNoScripts =>
+      'هنوز فایل .m‌ای در پوشهٔ MathCraft نیست — اول یکی ذخیره کنید';
 
   @override
   String editorSavedTo(String path) {
@@ -133,7 +139,8 @@ class AppLocalizationsFa extends AppLocalizations {
   String get plotsEmptyTitle => 'هنوز نموداری نیست';
 
   @override
-  String get plotsEmptyHint => 'در کنسول plot(...) اجرا کنید — شکل‌ها همین‌جا می‌آیند.';
+  String get plotsEmptyHint =>
+      'در کنسول plot(...) اجرا کنید — شکل‌ها همین‌جا می‌آیند.';
 
   @override
   String get plotsEngineError => 'موتور در دسترس نیست';
@@ -187,13 +194,16 @@ class AppLocalizationsFa extends AppLocalizations {
   String get plotsInfoRawPoints => 'نقاط خام (نزد موتور)';
 
   @override
-  String get plotsCrosshairHint => 'تپ روی نقطه = پایش مقدار · نگه‌داشتن = crosshair · کشیدن = جابه‌جایی · دو انگشت = زوم · دو تپ = بازنشانی.';
+  String get plotsCrosshairHint =>
+      'تپ روی نقطه = پایش مقدار · نگه‌داشتن = crosshair · کشیدن = جابه‌جایی · دو انگشت = زوم · دو تپ = بازنشانی.';
 
   @override
-  String get plotsNot3dTitle => 'نمودار میدانِ برداری (quiver) در به‌روزرسانی بعدی می‌آید';
+  String get plotsNot3dTitle =>
+      'نمودار میدانِ برداری (quiver) در به‌روزرسانی بعدی می‌آید';
 
   @override
-  String get plotsNot3dHint => 'surf/mesh/contour/contourf/plot3 از v3 (گام 3.8) رندر می‌شوند — فقط quiver مانده.';
+  String get plotsNot3dHint =>
+      'surf/mesh/contour/contourf/plot3 از v3 (گام 3.8) رندر می‌شوند — فقط quiver مانده.';
 
   @override
   String get plotsSubplotNote => 'Subplot — سلول‌ها در این نسخه فقط‌نمایش‌اند.';
@@ -238,13 +248,15 @@ class AppLocalizationsFa extends AppLocalizations {
   String get varsEmptyTitle => 'هنوز متغیری نیست';
 
   @override
-  String get varsEmptyHint => 'در کنسول یک متغیر بسازید تا همین‌جا دیده شود. نمونه: A = 2*ones(3).';
+  String get varsEmptyHint =>
+      'در کنسول یک متغیر بسازید تا همین‌جا دیده شود. نمونه: A = 2*ones(3).';
 
   @override
   String get varsNoMatchTitle => 'موردی مطابق فیلتر نیست';
 
   @override
-  String get varsEngineUnavailable => 'موتور هنوز روشن نشده. اول یک فرمان در کنسول اجرا کنید.';
+  String get varsEngineUnavailable =>
+      'موتور هنوز روشن نشده. اول یک فرمان در کنسول اجرا کنید.';
 
   @override
   String get varsRefreshTooltip => 'به‌روزرسانی';
@@ -256,7 +268,8 @@ class AppLocalizationsFa extends AppLocalizations {
   String get varsClearConfirmTitle => 'همهٔ متغیرها پاک شوند؟';
 
   @override
-  String get varsClearConfirmText => 'همهٔ متغیرهای فضای کار حذف می‌شوند. این کار برگشت‌پذیر نیست.';
+  String get varsClearConfirmText =>
+      'همهٔ متغیرهای فضای کار حذف می‌شوند. این کار برگشت‌پذیر نیست.';
 
   @override
   String get varsClearConfirmYes => 'پاک شود';
@@ -293,7 +306,8 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get varsNoPreviewNote => 'این کلاس هنوز پیش‌نمایش عددی ندارد — فقط فراداده.';
+  String get varsNoPreviewNote =>
+      'این کلاس هنوز پیش‌نمایش عددی ندارد — فقط فراداده.';
 
   @override
   String get navFiles => 'فایل‌ها';
@@ -305,7 +319,8 @@ class AppLocalizationsFa extends AppLocalizations {
   String get filesEmpty => 'این‌جا خالی است — یک پوشه یا فایل بسازید';
 
   @override
-  String get filesTruncated => 'بیش از ۵۰۰ مورد — فقط ۵۰۰ مورد اول نمایش داده می‌شود';
+  String get filesTruncated =>
+      'بیش از ۵۰۰ مورد — فقط ۵۰۰ مورد اول نمایش داده می‌شود';
 
   @override
   String get filesNewFolder => 'پوشه جدید';
@@ -367,7 +382,8 @@ class AppLocalizationsFa extends AppLocalizations {
   String get storageRootField => 'ریشه کاربر (مسیر مطلق)';
 
   @override
-  String get storageRootHelper => 'هر چیزی که موتور می‌خواند/می‌نویسد داخل همین پوشه می‌ماند';
+  String get storageRootHelper =>
+      'هر چیزی که موتور می‌خواند/می‌نویسد داخل همین پوشه می‌ماند';
 
   @override
   String get storageSave => 'اعمال';
@@ -376,7 +392,22 @@ class AppLocalizationsFa extends AppLocalizations {
   String get storageSaved => 'ذخیره‌سازی به‌روز شد';
 
   @override
-  String get storageSandboxNote => 'همه‌ی دسترسی فایل‌ها به ریشه‌های بالا sandbox شده است. مسیرهای نسبی اسکریپت‌ها (readtext/writetext) نسبت به ریشه کاربر resolve می‌شوند، نه کل حافظه دستگاه.';
+  String get storageSandboxNote =>
+      'همه‌ی دسترسی فایل‌ها به ریشه‌های بالا sandbox شده است. مسیرهای نسبی اسکریپت‌ها (readtext/writetext) نسبت به ریشه کاربر resolve می‌شوند، نه کل حافظه دستگاه.';
+
+  @override
+  String get storageExternal => 'حافظهٔ اشتراکی';
+
+  @override
+  String get storageExternalOff => 'فعال نشده';
+
+  @override
+  String get storageExternalReadyNote =>
+      'حافظهٔ اشتراکی فعال است: پوشهٔ MathCraft شما در ریشهٔ حافظهٔ دستگاه (/storage/emulated/0/MathCraft) است — در فایل‌منیجرهای دیگر دیده می‌شود و با بروزرسانی یا حذف/نصب مجدد برنامه پاک نمی‌شود.';
+
+  @override
+  String get storageExternalPermissionNote =>
+      'حافظهٔ اشتراکی فعال نشده. برای آنکه پروژه‌ها در /storage/emulated/0/MathCraft ساخته شوند (با بروزرسانی و حذف اپ حفظ می‌شوند و از فایل‌منیجرهای دیگر قابل دسترس‌اند)، به MathCraft در تنظیمات اندروید → برنامه‌ها → MathCraft → مجوزها دسترسی «همهٔ فایل‌ها» بدهید و برنامه را یک‌بار دوباره باز کنید.';
 
   @override
   String get filesOk => 'باشه';

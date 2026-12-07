@@ -1,3 +1,5 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -43,7 +45,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get consoleEmptyTitle => 'Try your first command';
 
   @override
-  String get consoleEmptyHint => 'Tap a sample — it really runs on the Rust engine';
+  String get consoleEmptyHint =>
+      'Tap a sample — it really runs on the Rust engine';
 
   @override
   String get runTooltip => 'Run';
@@ -79,13 +82,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyLearnHint => 'Bilingual, offline, with runnable examples.';
 
   @override
-  String get editorHint => '% MATLAB-style code — Run executes the whole buffer';
+  String get editorHint =>
+      '% MATLAB-style code — Run executes the whole buffer';
 
   @override
   String get editorOutputTitle => 'Output';
 
   @override
-  String get editorEmptyOutput => 'Run output appears here. Function files register instantly — call them in the Console.';
+  String get editorEmptyOutput =>
+      'Run output appears here. Function files register instantly — call them in the Console.';
 
   @override
   String get editorClearTooltip => 'Clear editor';
@@ -112,7 +117,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorOpenTitle => 'Open script';
 
   @override
-  String get editorNoScripts => 'No .m files in the MathCraft folder yet — save one first';
+  String get editorNoScripts =>
+      'No .m files in the MathCraft folder yet — save one first';
 
   @override
   String editorSavedTo(String path) {
@@ -133,7 +139,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plotsEmptyTitle => 'No plots yet';
 
   @override
-  String get plotsEmptyHint => 'Run plot(...) in the Console — figures land here instantly.';
+  String get plotsEmptyHint =>
+      'Run plot(...) in the Console — figures land here instantly.';
 
   @override
   String get plotsEngineError => 'Engine unavailable';
@@ -187,16 +194,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plotsInfoRawPoints => 'Raw points (kept in engine)';
 
   @override
-  String get plotsCrosshairHint => 'Tap a point to pin its value · hold to inspect · drag to pan · pinch to zoom · double-tap to reset.';
+  String get plotsCrosshairHint =>
+      'Tap a point to pin its value · hold to inspect · drag to pan · pinch to zoom · double-tap to reset.';
 
   @override
-  String get plotsNot3dTitle => 'Vector field (quiver) plots arrive in a future update';
+  String get plotsNot3dTitle =>
+      'Vector field (quiver) plots arrive in a future update';
 
   @override
-  String get plotsNot3dHint => 'surf/mesh/contour/contourf/plot3 render since v3 (step 3.8) — quiver remains.';
+  String get plotsNot3dHint =>
+      'surf/mesh/contour/contourf/plot3 render since v3 (step 3.8) — quiver remains.';
 
   @override
-  String get plotsSubplotNote => 'Subplot — cells are read-only in this release.';
+  String get plotsSubplotNote =>
+      'Subplot — cells are read-only in this release.';
 
   @override
   String get plotsKindLine => 'Line';
@@ -238,13 +249,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get varsEmptyTitle => 'No variables yet';
 
   @override
-  String get varsEmptyHint => 'Create a variable in the console and it appears here. Try A = 2*ones(3).';
+  String get varsEmptyHint =>
+      'Create a variable in the console and it appears here. Try A = 2*ones(3).';
 
   @override
   String get varsNoMatchTitle => 'No match';
 
   @override
-  String get varsEngineUnavailable => 'Engine is not started yet. Run a command in the console first.';
+  String get varsEngineUnavailable =>
+      'Engine is not started yet. Run a command in the console first.';
 
   @override
   String get varsRefreshTooltip => 'Refresh';
@@ -256,7 +269,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get varsClearConfirmTitle => 'Clear all variables?';
 
   @override
-  String get varsClearConfirmText => 'Every workspace variable will be removed. This cannot be undone.';
+  String get varsClearConfirmText =>
+      'Every workspace variable will be removed. This cannot be undone.';
 
   @override
   String get varsClearConfirmYes => 'Clear';
@@ -293,7 +307,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get varsNoPreviewNote => 'This class has no numeric preview yet — metadata only.';
+  String get varsNoPreviewNote =>
+      'This class has no numeric preview yet — metadata only.';
 
   @override
   String get navFiles => 'Files';
@@ -367,7 +382,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageRootField => 'User root (absolute path)';
 
   @override
-  String get storageRootHelper => 'Everything the engine reads/writes stays inside this folder';
+  String get storageRootHelper =>
+      'Everything the engine reads/writes stays inside this folder';
 
   @override
   String get storageSave => 'Apply';
@@ -376,7 +392,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSaved => 'Storage updated';
 
   @override
-  String get storageSandboxNote => 'All file access is sandboxed to the roots above. Relative paths in scripts (readtext/writetext) resolve against the user root, never arbitrary device storage.';
+  String get storageSandboxNote =>
+      'All file access is sandboxed to the roots above. Relative paths in scripts (readtext/writetext) resolve against the user root, never arbitrary device storage.';
+
+  @override
+  String get storageExternal => 'Shared storage';
+
+  @override
+  String get storageExternalOff => 'Not enabled';
+
+  @override
+  String get storageExternalReadyNote =>
+      'Shared storage is active: your MathCraft folder lives at the top of the device\'s shared storage (/storage/emulated/0/MathCraft) — visible to other file managers and preserved across app updates and reinstalls.';
+
+  @override
+  String get storageExternalPermissionNote =>
+      'Shared storage is not enabled. Grant \'All files access\' to MathCraft in Android Settings → Apps → MathCraft → Permissions, then restart the app, so your projects can live in /storage/emulated/0/MathCraft (survives app updates and uninstall) and be reachable from other file managers.';
 
   @override
   String get filesOk => 'OK';

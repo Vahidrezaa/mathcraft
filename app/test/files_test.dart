@@ -136,8 +136,18 @@ class FakeFsClient implements FsClient {
   Future<api.FsOpResult> setAuxRoot(String which, String path) async => _ok();
 
   @override
-  Future<List<String>> roots() async =>
-      ['/fake/root', '/fake/root/inputs', '/fake/root/outputs'];
+  Future<api.FsOpResult> initExternal(String external) async => _ok();
+
+  @override
+  Future<bool> externalReady() async => true;
+
+  @override
+  Future<List<String>> roots() async => [
+        '/fake/root',
+        '/fake/root/inputs',
+        '/fake/root/outputs',
+        '/fake/shared'
+      ];
 
   api.FsOpResult _ok() => api.FsOpResult_Ok();
   api.FsOpResult _err(String code, String msg) =>
@@ -296,5 +306,22 @@ void main() {
     expect(find.text('/fake/root'), findsNWidgets(2));
     expect(find.text('/fake/root/inputs'), findsNWidgets(2));
     expect(find.text('/fake/root/outputs'), findsNWidgets(2));
+  });
+  testWidgets('storage settings shows shared-storage row on 4-root contract',
+      (tester) async {
+    final fs = FakeFsClient();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [fsProvider.overrideWithValue(fs)],
+        child: const MathCraftApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('تنظیمات ذخیره‌سازی'));
+    await tester.pumpAndSettle();
+    // r4 — ردیف حافظهٔ اشتراکی با مسیر external (عضو چهارم قرارداد)
+    expect(find.text('حافظهٔ اشتراکی'), findsOneWidget);
+    expect(find.text('/fake/shared'), findsOneWidget);
   });
 }

@@ -270,3 +270,15 @@ MC:E4003 + بودجهٔ «یک جای مستند» + گارد CI به scripts/pa
 
 کاتالوگ خطا: MC:E7001..E7007 (سند ۰۳ §۱۴ + error.rs). استثنای fs خام:
 mc-cli (ترمینال توسعه) — سند ۰۲ §۶.
+
+## تسک ۶۱-r4 — حافظهٔ اشتراکی دستگاه — انحراف‌های مستند (۲۰۲۶-۱۲-۰۷)
+
+| مورد | رفتار مرسوم اندروید | MathCraft r4 | برچسب |
+|---|---|---|---|
+| پوشهٔ پروژه | files اپ (`/data/user/0/…`) با آپدیت/حذف می‌ماند ولی برای کاربر مخفی است | `/storage/emulated/0/MathCraft` (shared storage) — در فایل‌منیجرهای دیگر دیده می‌شود و با حذف/نصب مجدد اپ پاک نمی‌شود | addition |
+| دسترسی مسیر-محور به shared storage | SAF/MediaStore؛ مسیر خام فقط با MANAGE_EXTERNAL_STORAGE («All files access») | مسیر-محور با probe نوشتن؛ بدون مجوز E7008 و fallback به files اپ (رفتار v0.6) | deviation |
+| مجوزها | WRITE خواستن runtime | READ≤32 / WRITE≤28 legacy + MANAGE_EXTERNAL_STORAGE (11+) + requestLegacyExternalStorage (10) در manifest | deviation |
+| sandbox | — | مسیرهای مطلق داخل ریشهٔ external مجاز؛ نسبی‌ها فقط root کاربر؛ symlink بیرون‌رو همچنان E7001 | deviation |
+| probe | — | write→read→delete `.mc-probe` در init — «قابل نوشتن» اثبات عملی، نه ادعا | addition |
+
+کاتالوگ خطا: E7001..E7008 (E7008 = external قابل استفاده نیست).

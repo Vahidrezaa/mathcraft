@@ -27,6 +27,14 @@ if [ ! -d android ]; then
   # قالب‌های tracked در scripts/android-launch-theme/ روی res تولیدشده کپی می‌شوند
   # تا اولین فریم با پس‌زمینه تیره #101418 نشان داده شود، بدون فلش سفید/خاکستری.
   cp -r ../scripts/android-launch-theme/. android/app/src/main/res/
+  # r4 — مجوزهای حافظهٔ اشتراکی در manifest (همان پچ ci-build-apk.sh):
+  # READ (تا 32) / WRITE (تا 28) / MANAGE_EXTERNAL_STORAGE (Android 11+)
+  # + requestLegacyExternalStorage برای Android 10.
+  MANIFEST=android/app/src/main/AndroidManifest.xml
+  if [ -f "$MANIFEST" ] && ! grep -q 'MANAGE_EXTERNAL_STORAGE' "$MANIFEST"; then
+    sed -i 's|<application|    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n\n    <application|' "$MANIFEST"
+    sed -i 's|android:label=|android:requestLegacyExternalStorage="true"\n        android:label=|' "$MANIFEST"
+  fi
 fi
 flutter pub get
 

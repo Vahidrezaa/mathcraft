@@ -38,7 +38,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -127459790;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2097325668;
 
 // Section: executor
 
@@ -594,6 +594,72 @@ fn wire__crate__api__fs_delete_impl(
             move |context| {
                 transform_result_sse::<_, ()>((move || {
                     let output_ok = Result::<_, ()>::Ok(crate::api::fs_delete(api_path))?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__fs_external_ready_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "fs_external_ready",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Result::<_, ()>::Ok(crate::api::fs_external_ready())?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__fs_init_external_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "fs_init_external",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_external = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok =
+                        Result::<_, ()>::Ok(crate::api::fs_init_external(api_external))?;
                     Ok(output_ok)
                 })())
             }
@@ -3009,37 +3075,39 @@ fn pde_ffi_dispatcher_primary_impl(
         15 => wire__crate__api__fs_copy_impl(port, ptr, rust_vec_len, data_len),
         16 => wire__crate__api__fs_create_file_impl(port, ptr, rust_vec_len, data_len),
         17 => wire__crate__api__fs_delete_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__fs_init_root_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__fs_list_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__fs_mkdir_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__fs_move_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__fs_read_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__fs_read_result_default_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__fs_roots_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__fs_set_aux_root_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__fs_write_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__get_plots_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__h_align_default_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__hist_norm_default_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__job_status_default_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__label_style_default_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__legend_default_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__legend_position_default_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__limits_default_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__m_functions_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__marker_default_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__mc_error_default_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__plot_contract_version_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__register_m_source_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__register_result_default_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__run_script_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__shading_default_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__v_align_default_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__vfs_register_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__view_3_d_default_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__which_name_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__workspace_delta_default_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__workspace_vars_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__fs_external_ready_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__fs_init_external_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__fs_init_root_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__fs_list_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__fs_mkdir_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__fs_move_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__fs_read_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__fs_read_result_default_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__fs_roots_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__fs_set_aux_root_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__fs_write_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__get_plots_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__h_align_default_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__hist_norm_default_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__job_status_default_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__label_style_default_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__legend_default_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__legend_position_default_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__limits_default_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__m_functions_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__marker_default_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__mc_error_default_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__plot_contract_version_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__register_m_source_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__register_result_default_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__run_script_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__shading_default_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__v_align_default_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__vfs_register_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__view_3_d_default_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__which_name_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__workspace_delta_default_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__workspace_vars_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

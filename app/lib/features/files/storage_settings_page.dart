@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,11 +24,12 @@ class StorageSettingsPage extends ConsumerStatefulWidget {
 }
 
 class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
-  List<String> _roots = const ['', '', ''];
+  List<String> _roots = const ['', '', '', ''];
   final _rootCtl = TextEditingController();
   final _inputCtl = TextEditingController();
   final _outputCtl = TextEditingController();
   bool _busy = false;
+  bool _extReady = false;
 
   @override
   void initState() {
@@ -36,14 +39,20 @@ class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
 
   Future<void> _load() async {
     List<String> r;
+    var extReady = false;
     try {
       r = await ref.read(fsProvider).roots();
+      extReady = await ref.read(fsProvider).externalReady();
     } catch (_) {
       // موتور بوت نشده — فیلد با پیش‌فرض پر می‌شود؛ Apply خودش پیام می‌دهد.
-      r = const ['', '', ''];
+      r = const ['', '', '', ''];
     }
+    if (r.length < 4) r = [...r, ...List.filled(4 - r.length, '')];
     if (!mounted) return;
-    setState(() => _roots = r);
+    setState(() {
+      _roots = r;
+      _extReady = extReady;
+    });
     _rootCtl.text = r[0].isEmpty ? defaultRootPath() : r[0];
     _inputCtl.text = r[1].isEmpty ? '' : r[1];
     _outputCtl.text = r[2].isEmpty ? '' : r[2];
@@ -112,6 +121,12 @@ class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
           _RootRow(label: l10n.storageRoot, value: _roots[0]),
           _RootRow(label: l10n.storageInput, value: _roots[1]),
           _RootRow(label: l10n.storageOutput, value: _roots[2]),
+          _RootRow(
+            label: l10n.storageExternal,
+            value: _roots[3].isEmpty
+                ? (_extReady ? '—' : l10n.storageExternalOff)
+                : _roots[3],
+          ),
           const SizedBox(height: 16),
           TextField(
             controller: _rootCtl,
@@ -165,6 +180,21 @@ class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
               height: 1.7,
             ),
           ),
+          if (Platform.isAndroid) ...[
+            const SizedBox(height: 16),
+            Text(
+              _extReady
+                  ? l10n.storageExternalReadyNote
+                  : l10n.storageExternalPermissionNote,
+              style: TextStyle(
+                color: _extReady
+                    ? scheme.onSurfaceVariant
+                    : Theme.of(context).colorScheme.error,
+                fontSize: 12,
+                height: 1.7,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -122,10 +122,22 @@ Future<FsOpResult> fsCopy({required String from, required String to}) =>
 Future<FsOpResult> fsInitRoot({required String root}) =>
     RustLib.instance.api.crateApiFsInitRoot(root: root);
 
+/// r4 — فعال‌سازی حافظهٔ اشتراکی دستگاه (اندروید: `/storage/emulated/0`).
+/// probe نوشتن داخلش انجام می‌شود؛ بدون مجوز All files access خطای
+/// E7008 برمی‌گردد (UI راهنمای مجوز نشان می‌دهد، نه کرش).
+Future<FsOpResult> fsInitExternal({required String external_}) =>
+    RustLib.instance.api.crateApiFsInitExternal(external_: external_);
+
+/// r4 — true یعنی ریشهٔ external فعال است (UI: پیشنهاد انتقال پروژه).
+Future<bool> fsExternalReady() =>
+    RustLib.instance.api.crateApiFsExternalReady();
+
 Future<FsOpResult> fsSetAuxRoot(
         {required String which, required String path}) =>
     RustLib.instance.api.crateApiFsSetAuxRoot(which: which, path: path);
 
+/// ریشه‌های فعلی — r4: چهار عضو (root, input, output, external)؛
+/// تهی = ست‌نشده. UI طول آرایه را چک می‌کند (پایدار برای v1 دو-عضوی قدیمی).
 Future<List<String>> fsRoots() => RustLib.instance.api.crateApiFsRoots();
 
 /// محورهای ۲بعدی حل‌شده — حدود مؤثر + تیک‌های 1-2-5 با برچسب `%.4g`

@@ -1750,10 +1750,24 @@ pub fn fs_init_root(root: String) -> FsOpResult {
     crate::fs_facade::init_user_root(root)
 }
 
+/// r4 — فعال‌سازی حافظهٔ اشتراکی دستگاه (اندروید: `/storage/emulated/0`).
+/// probe نوشتن داخلش انجام می‌شود؛ بدون مجوز All files access خطای
+/// E7008 برمی‌گردد (UI راهنمای مجوز نشان می‌دهد، نه کرش).
+pub fn fs_init_external(external: String) -> FsOpResult {
+    crate::fs_facade::init_external_root(external)
+}
+
+/// r4 — true یعنی ریشهٔ external فعال است (UI: پیشنهاد انتقال پروژه).
+pub fn fs_external_ready() -> bool {
+    crate::fs_facade::external_ready()
+}
+
 pub fn fs_set_aux_root(which: String, path: String) -> FsOpResult {
     crate::fs_facade::set_aux_root(which, path)
 }
 
+/// ریشه‌های فعلی — r4: چهار عضو (root, input, output, external)؛
+/// تهی = ست‌نشده. UI طول آرایه را چک می‌کند (پایدار برای v1 دو-عضوی قدیمی).
 pub fn fs_roots() -> Vec<String> {
     crate::fs_facade::roots()
 }
@@ -2491,11 +2505,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
         let root = format!("{}", base.to_string_lossy());
 
-        // init + roots
+        // init + roots — r4: چهار عضو (external تهی تا وقتی فعال شود)
         let r = fs_init_root(root.clone());
         assert_eq!(r, FsOpResult::Ok);
         let roots = fs_roots();
-        assert_eq!(roots, vec![root.clone(), root.clone(), root.clone()]);
+        assert_eq!(
+            roots,
+            vec![root.clone(), root.clone(), root.clone(), String::new()]
+        );
+        assert!(!fs_external_ready());
+
+        // r4 — external روی پوشهٔ جدا: probe نوشتن + عضو چهارم
+        let shared = format!(
+            "{}",
+            std::env::temp_dir()
+                .join("mc-ffi-api-ext")
+                .to_string_lossy()
+        );
+        let _ = std::fs::remove_dir_all(&shared);
+        let r = fs_init_external(shared.clone());
+        assert_eq!(r, FsOpResult::Ok);
+        assert!(fs_external_ready());
+        let roots = fs_roots();
+        assert_eq!(roots[3], shared);
 
         // aux داخل ریشه
         let r = fs_set_aux_root("input".to_owned(), format!("{root}/inputs"));

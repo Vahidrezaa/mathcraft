@@ -18,6 +18,26 @@ if [ ! -d android ]; then
     flutter create --platforms=android --org io.mathcraft --project-name mathcraft .
     rm -f test/widget_test.dart
 fi
+# r4 — حافظهٔ اشتراکی (/storage/emulated/0) در AndroidManifest اضافه شود:
+#   READ/WRITE legacy (READ خودکار از API 32؛ WRITE فقط تا 28 — از 29+
+#   scoped storage اجازه نمی‌دهد ولی بی‌ضرر است) + MANAGE_EXTERNAL_STORAGE
+#   برای Android 11+ «All files access» — ترمینال/فایل‌منیجرها این مسیر را
+#   می‌روند؛ Play Store برای این دسته اپ صادقانه «all files» را می‌پذیرد.
+# الگوی manifest: قالب flutter یک <application ...> با android:label دارد.
+MANIFEST=android/app/src/main/AndroidManifest.xml
+if [ -f "$MANIFEST" ]; then
+    if ! grep -q 'MANAGE_EXTERNAL_STORAGE' "$MANIFEST"; then
+        # قبل از تگ application می‌گذاریم (ترتیب uses-permission/permission اهمیتی ندارد)
+        sed -i 's|<application|    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n\n    <application|' "$MANIFEST"
+    fi
+    if ! grep -q 'android:requestLegacyExternalStorage' "$MANIFEST"; then
+        # Android 10 (API 29): bridge legacy — بدون این، path-based روی 29 نمی‌نویسد
+        sed -i 's|android:label=|android:requestLegacyExternalStorage="true"\n        android:label=|' "$MANIFEST"
+    fi
+    # guard (pipefail-proof)
+    grep -q 'MANAGE_EXTERNAL_STORAGE' "$MANIFEST" || {
+        echo "::error::manifest permission patch failed"; exit 1; }
+fi
 # minSdk 24 (doc 02 s8) — patch BOTH template styles:
 #   Groovy (flutter 3.24.x build.gradle):  `minSdk = flutter.minSdkVersion`
 #   older Groovy:                          `minSdkVersion flutter.minSdkVersion`

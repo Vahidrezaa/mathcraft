@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -533,6 +535,22 @@ class _EmptyState extends StatelessWidget {
                 ?.copyWith(color: scheme.onSurfaceVariant, height: 1.7),
             textAlign: TextAlign.center,
           ),
+          // r4 — روی اندروید مسیر ریشه برای کاربر شفاف است (پوشهٔ MathCraft
+          // در حافظهٔ اشتراکی دستگاه — در فایل‌منیجرهای دیگر هم دیده می‌شود).
+          if (Platform.isAndroid) ...[
+            const SizedBox(height: 4),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                '${defaultExternalRootPath()}/MathCraft',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 11,
+                    ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,

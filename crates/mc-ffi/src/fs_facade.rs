@@ -57,10 +57,20 @@ pub fn set_aux_root(which: String, path: String) -> FsOpResult {
     fs_op(mc_fs::set_aux_root(&which, path).map(|_| ()))
 }
 
-/// ریشه‌های فعلی: (root, input, output) — تهی = ست‌نشده.
+/// r4 — مقداردهی ریشهٔ حافظهٔ اشتراکی دستگاه (probe نوشتن داخلش).
+pub fn init_external_root(external: String) -> FsOpResult {
+    fs_op(mc_fs::init_external_root(external).map(|_| ()))
+}
+
+/// r4 — آیا ریشهٔ external فعال است؟ (UI برای پیشنهاد انتقال پروژه.)
+pub fn external_ready() -> bool {
+    mc_fs::external_ready()
+}
+
+/// ریشه‌های فعلی: (root, input, output, external) — تهی = ست‌نشده.
 pub fn roots() -> Vec<String> {
-    let (r, i, o) = mc_fs::current_roots();
-    vec![r, i, o]
+    let (r, i, o, e) = mc_fs::current_roots();
+    vec![r, i, o, e]
 }
 
 pub fn make_dir(path: String) -> FsOpResult {

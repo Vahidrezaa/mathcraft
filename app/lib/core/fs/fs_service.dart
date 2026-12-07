@@ -31,18 +31,37 @@ abstract class FsClient {
   Future<api.FsOpResult> initRoot(String root);
   Future<api.FsOpResult> setAuxRoot(String which, String path);
   Future<List<String>> roots();
+
+  /// r4 — فعال‌سازی حافظهٔ اشتراکی دستگاه (اندروید: /storage/emulated/0).
+  /// پیش‌فرض no-op تا Fakeهای تست بدون تغییر کامپایل بمانند؛ UI همیشه
+  /// از RustFsClient واقعی می‌گذرد (همان الگوی vfsRegister در EngineClient).
+  Future<api.FsOpResult> initExternal(String external) async =>
+      api.FsOpResult_Err(
+          message: 'MC:E7008_FS_EXTERNAL_UNAVAILABLE: not supported');
+
+  /// r4 — ریشهٔ external فعال است؟ (پیش‌فرض: خیر).
+  Future<bool> externalReady() async => false;
 }
 
-/// مسیر پیش‌فرض ریشه کاربر — بدون path_provider (وابستگی صفر، سند ۰۲ §۸):
-///
-/// - اندروید/iOS: embedder دارت متغیر TMPDIR را روی cache اپ ست می‌کند
-///   (…/&lt;pkg&gt;/cache). cache و files هم‌سطح‌اند، پس «والدِ tmp/files» =
-///   files اپ — بدون کانال پلتفرم و بدون حدس package name.
-///   اگر TMPDIR رفتار متفاوتی داشت، کاربر از صفحه تنظیمات ذخیره‌سازی
-///   مسیر مطلق می‌دهد (قرارداد mc-fs همیشه مسیر مطلق می‌پذیرد).
-/// - دسکتاپ: HOME/MathCraft؛ تست‌ها override با FsClient جعلی.
+/// ریشهٔ حافظهٔ اشتراکی دستگاه — r4:
+/// - اندروید: `/storage/emulated/0` (حافظهٔ داخلیِ در دسترس آسان؛
+///   پوشهٔ MathCraft زیرش ساخته می‌شود — فایل‌منیجرهای دیگر می‌بینند،
+///   بروزرسانی/حذف اپ داده را نمی‌برد).
+/// - پلتفرم‌های دیگر: تهی (external فقط روی اندروید معنا دارد).
+String defaultExternalRootPath() {
+  if (Platform.isAndroid) return '/storage/emulated/0';
+  return '';
+}
+
+/// مسیر پیش‌فرض پروژه — r4: اگر اندروید، MathCraft مستقیم در حافظهٔ
+/// اشتراکی (که با مجوز All files access قابل نوشتن است)؛ fallback همان
+/// files اپ. UI بعد از initExternal موفق این را به‌عنوان root کاربر
+/// init می‌کند (initRoot) تا مسیرهای نسبی هم همان‌جا resolve شوند.
 String defaultRootPath() {
-  if (Platform.isAndroid || Platform.isIOS) {
+  if (Platform.isAndroid) {
+    return '${defaultExternalRootPath()}/MathCraft';
+  }
+  if (Platform.isIOS) {
     final tmp = Directory.systemTemp.absolute.path;
     final parent = Directory(tmp).parent.path;
     return '$parent/files/MathCraft';
@@ -65,6 +84,16 @@ class RustFsClient implements FsClient {
     if (_initialized) return;
     try {
       await RustLib.init();
+      // r4 — روی اندروید اول حافظهٔ اشتراکی فعال می‌شود (probe نوشتن)؛
+      // اگر مجوز All files access نبود، fail-soft: ریشهٔ files اپ
+      // (رفتار v0.6 قبلی) می‌ماند و UI پیام/دکمهٔ مجوز نشان می‌دهد.
+      final ext = defaultExternalRootPath();
+      if (ext.isNotEmpty) {
+        final r = await api.fsInitExternal(external_: ext);
+        if (r case api.FsOpResult_Err()) {
+          _initError = r.message;
+        }
+      }
       await api.fsInitRoot(root: defaultRootPath());
       _initialized = true;
       _initError = null;
@@ -155,6 +184,20 @@ class RustFsClient implements FsClient {
     await ensureInitialized();
     if (!_initialized) return api.FsOpResult_Err(message: _initError!);
     return api.fsSetAuxRoot(which: which, path: path);
+  }
+
+  @override
+  Future<api.FsOpResult> initExternal(String external) async {
+    await ensureInitialized();
+    if (!_initialized) return api.FsOpResult_Err(message: _initError!);
+    return api.fsInitExternal(external_: external);
+  }
+
+  @override
+  Future<bool> externalReady() async {
+    await ensureInitialized();
+    if (!_initialized) return false;
+    return api.fsExternalReady();
   }
 
   @override

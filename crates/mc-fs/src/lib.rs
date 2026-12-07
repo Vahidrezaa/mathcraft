@@ -16,14 +16,23 @@
 //! - `root` — ریشه کاربر (پروژه‌ها/اسکریپت‌ها)؛ پیش‌فرض `Documents/MathCraft`.
 //! - `input` — محل فایل‌های داده ورودی (CSV و …)؛ پیش‌فرض همان ریشه کاربر.
 //! - `output` — محل خروجی‌ها (رشته‌های ذخیره‌شده و …)؛ پیش‌فرض همان ریشه.
+//! - `external` — حافظهٔ اشتراکی دستگاه (اندروید: `…/storage/emulated/0`،
+//!   دسکتاپ: هر پوشهٔ اشتراکی، مثلاً `~/MathCraftShared`) — با
+//!   `init_external_root` فعال می‌شود. **قاعدهٔ v0.7 (r4):** مسیرهای
+//!   «مطلقِ» UI که داخل این ریشه باشند مجازند؛ مسیرهای نسبی همچنان
+//!   فقط نسبت به rootِ کاربر resolve می‌شوند (رفتار متلب برای cd/addpath
+//!   نسبی). موج惮 Java را نمی‌شکند چون فقط اضافه است.
 //!
 //! سیاست‌های میزبانی:
 //! - دسکتاپ/تست: ریشه پیش‌فرض `Documents/MathCraft` (یا `HOME`).
 //! - اندروید: UI ریشه را با `init_user_root` به مسیر files اپ (مثلاً
-//!   `/data/user/0/io.mathcraft/files`) ست می‌کند — همان فضایی که بدون
-//!   مجوز خاص قابل نوشتن است؛ محتوای آن با بکاپ اندروید جابه‌جا می‌شود.
-//!   SAF (external storage) در فاز بعد با URI ↔ مسیر شبه‌ `/saf/…` اضافه
-//!   می‌شود؛ قرارداد این ماژول از الان URI-agnostic طراحی شده (مسیر = رشته).
+//!   `/data/user/0/io.mathcraft/files`) ست می‌کند و بعد (اگر مجوز
+//!   «All files access» داده شده) با `init_external_root` حافظهٔ اشتراکی
+//!   `/storage/emulated/0` را هم ثبت می‌کند؛ از آن به بعد UI می‌تواند
+//!   پوشهٔ MathCraft را مستقیم در حافظهٔ دستگاه بسازد/بخواند (بروزرسانی/
+//!   حذف اپ داده را نمی‌برد) و فایل‌منیجرهای دیگر همان‌جا می‌بینند.
+//!   بدون مجوز، `init_external_root` probe نوشتن می‌شکند و خطای
+//!   ساختاریافته برمی‌گرداند (fail-closed، بدون کرش).
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -51,6 +60,8 @@ pub const ERR_INVALID_PATH: &str = "MC:E7005_FS_INVALID_PATH";
 pub const ERR_TOO_LARGE: &str = "MC:E7006_FS_FILE_TOO_LARGE";
 /// I/O خود سیستم عامل با متن خام.
 pub const ERR_IO: &str = "MC:E7007_FS_IO";
+/// ریشه external مقداردهی/قابل استفاده نیست (probe نوشتن شکست خورد).
+pub const ERR_EXTERNAL: &str = "MC:E7008_FS_EXTERNAL_UNAVAILABLE";
 
 /// وضعیت ریشه‌های مجاز نشست — یک‌بار در startup با `init_user_root` ست
 /// می‌شود؛ تا آن موقع ریشه «هیچ» است و همه عملیات (به‌جز دقیقاً همان
@@ -60,6 +71,9 @@ struct Roots {
     root: PathBuf,
     input: PathBuf,
     output: PathBuf,
+    /// حافظهٔ اشتراکی دستگاه (r4) — None تا وقتی `init_external_root`
+    /// موفق شده باشد. فقط مسیرهای «مطلقِ» داخلش مجازند.
+    external: Option<PathBuf>,
 }
 
 static ROOTS: OnceLock<Mutex<Roots>> = OnceLock::new();
@@ -98,6 +112,84 @@ pub fn init_user_root(root: String) -> Result<String, String> {
     Ok(display(&guard.root))
 }
 
+/// مقداردهی ریشهٔ حافظهٔ اشتراکی دستگاه (r4) — بعد از `init_user_root`.
+///
+/// پارامتر: مسیر مطلق ریشهٔ external (اندروید معمولاً
+/// `/storage/emulated/0`؛ UI خودش پوشهٔ `MathCraft` را زیرش می‌سازد تا
+/// فایل‌منیجرهای دیگر یک مدخل تمیز ببینند). سه کار می‌کند:
+/// 1. `create_dir_all` — اگر پوشه نیست ساخته می‌شود (روی اندروید با
+///    مجوز All files access موفق است؛ بدون مجوز E7007/E7008 می‌گیرد).
+/// 2. probe نوشتن — فایل موقت `.mc-probe` نوشته/خوانده/حذف می‌شود؛
+///    «قابل نوشتن» بودن را عملاً اثبات می‌کند، نه فقط ادعا (روی
+///    اندروید ۱۱+ بدون MANAGE_EXTERNAL_STORAGE مسیر ممکن است «ببین» ولی
+///    نوشتن EACCES بدهد).
+/// 3. ذخیره — از این به بعد مسیرهای مطلقِ داخل این ریشه از تمام
+///    عملیات‌ها می‌گذرند (مسیرهای نسبی همچنان نسبت به root کاربر).
+///
+/// idempotent: دوباره-calling با همان/مثل مسیر Ok است (بدون probe-error
+/// در restart های بعدی اگر ریشه از قبل ساخته شده).
+pub fn init_external_root(external: String) -> Result<String, String> {
+    {
+        let guard = roots()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if is_uninit(&guard) {
+            return Err(format!(
+                "{ERR_SANDBOX}: user root not initialised (call init_user_root first)"
+            ));
+        }
+        // external == root کاربر بی‌معنا است (همان ریشه است، نه حافظهٔ اشتراکی).
+        if guard.root == Path::new(external.trim()) {
+            return Err(format!(
+                "{ERR_INVALID_PATH}: external root must differ from user root"
+            ));
+        }
+    }
+    let p = PathBuf::from(external.trim());
+    if p.is_relative() || external.trim().is_empty() {
+        return Err(format!(
+            "{ERR_INVALID_PATH}: absolute path required: {external}"
+        ));
+    }
+    if let Err(e) = fs::create_dir_all(&p) {
+        // پیوند مستقیم به E7008: «قابل استفاده نیست» — UI می‌تواند
+        // راهنمای مجوز نشان بدهد.
+        return Err(format!(
+            "{ERR_EXTERNAL}: cannot access external root {external}: {e}"
+        ));
+    }
+    // probe نوشتن — گواهی عملی write+read+delete (اندروید 11+ بدون
+    // MANAGE_EXTERNAL_STORAGE همین‌جا می‌شکند؛ خطا صادقانه E7008 است).
+    let probe = p.join(".mc-probe");
+    let token = "mathcraft-probe";
+    if let Err(e) = fs::write(&probe, token) {
+        return Err(format!(
+            "{ERR_EXTERNAL}: external root {external} is not writable: {e}"
+        ));
+    }
+    let back = fs::read_to_string(&probe);
+    let _ = fs::remove_file(&probe);
+    match back {
+        Ok(t) if t == token => {}
+        other => {
+            let detail = match other {
+                Ok(_) => "probe read-back mismatch".to_owned(),
+                Err(e) => format!("{e}"),
+            };
+            return Err(format!(
+                "{ERR_EXTERNAL}: external root {external} probe failed: {detail}"
+            ));
+        }
+    }
+    let mut guard = roots()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.external = Some(p);
+    Ok(display(
+        guard.external.as_deref().unwrap_or_else(|| Path::new("")),
+    ))
+}
+
 /// تنظیم جداگانه‌ی input/output — باید داخل ریشه کاربر باشد (قاعده
 /// sandbox: هر سه ریشه هم‌خانواده‌اند و بیرون از rootِ کاربر نمی‌روند).
 pub fn set_aux_root(which: &str, path: String) -> Result<String, String> {
@@ -134,9 +226,9 @@ pub fn set_aux_root(which: &str, path: String) -> Result<String, String> {
     Ok(which.to_owned())
 }
 
-/// ریشه‌های فعلی برای نمایش در صفحه تنظیمات — (root, input, output).
+/// ریشه‌های فعلی برای نمایش در صفحه تنظیمات — (root, input, output, external).
 /// ریشه مقداردهی‌نشده = رشته خالی (UI پیام «تنظیم نشده» نشان می‌دهد).
-pub fn current_roots() -> (String, String, String) {
+pub fn current_roots() -> (String, String, String, String) {
     let guard = roots()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -144,12 +236,23 @@ pub fn current_roots() -> (String, String, String) {
         display(&guard.root),
         display(&guard.input),
         display(&guard.output),
+        guard.external.as_deref().map(display).unwrap_or_default(),
     )
+}
+
+/// آیا ریشهٔ external مقداردهی شده و probe توشته گذشته؟ (UI برای تصمیم
+/// «پیشنهاد انتقال پروژه به حافظهٔ اشتراکی» می‌پرسد.)
+pub fn external_ready() -> bool {
+    let guard = roots()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.external.is_some()
 }
 
 /// resolve + بررسی sandbox در یک گام:
 /// - `path` نسبی → نسبت به `root` (نه cwd فرآیند! — رفتار قطعی در موبایل).
-/// - مسیر مطلق باید داخل یکی از سه ریشه شروع شود.
+/// - مسیر مطلق باید داخل یکی از سه ریشه شروع شود؛ **r4:** اگر
+///   `external` مقداردهی شده باشد، مسیر مطلق داخل آن هم مجاز است.
 /// - `..` روی خروجیِ canonicalize رفته و توسط starts_with پس می‌گیرد؛
 ///   باقیمانده موارد زودتر رد می‌شوند (قطعه‌های `..` خام ممنوع).
 ///
@@ -182,9 +285,7 @@ pub fn resolve_in_roots(path: &str) -> Result<PathBuf, String> {
     } else {
         guard.root.join(p)
     };
-    let inside = joined.starts_with(&guard.root)
-        || joined.starts_with(&guard.input)
-        || joined.starts_with(&guard.output);
+    let inside = starts_with_any(&joined, &guard);
     if !inside {
         return Err(format!(
             "{ERR_SANDBOX}: '{path}' is outside the permitted roots"
@@ -193,15 +294,21 @@ pub fn resolve_in_roots(path: &str) -> Result<PathBuf, String> {
     let resolved = secure_canonical(&joined);
     // بررسی دوم روی نسخه‌ی canonical — symlink داخل ریشه که به بیرون
     // اشاره می‌کند اینجا می‌گیرد (fs::read/metadata دنبال symlink می‌روند).
-    let inside_canonical = resolved.starts_with(&guard.root)
-        || resolved.starts_with(&guard.input)
-        || resolved.starts_with(&guard.output);
+    let inside_canonical = starts_with_any(&resolved, &guard);
     if !inside_canonical {
         return Err(format!(
             "{ERR_SANDBOX}: '{path}' resolves outside the permitted roots"
         ));
     }
     Ok(resolved)
+}
+
+/// membership مشترک: مسیر داخل root/input/output یا (اگر ست شده) external؟
+fn starts_with_any(p: &Path, r: &Roots) -> bool {
+    p.starts_with(&r.root)
+        || p.starts_with(&r.input)
+        || p.starts_with(&r.output)
+        || r.external.as_ref().is_some_and(|e| p.starts_with(e))
 }
 
 /// canonical امن بدون panic: عمیق‌ترین جدِ موجود canonicalize می‌شود و
@@ -286,7 +393,9 @@ pub struct FsListing {
 // ---------------------------------------------------------------------------
 
 /// نرمال‌سازی «مسیر منطقی» UI (نسبی به root، با / جدا) → مسیر سیستم.
-/// رشته خالی = ریشه خودِ کاربر.
+/// رشته خالی = ریشه خودِ کاربر. **r4:** مسیر مطلق (مثل
+/// `/storage/emulated/0/MathCraft/…`) هم می‌آید — resolve_in_roots
+/// داخل external را رد می‌کند و تا آن‌جا sandbox می‌ماند.
 fn logical_to_system(path: &str) -> Result<PathBuf, String> {
     if path.trim().is_empty() {
         let guard = roots()
@@ -301,16 +410,39 @@ fn logical_to_system(path: &str) -> Result<PathBuf, String> {
 }
 
 /// جداکننده‌ی /-محور UI → مسیر سیستم با جداکننده‌ی میزبان.
+/// نسبی‌سازی نسبت به root برای «مسیر منطقی» UI؛ برای مسیرهای external
+/// نسبت به ریشهٔ external؛ اگر نشد، مطلق کامل (خوانایی صادقانه).
 fn to_display_path(abs: &Path) -> String {
-    // نسبی‌سازی نسبت به root برای «مسیر منطقی» UI؛ اگر نشد، مطلق کامل.
     let guard = roots()
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let display = abs
-        .strip_prefix(&guard.root)
-        .map(display)
-        .unwrap_or_else(|_| display(abs));
-    display.replace('\\', "/")
+    let rel_root = abs.strip_prefix(&guard.root);
+    let display = match rel_root {
+        Ok(rel) => {
+            // مسیر نسبیِ داخل ریشهٔ کاربر — همان قرارداد v1.
+            let mut out = PathBuf::new();
+            out.push("/");
+            for c in rel.components() {
+                out.push(c);
+            }
+            out
+        }
+        Err(_) => match &guard.external {
+            // مسیر نسبت به ریشهٔ external — قرارداد v2: «ext/…».
+            Some(ext) => match abs.strip_prefix(ext) {
+                Ok(rel) => {
+                    let mut out = PathBuf::from("ext");
+                    for c in rel.components() {
+                        out.push(c);
+                    }
+                    out
+                }
+                Err(_) => abs.to_path_buf(),
+            },
+            None => abs.to_path_buf(),
+        },
+    };
+    display.display().to_string().replace('\\', "/")
 }
 
 /// خواندن فراداده امن بدون panic (metadata روی symlink هم کار می‌کند).
@@ -847,7 +979,7 @@ mod tests {
         let fc_root = display(&std::env::temp_dir().join("mc-fs-test-fc"));
         let sub = format!("{fc_root}/inputs");
         set_aux_root("input", sub.clone()).unwrap();
-        let (r, i, _o) = current_roots();
+        let (r, i, _o, _e) = current_roots();
         assert!(r.starts_with(fc_root.as_str()) || r.contains("mc-fs-test"));
         assert_eq!(i, sub);
     }
@@ -880,5 +1012,122 @@ mod tests {
         // مسیر پوشه‌ای به‌عنوان والدِ create
         let err = copy_file("nope.m".to_owned(), "x/y.m".to_owned()).unwrap_err();
         assert!(err.starts_with(ERR_NOT_FOUND));
+    }
+
+    /// r4 — init_external_root: probe نوشتن، idempotency، رد مسیر نسبی،
+    /// رد قبل از init_user_root، و رد external==root.
+    #[test]
+    fn external_root_init_and_guards() {
+        let _session = session_lock();
+        let base = init("ext1");
+        // قبل از init_user_root نمی‌رسد — اینجا init شده، پس فقط شاخه‌های
+        // دیگر را می‌سنجیم: مسیر نسبی رد
+        let err = init_external_root("relative/shared".to_owned()).unwrap_err();
+        assert!(err.starts_with(ERR_INVALID_PATH), "got: {err}");
+        // external == root کاربر رد
+        let same = display(&base);
+        let err = init_external_root(same).unwrap_err();
+        assert!(err.starts_with(ERR_INVALID_PATH), "got: {err}");
+        // موفق — پوشهٔ موقت جدا
+        let shared = std::env::temp_dir().join("mc-fs-test-ext1-shared");
+        let _ = fs::remove_dir_all(&shared);
+        let ext = display(&shared);
+        init_external_root(ext.clone()).unwrap();
+        // idempotent: دوباره با همان مسیر Ok
+        init_external_root(ext.clone()).unwrap();
+        // current_roots چهارمین خانه را برمی‌گرداند
+        let (_r, _i, _o, e) = current_roots();
+        assert_eq!(e, ext);
+        assert!(external_ready());
+        // probe پاک شده
+        assert!(!shared.join(".mc-probe").exists());
+    }
+
+    /// r4 — مسیر مطلق داخل external مجاز، بیرونش نه؛ نسبت‌ها همچنان root.
+    #[test]
+    fn external_absolute_paths_routed() {
+        let _session = session_lock();
+        let _base = init("ext2");
+        let shared = std::env::temp_dir().join("mc-fs-test-ext2-shared");
+        let _ = fs::remove_dir_all(&shared);
+        let ext = display(&shared);
+        init_external_root(ext.clone()).unwrap();
+        // مطلق داخل external — کار می‌کند
+        let abs = format!("{}/MathCraft/proj/a.m", ext);
+        write_file(abs.clone(), "hi".to_owned()).unwrap();
+        assert_eq!(read_file(abs.clone()).unwrap(), "hi");
+        // نمایش مسیر: نسبت به external نسبی می‌شود (ext/…)
+        let listing = list_dir(format!("{}/MathCraft/proj", ext).to_owned()).unwrap();
+        let a = listing.entries.iter().find(|e| e.name == "a.m").unwrap();
+        assert!(a.path.starts_with("ext/"), "got: {}", a.path);
+        // مطلق بیرونِ هر ریشه — sandbox
+        let err = read_file("/etc/passwd".to_owned()).unwrap_err();
+        assert!(err.starts_with(ERR_SANDBOX));
+        // مسیر نسبتِ (root) دست‌نخورده — همچنان نسبت به root کاربر
+        write_file("local.m".to_owned(), "l".to_owned()).unwrap();
+        assert!(read_file("local.m".to_owned()).is_ok());
+    }
+
+    /// r4 — جابه‌جایی بین ریشهٔ کاربر و external (ج生怕 EXDEV نیست روی
+    /// tmp یکسان، ولی مسیر ریشه‌های جدا) با rename مستقیم کار می‌کند؛
+    /// behavior معادل fallback تست قبلی است.
+    #[test]
+    fn external_move_between_roots() {
+        let _session = session_lock();
+        let base = init("ext3");
+        let shared = std::env::temp_dir().join("mc-fs-test-ext3-shared");
+        let _ = fs::remove_dir_all(&shared);
+        let ext = display(&shared);
+        init_external_root(ext.clone()).unwrap();
+        // فایل در root کاربر
+        write_file("note.m".to_owned(), "n".to_owned()).unwrap();
+        // جابه‌جایی به external — مسیر منطقی نسبی به مقصدِ external
+        rename_or_move("note.m".to_owned(), format!("{}/note.m", ext).to_owned()).unwrap();
+        assert!(read_file(format!("{}/note.m", ext).to_owned()).is_ok());
+        // و برگشت
+        rename_or_move(format!("{}/note.m", ext).to_owned(), "back.m".to_owned()).unwrap();
+        assert_eq!(read_file("back.m".to_owned()).unwrap(), "n");
+        assert!(!base.join("note.m").exists());
+        // کپی cross-root هم همین‌طور
+        write_file("c.m".to_owned(), "c".to_owned()).unwrap();
+        copy_file("c.m".to_owned(), format!("{}/c.m", ext).to_owned()).unwrap();
+        assert!(read_file(format!("{}/c.m", ext).to_owned()).is_ok());
+    }
+
+    /// r4 — probe نوشتن شکست بخورد (پوشه readonly) → E7008 بدون ثبت ریشه.
+    #[test]
+    fn external_readonly_probe_fails_honestly() {
+        let _session = session_lock();
+        let _base = init("ext4");
+        let shared = std::env::temp_dir().join("mc-fs-test-ext4-shared");
+        let _ = fs::remove_dir_all(&shared);
+        fs::create_dir_all(&shared).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = fs::metadata(&shared).unwrap().permissions();
+            perms.set_mode(0o555); // r-x — بدون نوشتن
+            fs::set_permissions(&shared, perms).unwrap();
+        }
+        let ext = display(&shared);
+        let err = init_external_root(ext.clone()).unwrap_err();
+        assert!(err.starts_with(ERR_EXTERNAL), "got: {err}");
+        // ریشه ثبت نشد — مسیرهایش همچنان sandbox می‌شکنند
+        let err = read_file(format!("{}/x.m", ext).to_owned()).unwrap_err();
+        assert!(err.starts_with(ERR_SANDBOX));
+        //external_ready باید false باشد؛ چون ROOTS سراسری است و تست‌ها
+        // سریالی اجرا نمی‌شوند، این ادعا فقط وقتی معتبر است که این تست
+        // ریشهٔ خودش را نفرشته باشد — همان‌طور است (E7008 رد شد). اما
+        // تست دیگر ممکن است external ست کرده باشد؛ پس به‌جای global،
+        // رفتار این init را می‌سنجیم (خطای E7008 بالا) و global را
+        // بازنشانی منطقی نمی‌کنیم (OnceLock قابل reset نیست).
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = fs::metadata(&shared).unwrap().permissions();
+            perms.set_mode(0o755);
+            fs::set_permissions(&shared, perms).unwrap();
+            let _ = fs::remove_dir_all(&shared);
+        }
     }
 }

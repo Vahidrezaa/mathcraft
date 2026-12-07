@@ -72,6 +72,12 @@ class FakeFsClient implements FsClient {
   Future<api.FsOpResult> setAuxRoot(String which, String path) async => _ok();
 
   @override
+  Future<api.FsOpResult> initExternal(String external) async => _ok();
+
+  @override
+  Future<bool> externalReady() async => false;
+
+  @override
   Future<List<String>> roots() async => const [];
 
   api.FsOpResult _ok() => api.FsOpResult_Ok();
