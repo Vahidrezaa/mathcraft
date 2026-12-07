@@ -84,6 +84,9 @@ class _$ConsoleEventCopyWithImpl<$Res, $Val extends ConsoleEvent>
   final $Val _value;
   // ignore: unused_field
   final $Res Function($Val) _then;
+
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
 }
 
 /// @nodoc
@@ -103,6 +106,8 @@ class __$$ConsoleEvent_PrintImplCopyWithImpl<$Res>
       $Res Function(_$ConsoleEvent_PrintImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -141,7 +146,9 @@ class _$ConsoleEvent_PrintImpl extends ConsoleEvent_Print {
   @override
   int get hashCode => Object.hash(runtimeType, text);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$ConsoleEvent_PrintImplCopyWith<_$ConsoleEvent_PrintImpl> get copyWith =>
@@ -229,7 +236,10 @@ abstract class ConsoleEvent_Print extends ConsoleEvent {
   const ConsoleEvent_Print._() : super._();
 
   String get text;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$ConsoleEvent_PrintImplCopyWith<_$ConsoleEvent_PrintImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -251,6 +261,8 @@ class __$$ConsoleEvent_ErrorImplCopyWithImpl<$Res>
       $Res Function(_$ConsoleEvent_ErrorImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -289,7 +301,9 @@ class _$ConsoleEvent_ErrorImpl extends ConsoleEvent_Error {
   @override
   int get hashCode => Object.hash(runtimeType, err);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$ConsoleEvent_ErrorImplCopyWith<_$ConsoleEvent_ErrorImpl> get copyWith =>
@@ -377,7 +391,10 @@ abstract class ConsoleEvent_Error extends ConsoleEvent {
   const ConsoleEvent_Error._() : super._();
 
   McError get err;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$ConsoleEvent_ErrorImplCopyWith<_$ConsoleEvent_ErrorImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -399,6 +416,8 @@ class __$$ConsoleEvent_WarningImplCopyWithImpl<$Res>
       $Res Function(_$ConsoleEvent_WarningImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -446,7 +465,9 @@ class _$ConsoleEvent_WarningImpl extends ConsoleEvent_Warning {
   @override
   int get hashCode => Object.hash(runtimeType, code, text);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$ConsoleEvent_WarningImplCopyWith<_$ConsoleEvent_WarningImpl>
@@ -537,7 +558,10 @@ abstract class ConsoleEvent_Warning extends ConsoleEvent {
 
   String get code;
   String get text;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$ConsoleEvent_WarningImplCopyWith<_$ConsoleEvent_WarningImpl>
       get copyWith => throw _privateConstructorUsedError;
 }
@@ -558,6 +582,9 @@ class __$$ConsoleEvent_ClearConsoleImplCopyWithImpl<$Res>
       _$ConsoleEvent_ClearConsoleImpl _value,
       $Res Function(_$ConsoleEvent_ClearConsoleImpl) _then)
       : super(_value, _then);
+
+  /// Create a copy of ConsoleEvent
+  /// with the given fields replaced by the non-null parameter values.
 }
 
 /// @nodoc
@@ -718,6 +745,9 @@ class _$FsOpResultCopyWithImpl<$Res, $Val extends FsOpResult>
   final $Val _value;
   // ignore: unused_field
   final $Res Function($Val) _then;
+
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
 }
 
 /// @nodoc
@@ -734,6 +764,9 @@ class __$$FsOpResult_OkImplCopyWithImpl<$Res>
   __$$FsOpResult_OkImplCopyWithImpl(
       _$FsOpResult_OkImpl _value, $Res Function(_$FsOpResult_OkImpl) _then)
       : super(_value, _then);
+
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
 }
 
 /// @nodoc
@@ -840,6 +873,8 @@ class __$$FsOpResult_ErrImplCopyWithImpl<$Res>
       _$FsOpResult_ErrImpl _value, $Res Function(_$FsOpResult_ErrImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -878,7 +913,9 @@ class _$FsOpResult_ErrImpl extends FsOpResult_Err {
   @override
   int get hashCode => Object.hash(runtimeType, message);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$FsOpResult_ErrImplCopyWith<_$FsOpResult_ErrImpl> get copyWith =>
@@ -954,7 +991,10 @@ abstract class FsOpResult_Err extends FsOpResult {
   const FsOpResult_Err._() : super._();
 
   String get message;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of FsOpResult
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$FsOpResult_ErrImplCopyWith<_$FsOpResult_ErrImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -1016,6 +1056,9 @@ class _$PlotColorCopyWithImpl<$Res, $Val extends PlotColor>
   final $Val _value;
   // ignore: unused_field
   final $Res Function($Val) _then;
+
+  /// Create a copy of PlotColor
+  /// with the given fields replaced by the non-null parameter values.
 }
 
 /// @nodoc
@@ -1035,6 +1078,8 @@ class __$$PlotColor_PaletteImplCopyWithImpl<$Res>
       $Res Function(_$PlotColor_PaletteImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotColor
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -1073,7 +1118,9 @@ class _$PlotColor_PaletteImpl extends PlotColor_Palette {
   @override
   int get hashCode => Object.hash(runtimeType, field0);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotColor
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotColor_PaletteImplCopyWith<_$PlotColor_PaletteImpl> get copyWith =>
@@ -1148,7 +1195,10 @@ abstract class PlotColor_Palette extends PlotColor {
   const PlotColor_Palette._() : super._();
 
   int get field0;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotColor
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotColor_PaletteImplCopyWith<_$PlotColor_PaletteImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -1170,6 +1220,8 @@ class __$$PlotColor_RgbaImplCopyWithImpl<$Res>
       _$PlotColor_RgbaImpl _value, $Res Function(_$PlotColor_RgbaImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotColor
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -1234,7 +1286,9 @@ class _$PlotColor_RgbaImpl extends PlotColor_Rgba {
   @override
   int get hashCode => Object.hash(runtimeType, r, g, b, a);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotColor
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotColor_RgbaImplCopyWith<_$PlotColor_RgbaImpl> get copyWith =>
@@ -1316,7 +1370,10 @@ abstract class PlotColor_Rgba extends PlotColor {
   int get g;
   int get b;
   int get a;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotColor
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotColor_RgbaImplCopyWith<_$PlotColor_RgbaImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -1559,6 +1616,9 @@ class _$PlotSpecCopyWithImpl<$Res, $Val extends PlotSpec>
   final $Val _value;
   // ignore: unused_field
   final $Res Function($Val) _then;
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
 }
 
 /// @nodoc
@@ -1578,6 +1638,8 @@ class __$$PlotSpec_Line2DImplCopyWithImpl<$Res>
       _$PlotSpec_Line2DImpl _value, $Res Function(_$PlotSpec_Line2DImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -1642,7 +1704,9 @@ class _$PlotSpec_Line2DImpl extends PlotSpec_Line2D {
   int get hashCode => Object.hash(
       runtimeType, const DeepCollectionEquality().hash(_series), axes, legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_Line2DImplCopyWith<_$PlotSpec_Line2DImpl> get copyWith =>
@@ -1903,7 +1967,10 @@ abstract class PlotSpec_Line2D extends PlotSpec {
   List<Series2D> get series;
   Axes2D get axes;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_Line2DImplCopyWith<_$PlotSpec_Line2DImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -1925,6 +1992,8 @@ class __$$PlotSpec_Scatter2DImplCopyWithImpl<$Res>
       $Res Function(_$PlotSpec_Scatter2DImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -1989,7 +2058,9 @@ class _$PlotSpec_Scatter2DImpl extends PlotSpec_Scatter2D {
   int get hashCode => Object.hash(
       runtimeType, const DeepCollectionEquality().hash(_series), axes, legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_Scatter2DImplCopyWith<_$PlotSpec_Scatter2DImpl> get copyWith =>
@@ -2250,7 +2321,10 @@ abstract class PlotSpec_Scatter2D extends PlotSpec {
   List<Series2D> get series;
   Axes2D get axes;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_Scatter2DImplCopyWith<_$PlotSpec_Scatter2DImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -2278,6 +2352,8 @@ class __$$PlotSpec_Bar2DImplCopyWithImpl<$Res>
       _$PlotSpec_Bar2DImpl _value, $Res Function(_$PlotSpec_Bar2DImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -2383,7 +2459,9 @@ class _$PlotSpec_Bar2DImpl extends PlotSpec_Bar2D {
       axes,
       legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_Bar2DImplCopyWith<_$PlotSpec_Bar2DImpl> get copyWith =>
@@ -2656,7 +2734,10 @@ abstract class PlotSpec_Bar2D extends PlotSpec {
   bool get stacked;
   Axes2D get axes;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_Bar2DImplCopyWith<_$PlotSpec_Bar2DImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -2684,6 +2765,8 @@ class __$$PlotSpec_HistogramImplCopyWithImpl<$Res>
       $Res Function(_$PlotSpec_HistogramImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -2778,7 +2861,9 @@ class _$PlotSpec_HistogramImpl extends PlotSpec_Histogram {
       axes,
       legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_HistogramImplCopyWith<_$PlotSpec_HistogramImpl> get copyWith =>
@@ -3047,7 +3132,10 @@ abstract class PlotSpec_Histogram extends PlotSpec {
   LineStyle get style;
   Axes2D get axes;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_HistogramImplCopyWith<_$PlotSpec_HistogramImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -3070,6 +3158,8 @@ class __$$PlotSpec_Area2DImplCopyWithImpl<$Res>
       _$PlotSpec_Area2DImpl _value, $Res Function(_$PlotSpec_Area2DImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -3146,7 +3236,9 @@ class _$PlotSpec_Area2DImpl extends PlotSpec_Area2D {
   int get hashCode => Object.hash(runtimeType,
       const DeepCollectionEquality().hash(_series), baseline, axes, legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_Area2DImplCopyWith<_$PlotSpec_Area2DImpl> get copyWith =>
@@ -3409,7 +3501,10 @@ abstract class PlotSpec_Area2D extends PlotSpec {
   double get baseline;
   Axes2D get axes;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_Area2DImplCopyWith<_$PlotSpec_Area2DImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -3431,6 +3526,8 @@ class __$$PlotSpec_Fill2DImplCopyWithImpl<$Res>
       _$PlotSpec_Fill2DImpl _value, $Res Function(_$PlotSpec_Fill2DImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -3487,7 +3584,9 @@ class _$PlotSpec_Fill2DImpl extends PlotSpec_Fill2D {
   int get hashCode => Object.hash(
       runtimeType, const DeepCollectionEquality().hash(_series), axes);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_Fill2DImplCopyWith<_$PlotSpec_Fill2DImpl> get copyWith =>
@@ -3746,7 +3845,10 @@ abstract class PlotSpec_Fill2D extends PlotSpec {
 
   List<Series2D> get series;
   Axes2D get axes;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_Fill2DImplCopyWith<_$PlotSpec_Fill2DImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -3768,6 +3870,8 @@ class __$$PlotSpec_PolarImplCopyWithImpl<$Res>
       _$PlotSpec_PolarImpl _value, $Res Function(_$PlotSpec_PolarImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -3824,7 +3928,9 @@ class _$PlotSpec_PolarImpl extends PlotSpec_Polar {
   int get hashCode => Object.hash(
       runtimeType, const DeepCollectionEquality().hash(_series), legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_PolarImplCopyWith<_$PlotSpec_PolarImpl> get copyWith =>
@@ -4083,7 +4189,10 @@ abstract class PlotSpec_Polar extends PlotSpec {
 
   List<Series2D> get series;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_PolarImplCopyWith<_$PlotSpec_PolarImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -4105,6 +4214,8 @@ class __$$PlotSpec_ErrorBar2DImplCopyWithImpl<$Res>
       $Res Function(_$PlotSpec_ErrorBar2DImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -4171,7 +4282,9 @@ class _$PlotSpec_ErrorBar2DImpl extends PlotSpec_ErrorBar2D {
   int get hashCode => Object.hash(
       runtimeType, const DeepCollectionEquality().hash(_series), axes, legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_ErrorBar2DImplCopyWith<_$PlotSpec_ErrorBar2DImpl> get copyWith =>
@@ -4432,7 +4545,10 @@ abstract class PlotSpec_ErrorBar2D extends PlotSpec {
   List<ErrorSeries2D> get series;
   Axes2D get axes;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_ErrorBar2DImplCopyWith<_$PlotSpec_ErrorBar2DImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -4459,6 +4575,8 @@ class __$$PlotSpec_QuiverImplCopyWithImpl<$Res>
       _$PlotSpec_QuiverImpl _value, $Res Function(_$PlotSpec_QuiverImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -4541,7 +4659,9 @@ class _$PlotSpec_QuiverImpl extends PlotSpec_Quiver {
       const DeepCollectionEquality().hash(v),
       axes);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_QuiverImplCopyWith<_$PlotSpec_QuiverImpl> get copyWith =>
@@ -4806,7 +4926,10 @@ abstract class PlotSpec_Quiver extends PlotSpec {
   Float64List get u;
   Float64List get v;
   Axes2D get axes;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_QuiverImplCopyWith<_$PlotSpec_QuiverImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -4837,6 +4960,8 @@ class __$$PlotSpec_SurfaceImplCopyWithImpl<$Res>
       $Res Function(_$PlotSpec_SurfaceImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -4973,7 +5098,9 @@ class _$PlotSpec_SurfaceImpl extends PlotSpec_Surface {
       const DeepCollectionEquality().hash(vertexNormals),
       axes);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_SurfaceImplCopyWith<_$PlotSpec_SurfaceImpl> get copyWith =>
@@ -5253,7 +5380,10 @@ abstract class PlotSpec_Surface extends PlotSpec {
   /// نرمال رأس‌ها (تخت، stride ۳، row-major) — محاسبه در Rust (v3).
   Float32List get vertexNormals;
   Axes3D get axes;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_SurfaceImplCopyWith<_$PlotSpec_SurfaceImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -5282,6 +5412,8 @@ class __$$PlotSpec_MeshImplCopyWithImpl<$Res>
       _$PlotSpec_MeshImpl _value, $Res Function(_$PlotSpec_MeshImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -5393,7 +5525,9 @@ class _$PlotSpec_MeshImpl extends PlotSpec_Mesh {
       colorbar,
       axes);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_MeshImplCopyWith<_$PlotSpec_MeshImpl> get copyWith =>
@@ -5661,7 +5795,10 @@ abstract class PlotSpec_Mesh extends PlotSpec {
   Limits? get caxis;
   bool get colorbar;
   Axes3D get axes;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_MeshImplCopyWith<_$PlotSpec_MeshImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -5693,6 +5830,8 @@ class __$$PlotSpec_ContourImplCopyWithImpl<$Res>
       $Res Function(_$PlotSpec_ContourImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -5834,7 +5973,9 @@ class _$PlotSpec_ContourImpl extends PlotSpec_Contour {
       axes,
       legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_ContourImplCopyWith<_$PlotSpec_ContourImpl> get copyWith =>
@@ -6112,7 +6253,10 @@ abstract class PlotSpec_Contour extends PlotSpec {
   bool get colorbar;
   Axes2D get axes;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_ContourImplCopyWith<_$PlotSpec_ContourImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -6134,6 +6278,8 @@ class __$$PlotSpec_Plot3ImplCopyWithImpl<$Res>
       _$PlotSpec_Plot3Impl _value, $Res Function(_$PlotSpec_Plot3Impl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -6198,7 +6344,9 @@ class _$PlotSpec_Plot3Impl extends PlotSpec_Plot3 {
   int get hashCode => Object.hash(
       runtimeType, const DeepCollectionEquality().hash(_series), axes, legend);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_Plot3ImplCopyWith<_$PlotSpec_Plot3Impl> get copyWith =>
@@ -6459,7 +6607,10 @@ abstract class PlotSpec_Plot3 extends PlotSpec {
   List<Series3D> get series;
   Axes3D get axes;
   Legend? get legend;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_Plot3ImplCopyWith<_$PlotSpec_Plot3Impl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -6481,6 +6632,8 @@ class __$$PlotSpec_SubplotImplCopyWithImpl<$Res>
       $Res Function(_$PlotSpec_SubplotImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -6546,7 +6699,9 @@ class _$PlotSpec_SubplotImpl extends PlotSpec_Subplot {
   int get hashCode => Object.hash(
       runtimeType, rows, cols, const DeepCollectionEquality().hash(_cells));
 
-  @JsonKey(ignore: true)
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$PlotSpec_SubplotImplCopyWith<_$PlotSpec_SubplotImpl> get copyWith =>
@@ -6807,7 +6962,10 @@ abstract class PlotSpec_Subplot extends PlotSpec {
   int get rows;
   int get cols;
   List<SubplotCell> get cells;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of PlotSpec
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$PlotSpec_SubplotImplCopyWith<_$PlotSpec_SubplotImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
@@ -6877,6 +7035,9 @@ class _$ScriptEventCopyWithImpl<$Res, $Val extends ScriptEvent>
   final $Val _value;
   // ignore: unused_field
   final $Res Function($Val) _then;
+
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
 }
 
 /// @nodoc
@@ -6896,6 +7057,8 @@ class __$$ScriptEvent_ProgressImplCopyWithImpl<$Res>
       $Res Function(_$ScriptEvent_ProgressImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -6952,7 +7115,9 @@ class _$ScriptEvent_ProgressImpl extends ScriptEvent_Progress {
   @override
   int get hashCode => Object.hash(runtimeType, jobId, stage, percent);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$ScriptEvent_ProgressImplCopyWith<_$ScriptEvent_ProgressImpl>
@@ -7040,7 +7205,10 @@ abstract class ScriptEvent_Progress extends ScriptEvent {
   BigInt get jobId;
   String get stage;
   double? get percent;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$ScriptEvent_ProgressImplCopyWith<_$ScriptEvent_ProgressImpl>
       get copyWith => throw _privateConstructorUsedError;
 }
@@ -7063,6 +7231,8 @@ class __$$ScriptEvent_CancelledImplCopyWithImpl<$Res>
       $Res Function(_$ScriptEvent_CancelledImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -7101,7 +7271,9 @@ class _$ScriptEvent_CancelledImpl extends ScriptEvent_Cancelled {
   @override
   int get hashCode => Object.hash(runtimeType, jobId);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$ScriptEvent_CancelledImplCopyWith<_$ScriptEvent_CancelledImpl>
@@ -7184,7 +7356,10 @@ abstract class ScriptEvent_Cancelled extends ScriptEvent {
   const ScriptEvent_Cancelled._() : super._();
 
   BigInt get jobId;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$ScriptEvent_CancelledImplCopyWith<_$ScriptEvent_CancelledImpl>
       get copyWith => throw _privateConstructorUsedError;
 }
@@ -7206,6 +7381,8 @@ class __$$ScriptEvent_DoneImplCopyWithImpl<$Res>
       $Res Function(_$ScriptEvent_DoneImpl) _then)
       : super(_value, _then);
 
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
   $Res call({
@@ -7244,7 +7421,9 @@ class _$ScriptEvent_DoneImpl extends ScriptEvent_Done {
   @override
   int get hashCode => Object.hash(runtimeType, result);
 
-  @JsonKey(ignore: true)
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   @pragma('vm:prefer-inline')
   _$$ScriptEvent_DoneImplCopyWith<_$ScriptEvent_DoneImpl> get copyWith =>
@@ -7327,7 +7506,10 @@ abstract class ScriptEvent_Done extends ScriptEvent {
   const ScriptEvent_Done._() : super._();
 
   EvalResult get result;
-  @JsonKey(ignore: true)
+
+  /// Create a copy of ScriptEvent
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
   _$$ScriptEvent_DoneImplCopyWith<_$ScriptEvent_DoneImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
