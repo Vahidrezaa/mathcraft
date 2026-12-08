@@ -424,10 +424,12 @@ void main() {
     expect(find.text('فایل ذخیره شد'), findsOneWidget);
   });
 
-  testWidgets('long-press opens action sheet with all operations',
+  // r9 — long-press دیگر شیت نیست: شروع مالتی‌سلكت + نوار اکشن پایین.
+  testWidgets('r9: long-press starts multi-select with bottom action bar',
       (tester) async {
     final fs = FakeFsClient()..mkdir('proj');
     await fs.write('proj/a.m', 'x = 1');
+    await fs.write('proj/b.m', 'y = 2');
     await _pumpApp(tester, fs);
 
     await tester.tap(find.text('proj'));
@@ -435,40 +437,111 @@ void main() {
     await tester.longPress(find.text('a.m'));
     await tester.pumpAndSettle();
 
-    // شیت در ارتفاع کم اسکرول می‌خورد — همهٔ آیتم‌ها در درخت هستند
+    // نوار پایین ظاهر شده: شمارنده + اکشن‌های تک‌انتخابی
+    expect(find.text('1 مورد انتخاب شده'), findsOneWidget);
     expect(find.text('تغییر نام'), findsOneWidget);
-    expect(find.text('کپی'), findsOneWidget);
-    expect(find.text('جابه‌جایی (مسیر را بنویسید)'), findsOneWidget);
     expect(find.text('مشخصات'), findsOneWidget);
+    expect(find.text('کپی'), findsOneWidget);
+    expect(find.text('جابه‌جایی'), findsOneWidget);
     expect(find.text('حذف'), findsOneWidget);
+
+    // لمس دومی آن را هم تیک می‌زند — لمس دیگر open نیست
+    await tester.tap(find.text('b.m'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 مورد انتخاب شده'), findsOneWidget);
   });
 
-  testWidgets('delete asks for confirmation and removes entry',
+  testWidgets('delete asks for confirmation and removes selected entries',
       (tester) async {
     final fs = FakeFsClient()..mkdir('proj');
     await fs.write('proj/a.m', 'x = 1');
+    await fs.write('proj/b.m', 'y = 2');
     await _pumpApp(tester, fs);
 
     await tester.tap(find.text('proj'));
     await tester.pumpAndSettle();
     await tester.longPress(find.text('a.m'));
     await tester.pumpAndSettle();
-    final deleteItem = find.text('حذف').last;
-    await tester.scrollUntilVisible(
-      deleteItem,
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.tap(find.text('b.m'));
     await tester.pumpAndSettle();
-    await tester.tap(deleteItem);
+
+    await tester.tap(find.text('حذف'));
     await tester.pumpAndSettle();
-    // دیالوگ تأیید
-    expect(find.text('«a.m» حذف شود؟'), findsOneWidget);
+    // دیالوگ تأیید (چندگانه — عدد)
+    expect(find.text('«2» حذف شود؟'), findsOneWidget);
     await tester.tap(find.text('حذف').last);
     await tester.pumpAndSettle();
 
     expect(fs.files.containsKey('proj/a.m'), isFalse);
-    expect(find.text('a.m'), findsNothing);
+    expect(fs.files.containsKey('proj/b.m'), isFalse);
+    // نوار انتخاب بعد از حذف برداشته می‌شود
+    expect(find.text('2 مورد انتخاب شده'), findsNothing);
+  });
+
+  // r9 — جریان کامل paste: انتخاب → کپی → ناوبری آزاد به مقصد → paste
+  testWidgets('r9: copy then free-navigate then paste at destination',
+      (tester) async {
+    final fs = FakeFsClient()
+      ..mkdir('proj')
+      ..mkdir('dest');
+    await fs.write('proj/a.m', 'x = 1');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('a.m'));
+    await tester.pumpAndSettle();
+
+    // کپی → حالت «انتخاب مقصد» باز می‌شود (بدون تایپ مسیر!)
+    await tester.tap(find.text('کپی'));
+    await tester.pumpAndSettle();
+    expect(find.text('کپی — مقصد را انتخاب کنید'), findsOneWidget);
+    expect(find.text('چسباندن اینجا'), findsOneWidget);
+
+    // ناوبری آزاد: بازگشت به ریشه با خانه، ورود به dest
+    await tester.tap(find.text('خانه'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('dest'));
+    await tester.pumpAndSettle();
+
+    // انتخاب‌ها در طول ناوبری حفظ شده‌اند (۱ انتخاب)
+    expect(find.text('1 مورد انتخاب شده'), findsOneWidget);
+
+    await tester.tap(find.text('چسباندن اینجا'));
+    await tester.pumpAndSettle();
+    expect(fs.files['dest/a.m'], 'x = 1');
+    // مبدا دست‌نخورده (کپی نه جابه‌جایی)
+    expect(fs.files['proj/a.m'], 'x = 1');
+    // حالت‌ها پاک شده‌اند — نوار رفت
+    expect(find.text('چسباندن اینجا'), findsNothing);
+  });
+
+  testWidgets('r9: move to another folder via free navigation',
+      (tester) async {
+    final fs = FakeFsClient()
+      ..mkdir('proj')
+      ..mkdir('dest');
+    await fs.write('proj/a.m', 'x = 1');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('a.m'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('جابه‌جایی'));
+    await tester.pumpAndSettle();
+    expect(find.text('جابه‌جایی — مقصد را انتخاب کنید'), findsOneWidget);
+
+    await tester.tap(find.text('خانه'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('dest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('چسباندن اینجا'));
+    await tester.pumpAndSettle();
+
+    expect(fs.files['dest/a.m'], 'x = 1');
+    // جابه‌جایی — مبدا خالی شد
+    expect(fs.files.containsKey('proj/a.m'), isFalse);
   });
 
   testWidgets('storage settings page shows roots and opens', (tester) async {

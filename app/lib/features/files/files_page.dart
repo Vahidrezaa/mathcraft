@@ -15,7 +15,11 @@ import 'fs_errors.dart';
 /// فایل‌منیجر داخلی (task61 — سند ۰۲ §۶):
 /// - مرور مسیر منطقی (نسبی به ریشه کاربر) با breadcrumb جزیره LTR
 /// - لمس پوشه = ورود؛ لمس فایل = بازکردن در ادیتور (openFileNotifier)
-/// - نگه‌داشتن = شیت عملیات: تغییرنام/کپی/جابه‌جایی/مشخصات/حذف با تأیید
+/// - r9 (بازطراحی انتخاب/کپی/جابه‌جایی): نگه‌داشتن = شروع انتخابِ چندگانه؛
+///   نوار اکشن پایین (تغییرنام/مشخصات در انتخابِ تک‌موردی + کپی/جابه‌جایی/
+///   حذف برای همه)؛ کپی/جابه‌جایی به‌جای تایپِ مسیر، حالت «انتخاب مقصد»
+///   را باز می‌کند — کاربر آزادانه در درخت ناوبری می‌کند و در پوشهٔ
+///   دلخواه «چسباندن اینجا» را می‌زند.
 /// - همه‌ی عملیات از FsClient (قرارداد sandbox شده mc-fs)؛ هیچ fs خامی
 ///   در UI نیست و خطاها دوزبانه با fs_errors نشان داده می‌شوند.
 class FilesPage extends ConsumerStatefulWidget {
@@ -32,6 +36,17 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   String? _error;
   bool _loading = false;
   bool _firstLoad = true;
+
+  /// r9 — حالت انتخاب چندگانه: کلید = e.path (یکتا در listing فعلی).
+  /// خالی = حالت عادی. شروع با long-press روی یک مورد (همان مورد فوراً
+  /// انتخاب می‌شود)؛ بعد لمس هر ردیف فقط تیک را برمی‌گرداند (نه open).
+  final _selected = <String>{};
+
+  /// r9 — حالت «انتخاب مقصد»: 'copy' | 'move' | null. کاربر آزادانه
+  /// ناوبری می‌کند؛ نوار پایین دکمهٔ paste دارد. مقصد عملیات = _dir فعلی.
+  /// انتخاب‌ها هنگام ناوبری حفظ می‌شوند (مسیرهای مطلق منطقی‌اند).
+  String? _pickMode;
+
 
   @override
   void initState() {
@@ -150,13 +165,75 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     );
   }
 
-  Future<void> _delete(FsEntry e) async {
+  Future<void> _rename(FsEntry e) async {
     final l10n = AppLocalizations.of(context)!;
+    final to = await _askName(l10n.filesRename, e.name);
+    if (to == null || to.isEmpty || to == e.name) return;
+    await _apply(
+        await ref.read(fsProvider).move(e.path, _join(_parentOf(e.path), to)));
+  }
+
+  // r9 — کپی/جابه‌جایی بازطراحی شدند (رفع طراحی بدِ «مسیر را تایپ کنید»):
+  // long-press → انتخاب چندگانه → دکمهٔ کپی/جابه‌جایی در نوار پایین →
+  // حالت «انتخاب مقصد»: کاربر آزادانه در درخت ناوبری می‌کند (ورود به پوشه‌ها،
+  // breadcrumb، خانه) و در پوشهٔ دلخواه «چسباندن اینجا» را می‌زند.
+  // انتخاب‌ها در طول ناوبری حفظ می‌شوند؛ مقصد = پوشهٔ جاری _dir.
+  void _startPick(String mode) {
+    if (_selected.isEmpty) return;
+    HapticFeedback.selectionClick();
+    setState(() => _pickMode = mode);
+  }
+
+  Future<void> _pasteHere() async {
+    final mode = _pickMode;
+    if (mode == null || _selected.isEmpty) return;
+    final fs = ref.read(fsProvider);
+    final dest = _dir; // مقصد = پوشهٔ جاری
+    final picks = _selected.toList();
+    var failed = 0;
+    var lastErr = '';
+    for (final p in picks) {
+      final to = _join(dest, _baseName(p));
+      final r = mode == 'copy'
+          ? await fs.copy(p, to)
+          : await fs.move(p, to);
+      if (r is FsOpResult_Err) {
+        failed++;
+        lastErr = r.message;
+      }
+    }
+    // r9 — پایان جریان: هر دو حالت (انتخاب و pick) پاک می‌شوند و
+    // همان پوشهٔ مقصد reload می‌شود (ما همان‌جاییم).
+    setState(() {
+      _selected.clear();
+      _pickMode = null;
+    });
+    await _reload();
+    if (mounted && failed > 0) showFsError(context, lastErr);
+  }
+
+  String _baseName(String path) {
+    final i = path.lastIndexOf('/');
+    return i < 0 ? path : path.substring(i + 1);
+  }
+
+  /// r9 — خروج کامل از انتخاب (دکمهٔ انصراف/پاک‌کردن تیک‌ها): هم تیک‌ها
+  /// و هم حالت pick می‌شوید — صفحه به حالت عادی برمی‌گردد.
+  void _exitSelection() {
+    setState(() {
+      _selected.clear();
+      _pickMode = null;
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_selected.isEmpty) return;
     final sure = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.filesDeleteTitle),
-        content: Text(l10n.filesDeleteConfirm(e.name)),
+        content: Text(l10n.filesDeleteConfirm(_selected.length.toString())),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -175,33 +252,19 @@ class _FilesPageState extends ConsumerState<FilesPage> {
       ),
     );
     if (sure != true) return;
-    await _apply(await ref.read(fsProvider).delete(e.path));
-  }
-
-  Future<void> _rename(FsEntry e) async {
-    final l10n = AppLocalizations.of(context)!;
-    final to = await _askName(l10n.filesRename, e.name);
-    if (to == null || to.isEmpty || to == e.name) return;
-    await _apply(
-        await ref.read(fsProvider).move(e.path, _join(_parentOf(e.path), to)));
-  }
-
-  Future<void> _copy(FsEntry e) async {
-    final l10n = AppLocalizations.of(context)!;
-    final dot = e.name.lastIndexOf('.');
-    final stem = dot > 0 ? e.name.substring(0, dot) : e.name;
-    final ext = dot > 0 ? e.name.substring(dot) : '';
-    final to = await _askName(l10n.filesCopy, '$stem copy$ext');
-    if (to == null || to.isEmpty) return;
-    await _apply(
-        await ref.read(fsProvider).copy(e.path, _join(_parentOf(e.path), to)));
-  }
-
-  Future<void> _move(FsEntry e) async {
-    final l10n = AppLocalizations.of(context)!;
-    final to = await _askName(l10n.filesMove, e.path);
-    if (to == null || to.isEmpty || to == e.path) return;
-    await _apply(await ref.read(fsProvider).move(e.path, to));
+    final fs = ref.read(fsProvider);
+    var failed = 0;
+    var lastErr = '';
+    for (final p in _selected.toList()) {
+      final r = await fs.delete(p);
+      if (r is FsOpResult_Err) {
+        failed++;
+        lastErr = r.message;
+      }
+    }
+    setState(_selected.clear);
+    await _reload();
+    if (mounted && failed > 0) showFsError(context, lastErr);
   }
 
   Future<void> _properties(FsEntry e) async {
@@ -244,9 +307,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
       _entries.clear();
     });
     await _reload();
-  }
-
-  /// r8 — از درون خودِ صفحهٔ فایل‌ها: پاپ‌آپ مجوز + فعال‌سازی بدون
+  }  /// r8 — از درون خودِ صفحهٔ فایل‌ها: پاپ‌آپ مجوز + فعال‌سازی بدون
   /// ری‌استارت (همان جریان دکمهٔ تنظیمات ذخیره‌سازی؛ دیگر کاربر مجبور
   /// نیست آنجا برود). idempotent — دکمه چند بار هم بی‌ضرر است.
   Future<void> _requestPermission() async {
@@ -362,16 +423,27 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                               );
                             }
                             final e = _entries[i];
+                            final picked = _selected.contains(e.path);
+                            // r9 — در حالت انتخاب، لمس = تیک (نه open)؛ ولی
+                            // در حالت «انتخاب مقصد» (pickMode) پوشه‌ها همچنان
+                            // با لمس باز می‌شوند — ناوبریِ آزاد کاربر تا
+                            // مقصد (خواستهٔ صریح r9)؛ فایل‌ها تیک می‌خورند.
+                            final inSelect = _selected.isNotEmpty;
                             return ListTile(
-                              leading: CraftIcon(
-                                e.isDir
-                                    ? CraftIcons.navFiles
-                                    : CraftIcons.actionNewFile,
-                                size: 22,
-                                color: e.isDir
-                                    ? scheme.primary
-                                    : scheme.onSurfaceVariant,
-                              ),
+                              leading: inSelect
+                                  ? _SelectTick(
+                                      on: picked,
+                                      dim: e.isDir ? scheme.primary : null,
+                                    )
+                                  : CraftIcon(
+                                      e.isDir
+                                          ? CraftIcons.navFiles
+                                          : CraftIcons.actionNewFile,
+                                      size: 22,
+                                      color: e.isDir
+                                          ? scheme.primary
+                                          : scheme.onSurfaceVariant,
+                                    ),
                               title: Text(e.name),
                               subtitle: e.isDir
                                   ? null
@@ -384,16 +456,76 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                                         style: const TextStyle(fontSize: 11),
                                       ),
                                     ),
-                              onTap: e.isDir
-                                  ? () => _openFolder(e)
-                                  : () => _openInEditor(e),
-                              onLongPress: () => _sheet(e),
+                              tileColor: picked
+                                  ? scheme.secondaryContainer
+                                  : null,
+                              onTap: (inSelect && (_pickMode == null || !e.isDir))
+                                  ? () => _toggle(e.path)
+                                  : (e.isDir
+                                      ? () => _openFolder(e)
+                                      : () => _openInEditor(e)),
+                              onLongPress: inSelect
+                                  ? () => _toggle(e.path)
+                                  : () => _beginSelect(e.path),
                             );
                           },
                         ),
         ),
+        // r9 — نوار پایین: در حالت انتخاب چندگانه، اکشن‌ها؛ در حالت
+        // «انتخاب مقصد» (کپی/جابه‌جایی)، دکمهٔ paste + انصراف. در حالت
+        // عادی هیچ نوار نیست (جای صفحه خالی نمی‌ماند). ردیف «تک‌انتخابی»
+        // برای دسترسی به تغییر نام/مشخصات یک مدخل三点 دارد (در حالت عادی).
+        if (_selected.isNotEmpty)
+          _SelectionBar(
+            count: _selected.length,
+            pickMode: _pickMode,
+            onCopy: () => _startPick('copy'),
+            onMove: () => _startPick('move'),
+            onDelete: _deleteSelected,
+            onClear: _exitSelection,
+            onPaste: _pasteHere,
+            singleEntry: _selected.length == 1 ? _singleSelected() : null,
+            onRename: _renameSelected,
+            onProperties: _propertiesSelected,
+          ),
       ],
     );
+  }
+
+  /// r9 — شروع انتخاب چندگانه: long-press روی یک مورد (حالت عادی) همان
+  /// را تیک می‌زند و نوار اکشن پایین باز می‌شود (haptic متوسط).
+  void _beginSelect(String path) {
+    HapticFeedback.mediumImpact();
+    setState(() => _selected.add(path));
+  }
+
+  void _toggle(String path) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (!_selected.remove(path)) {
+        _selected.add(path);
+      }
+      if (_selected.isEmpty) _pickMode = null;
+    });
+  }
+
+  /// r9 — مدخلِ تک‌انتخابِ فعلی (برای تغییر نام/مشخصات در نوار).
+  FsEntry? _singleSelected() {
+    if (_selected.length != 1) return null;
+    for (final e in _entries) {
+      if (e.path == _selected.first) return e;
+    }
+    return null;
+  }
+
+  Future<void> _renameSelected() async {
+    final e = _singleSelected();
+    if (e != null) await _rename(e);
+  }
+
+  Future<void> _propertiesSelected() async {
+    final e = _singleSelected();
+    if (e != null) await _properties(e);
   }
 
   List<String> _segments() => _dir.isEmpty ? const [] : _dir.split('/');
@@ -406,80 +538,216 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     });
     _reload();
   }
+}
 
-  Future<void> _sheet(FsEntry e) async {
-    final l10n = AppLocalizations.of(context)!;
+/// r9 — نوار پایین حالت انتخاب چندگانه. دو چهره دارد:
+/// - حالت عادیِ انتخاب: تعداد + کپی/جابه‌جایی/حذف + پاک‌کردن انتخاب.
+/// - حالت «انتخاب مقصد» (pickMode): پیام راهنما + «چسباندن اینجا»
+///   (عملیات واقعی) + انصراف. جریان paste: کاربر آزادانه ناوبری
+///   می‌کند و در پوشهٔ دلخواه paste را می‌زند.
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.count,
+    required this.pickMode,
+    required this.onCopy,
+    required this.onMove,
+    required this.onDelete,
+    required this.onClear,
+    required this.onPaste,
+    this.singleEntry,
+    this.onRename,
+    this.onProperties,
+  });
+
+  final int count;
+  final String? pickMode;
+  final VoidCallback onCopy;
+  final VoidCallback onMove;
+  final VoidCallback onDelete;
+  final VoidCallback onClear;
+  final VoidCallback onPaste;
+  final FsEntry? singleEntry;
+  final VoidCallback? onRename;
+  final VoidCallback? onProperties;
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    HapticFeedback.mediumImpact();
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        // اسکرول ایمن: در ارتفاع کم (تست/گوشی کوچک) شیت سرریز نکند و
-        // آیتم «حذف» همیشه قابل لمس بماند (یافتهٔ تست ویجت)
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                e.name,
-                style: Theme.of(ctx).textTheme.titleMedium,
+    final l10n = AppLocalizations.of(context)!;
+    final isMove = pickMode == 'move';
+    return SafeArea(
+      top: false,
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border(top: BorderSide(color: scheme.outline)),
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: CdsDimens.gutterPortrait / 2,
+          vertical: 8,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (pickMode != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  isMove ? l10n.filesMoveModeTitle : l10n.filesCopyModeTitle,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                ),
               ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.filesSelectCount(count),
+                    style: pickMode == null
+                        ? Theme.of(context).textTheme.bodyMedium
+                        : Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+                if (pickMode == null) ...[
+                  if (singleEntry != null) ...[
+                    _BarAction(
+                      icon: CraftIcons.actionRename,
+                      label: l10n.filesRename,
+                      onTap: onRename ?? () {},
+                    ),
+                    const SizedBox(width: 8),
+                    _BarAction(
+                      icon: CraftIcons.actionInfo,
+                      label: l10n.filesProperties,
+                      onTap: onProperties ?? () {},
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  _BarAction(
+                    icon: CraftIcons.actionCopy,
+                    label: l10n.filesCopy,
+                    onTap: onCopy,
+                  ),
+                  const SizedBox(width: 8),
+                  _BarAction(
+                    icon: CraftIcons.actionMove,
+                    label: l10n.filesMove,
+                    onTap: onMove,
+                  ),
+                  const SizedBox(width: 8),
+                  _BarAction(
+                    icon: CraftIcons.actionDelete,
+                    label: l10n.filesDeleteTitle,
+                    color: scheme.error,
+                    onTap: onDelete,
+                  ),
+                  const SizedBox(width: 8),
+                  _BarAction(
+                    icon: CraftIcons.actionClear,
+                    label: l10n.filesCancel,
+                    onTap: onClear,
+                  ),
+                ],
+                if (pickMode != null) ...[
+                  FilledButton.icon(
+                    onPressed: onPaste,
+                    icon: CraftIcon(
+                      CraftIcons.actionShare,
+                      size: 18,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                    label: Text(l10n.filesPaste),
+                  ),
+                  const SizedBox(width: 8),
+                  _BarAction(
+                    icon: CraftIcons.actionClear,
+                    label: l10n.filesPasteCancel,
+                    onTap: onClear,
+                  ),
+                ],
+              ],
             ),
-            _SheetItem(
-              icon: CraftIcons.actionRename,
-              label: l10n.filesRename,
-              onTap: () {
-                Navigator.pop(ctx);
-                _rename(e);
-              },
-            ),
-            _SheetItem(
-              icon: CraftIcons.actionCopy,
-              label: l10n.filesCopy,
-              onTap: () {
-                Navigator.pop(ctx);
-                _copy(e);
-              },
-            ),
-            _SheetItem(
-              icon: CraftIcons.actionMove,
-              label: l10n.filesMove,
-              onTap: () {
-                Navigator.pop(ctx);
-                _move(e);
-              },
-            ),
-            _SheetItem(
-              icon: CraftIcons.actionInfo,
-              label: l10n.filesProperties,
-              onTap: () {
-                Navigator.pop(ctx);
-                _properties(e);
-              },
-            ),
-            _SheetItem(
-              icon: CraftIcons.actionDelete,
-              label: l10n.filesDeleteTitle,
-              color: scheme.error,
-              onTap: () {
-                Navigator.pop(ctx);
-                _delete(e);
-              },
-            ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
+/// r9 — دکمهٔ متنی-آیکونی نوار پایین (فشرده برای موبایل).
+class _BarAction extends StatelessWidget {
+  const _BarAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color,
+  });
+
+  final CraftIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return CdsPressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(CdsDimens.radiusSmall),
+          border: Border.all(color: scheme.outline),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CraftIcon(icon, size: 16, color: color ?? scheme.primary),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(color: color, fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// r9 — تیک انتخاب ردیف (جای آیکون leading در حالت انتخاب).
+class _SelectTick extends StatelessWidget {
+  const _SelectTick({required this.on, this.dim});
+
+  final bool on;
+  final Color? dim;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: on ? scheme.primary : scheme.surfaceContainerHighest,
+        border: Border.all(color: scheme.outline),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: on
+          ? CraftIcon(
+              CraftIcons.actionInfo,
+              size: 14,
+              color: scheme.onPrimary,
+            )
+          : null,
+    );
+  }
+}
+
 /// دکمه مربعی ۴۰dp نوار ابزار — همان الگوی دکمه‌های کنسول/ادیتور (CDS).
-class _ToolbarButton extends StatelessWidget {
-  const _ToolbarButton({
+class _ToolbarButton extends StatelessWidget {  const _ToolbarButton({
     required this.icon,
     required this.tooltip,
     required this.onTap,
@@ -507,33 +775,6 @@ class _ToolbarButton extends StatelessWidget {
           child: CraftIcon(icon, color: scheme.onSurfaceVariant),
         ),
       ),
-    );
-  }
-}
-
-/// ردیف شیت عملیات — Craft Icon + برچسب (CDS، بدون Material icon).
-class _SheetItem extends StatelessWidget {
-  const _SheetItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color,
-  });
-
-  final CraftIconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: CraftIcon(
-        icon,
-        color: color ?? Theme.of(context).iconTheme.color,
-      ),
-      title: Text(label, style: TextStyle(color: color)),
-      onTap: onTap,
     );
   }
 }
