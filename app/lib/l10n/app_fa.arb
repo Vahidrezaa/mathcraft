@@ -198,5 +198,10 @@
   "editorSaveAsTitle": "ذخیره با نام — مسیر داخل ریشه کاربر",
   "storageInputField": "پوشه ورودی (داخل ریشه)",
   "storageOutputField": "پوشه خروجی (داخل ریشه)",
-  "storageAuxHelper": "باید داخل ریشه کاربر باشد"
+  "storageAuxHelper": "باید داخل ریشه کاربر باشد",
+  "filesNameHintFolder": "مثلاً my-projects",
+  "filesNameHintFile": "مثلاً notes.m",
+  "filesRetry": "تلاش دوباره",
+  "storageStartupPermTitle": "اجازهٔ دسترسی به حافظهٔ مشترک؟",
+  "storageStartupPermBody": "پروژه‌های MathCraft در حافظهٔ مشترک دستگاه (/storage/emulated/0/MathCraft) نگه داشته می‌شوند تا با بروزرسانی اپ پاک نشوند و در فایل‌منیجرهای دیگر هم دیده شوند. «فعال‌سازی» را بزنید تا سوییچ «همهٔ فایل‌ها» سیستم برای MathCraft باز شود — همه‌چیز بی‌درنگ فعال می‌شود، بدون نیاز به بستن و بازکردن برنامه."
 }

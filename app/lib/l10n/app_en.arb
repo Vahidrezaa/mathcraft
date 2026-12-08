@@ -228,5 +228,10 @@
   "editorSaveAsTitle": "Save as — path inside the user root",
   "storageInputField": "Input folder (inside root)",
   "storageOutputField": "Output folder (inside root)",
-  "storageAuxHelper": "Must be inside the user root"
+  "storageAuxHelper": "Must be inside the user root",
+  "filesNameHintFolder": "e.g. my-projects",
+  "filesNameHintFile": "e.g. notes.m",
+  "filesRetry": "Try again",
+  "storageStartupPermTitle": "Allow access to shared storage?",
+  "storageStartupPermBody": "MathCraft keeps your projects in the device's shared storage (/storage/emulated/0/MathCraft) so they survive app updates and are visible to other file managers. Tap 'Enable' to open the system's All-files-access switch for MathCraft — everything activates right away, no app restart."
 }

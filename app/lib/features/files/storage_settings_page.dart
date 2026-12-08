@@ -38,6 +38,10 @@ class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
   }
 
   Future<void> _load() async {
+    // r8 — بازکردن صفحهٔ تنظیمات خودش یک کاتالیزور فعال‌سازی است:
+    // اگر مجوز بین‌راه داده شده، ریشه همین‌جا به‌روز می‌شود و ردیف‌های
+    // زیر (external/ریشه کاربر) وضعیت واقعی را نشان می‌دهند.
+    await ref.read(fsProvider).ensureExternalEnabled();
     List<String> r;
     var extReady = false;
     try {
@@ -124,7 +128,7 @@ class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
       );
       return;
     }
-    final r = await ref.read(fsProvider).retryExternal();
+    final r = await ref.read(fsProvider).ensureExternalEnabled();
     final err = switch (r) {
       FsOpResult_Ok() => null,
       FsOpResult_Err(:final message) => message,
@@ -132,7 +136,10 @@ class _StorageSettingsPageState extends ConsumerState<StorageSettingsPage> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (err != null) {
-      showFsError(context, err);
+      // مجوز داده نشد — پیام صادقانهٔ r6، بدون پاک‌کردن وضعیت صفحه.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context)!.storagePermDenied)),
+      );
       return;
     }
     await _load();

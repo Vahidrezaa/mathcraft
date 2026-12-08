@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/cds/cds_tokens.dart';
 import '../../core/fs/fs_service.dart';
+import '../../core/fs/manage_storage_permission.dart';
 import '../../core/icons/craft_icons.dart';
 import '../../l10n/app_localizations.dart';
 import '../shell/app_shell.dart';
@@ -30,6 +31,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   bool _truncated = false;
   String? _error;
   bool _loading = false;
+  bool _firstLoad = true;
 
   @override
   void initState() {
@@ -49,6 +51,24 @@ class _FilesPageState extends ConsumerState<FilesPage> {
       _error = r.error;
       _loading = false;
     });
+    // r8 — فقط اولین بار که listing با خطا خورد (ریشهٔ موتور با
+    // files-اپِ پیش از مجوز مانده یا external هنوز فعال نیست):
+    // کوشش فعال‌سازی + بارگذاری دوباره — نه نمایش خطای خشک. تکرار
+    // نمی‌شود تا دوباره خطای واقعی رخ دهد (مثلاً پوشه پاک‌شده).
+    if (r.error != null && _firstLoad) {
+      _firstLoad = false;
+      await ref.read(fsProvider).ensureExternalEnabled();
+      if (!mounted) return;
+      final r2 = await ref.read(fsProvider).list(_dir);
+      setState(() {
+        _entries
+          ..clear()
+          ..addAll(r2.listing.entries);
+        _truncated = r2.listing.truncated;
+        _error = r2.error;
+        _loading = false;
+      });
+    }
   }
 
   /// یک عملیات نوشتنی: خطا → SnackBar دوزبانه؛ همیشه reload.
@@ -63,7 +83,14 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   }
 
   Future<String?> _askName(String title, String initial) async {
+    final l10n = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: initial);
+    // r8 — مثالِ تارِ فیلد از نوع مدخل جدا است (بازخورد کاربر):
+    // «my-projects» برای پوشه، «notes.m» برای فایل — قبلاً notes.m برای
+    // هر دو بود که برای نام پوشه گمراه‌کننده بود.
+    final hint = title == l10n.filesNewFolder
+        ? l10n.filesNameHintFolder
+        : l10n.filesNameHintFile;
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -71,7 +98,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'notes.m'),
+          decoration: InputDecoration(hintText: hint),
         ),
         actions: [
           TextButton(
@@ -219,6 +246,17 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     await _reload();
   }
 
+  /// r8 — از درون خودِ صفحهٔ فایل‌ها: پاپ‌آپ مجوز + فعال‌سازی بدون
+  /// ری‌استارت (همان جریان دکمهٔ تنظیمات ذخیره‌سازی؛ دیگر کاربر مجبور
+  /// نیست آنجا برود). idempotent — دکمه چند بار هم بی‌ضرر است.
+  Future<void> _requestPermission() async {
+    final perm = ref.read(manageStoragePermissionProvider);
+    if (!await perm.isGranted()) {
+      await perm.request();
+    }
+    await _apply(await ref.read(fsProvider).ensureExternalEnabled());
+  }
+
   void _goHome() {
     setState(() {
       _dir = '';
@@ -298,16 +336,10 @@ class _FilesPageState extends ConsumerState<FilesPage> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding:
-                            const EdgeInsets.all(CdsDimens.gutterPortrait),
-                        child: Text(
-                          '${fsErrorTitle(context, _error!)} — ${fsErrorDetail(_error!)}',
-                          style: TextStyle(color: scheme.error),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
+                  ? _ErrorPane(
+                      error: _error!,
+                      onRetry: () => _reload(),
+                      onPermission: isAndroidForUi() ? _requestPermission : null,
                     )
                   : _entries.isEmpty
                       ? _EmptyState(
@@ -507,6 +539,86 @@ class _SheetItem extends StatelessWidget {
 }
 
 /// حالت خالی «خوش‌آمد عملی» (سند ۰۶ §9) — دکمه‌های واقعی می‌سازند.
+/// r8 — قاب خطای فعال: عنوان دوزبانه + جزئیات فنی + «تلاش دوباره»؛
+/// روی اندروید و برای خطاهای sandbox/external دکمهٔ «دادن مجوز و تلاش
+/// دوباره» هم هست (جریانِ بدون-ری‌استارت) — به‌جای متن قرمز خشک.
+class _ErrorPane extends StatelessWidget {
+  const _ErrorPane({
+    required this.error,
+    required this.onRetry,
+    this.onPermission,
+  });
+
+  final String error;
+  final VoidCallback onRetry;
+  final VoidCallback? onPermission;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final code = RegExp(r'MC:E(\d{4})').firstMatch(error)?.group(1);
+    final permissionable =
+        code == '7001' || code == '7007' || error.contains('E7008');
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(CdsDimens.gutterPortrait),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CraftIcon(
+              CraftIcons.navFiles,
+              size: 48,
+              color: scheme.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              fsErrorTitle(context, error),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(color: scheme.error),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                fsErrorDetail(error),
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 12,
+                  height: 1.7,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _EmptyButton(
+                  icon: CraftIcons.actionRename,
+                  label: l10n.filesRetry,
+                  onTap: onRetry,
+                ),
+                if (onPermission != null && permissionable) ...[
+                  const SizedBox(width: 12),
+                  _EmptyButton(
+                    icon: CraftIcons.actionSave,
+                    label: l10n.storageEnableExternal,
+                    onTap: onPermission!,
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.onNewFolder, required this.onNewFile});
 

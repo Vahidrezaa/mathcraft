@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/cds/cds_tokens.dart';
+import '../../core/fs/fs_service.dart';
+import '../../core/fs/manage_storage_permission.dart';
 import '../../core/icons/craft_icons.dart';
 import '../console/console_page.dart';
 import '../editor/editor_page.dart';
@@ -27,6 +29,11 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   int _index = 0;
 
+  /// r8 — درخواست مجوز استارتاپ فقط یک‌بار در عمر پروسه (مثل
+  /// فایل‌منیجرها)؛ برگشت از صفحهٔ سیستم و رویداد resume بعد از آن
+  /// خودشان وضعیت را تازه می‌کنند (بدون پاپ‌آپ مکرر).
+  bool _startupPermissionDone = false;
+
   static const _tabIcons = [
     CraftIcons.navConsole,
     CraftIcons.navEditor,
@@ -49,6 +56,85 @@ class _AppShellState extends ConsumerState<AppShell> {
     VarsPage(),
     LearnTab(),
   ];
+
+  /// r8 — ناظر چرخهٔ حیات (فیلد late تا در initState به متد نمونه بچسبد).
+  late final _StorageLifecycleObserver _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = _StorageLifecycleObserver(onResume: _onAppResumed);
+    WidgetsBinding.instance.addObserver(_lifecycle);
+    // r8 — درخواست مجوز در اولین فریم استارتاپ (مثل فایل‌منیجرها):
+    // post-frame تا دیالوگ روی Scaffold آماده باز شود. فقط اندروید؛
+    // فقط اگر ریشهٔ external هنوز فعال نیست.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startupPermission());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(_lifecycle);
+    super.dispose();
+  }
+
+  void _onAppResumed() {
+    if (!mounted) return;
+    // r8 — برگشت از صفحهٔ سیستم (که خودش صفحهٔ All files access یا
+    // تنظیمات اندروید است): اگر مجوز تازه داده شده، بدون ری‌استارت
+    // ریشه فعال/منتقل می‌شود؛ گیرنده‌های FilesPage/StoragePage با
+    // فراخوانی ensureExternalEnabled خودشان به‌روز می‌شوند.
+    _syncExternal();
+  }
+
+  /// فراخوانی بدون شرط — idempotent؛ نتیجه فقط برای ثبت اولیهٔ خطا.
+  Future<void> _syncExternal() async {
+    await ref.read(fsProvider).ensureExternalEnabled();
+  }
+
+  Future<void> _startupPermission() async {
+    if (_startupPermissionDone || !isAndroidForUi()) return;
+    // اگر ریشهٔ external از قبل فعال است (مجوز قبلاً داده شده)، پاپ‌آپ نده.
+    if (await ref.read(fsProvider).externalReady()) return;
+    if (!mounted) return;
+    _startupPermissionDone = true;
+    final perm = ref.read(manageStoragePermissionProvider);
+    if (await perm.isGranted()) {
+      // مجوز هست ولی ریشه فعال نیست (مثلاً بوت با ترتیب قدیمی) — فقط فعال کن.
+      await _syncExternal();
+      return;
+    }
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    // پاپ‌آپ یک‌بارهٔ استارتاپ — دکمهٔ «فعال‌سازی» همان request() است؛
+    // «بعداً» بی‌صدا می‌بندد (کاربر می‌تواند از تنظیمات ذخیره‌سازی بیاید).
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.storageStartupPermTitle),
+        content: Text(
+          l10n.storageStartupPermBody,
+          style: TextStyle(color: scheme.onSurface, height: 1.7),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.filesCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.storageEnableExternal),
+          ),
+        ],
+      ),
+    );
+    if (go == true) {
+      await perm.request();
+    }
+    // چه برگشته باشیم چه نه — probe تازه: اگر مجوز در همین بین داده
+    // شده باشد ریشه بدون ری‌استارت فعال می‌شود.
+    await _syncExternal();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -164,5 +250,20 @@ class _CdsPressableState extends State<CdsPressable> {
         child: widget.child,
       ),
     );
+  }
+}
+
+/// r8 — ناظر چرخهٔ حیات برای جریان مجوز: برگشت از صفحهٔ سیستم
+/// (didChangeAppLifecycleState → resumed) یعنی کاربر ممکن است همین حالا
+/// سوییچ All files access را زده باشد — بدون ری‌استارت، probe تازه
+/// می‌شود و ریشه در صورت مجوز فعال/منتقل می‌گردد.
+class _StorageLifecycleObserver with WidgetsBindingObserver {
+  _StorageLifecycleObserver({required this.onResume});
+
+  final VoidCallback onResume;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) onResume();
   }
 }

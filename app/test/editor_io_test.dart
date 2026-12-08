@@ -81,6 +81,9 @@ class FakeFsClient implements FsClient {
   Future<bool> externalReady() async => false;
 
   @override
+  Future<api.FsOpResult> ensureExternalEnabled() async => _ok();
+
+  @override
   Future<List<String>> roots() async => const [];
 
   api.FsOpResult _ok() => api.FsOpResult_Ok();

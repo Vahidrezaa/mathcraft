@@ -143,8 +143,15 @@ class FakeFsClient implements FsClient {
   @override
   Future<api.FsOpResult> retryExternal() async => _ok();
 
+  /// r8 — پایه: external غیرفعال (دکمهٔ فعال‌سازی در StoragePage می‌ماند؛
+  /// رفتار «بوت اولِ بدون مجوز»). تست‌های قدیمی تب فایل/ادیتور آن را
+  /// override نکرده بودند و صفحهٔ تنظیمات حالا ensureExternalEnabled
+  /// می‌خواند که وضعیت واقعی را از externalReady می‌گیرد.
   @override
-  Future<bool> externalReady() async => true;
+  Future<bool> externalReady() async => false;
+
+  @override
+  Future<api.FsOpResult> ensureExternalEnabled() async => _ok();
 
   @override
   Future<List<String>> roots() async => [
@@ -350,9 +357,20 @@ void main() {
       var granted = false;
       final perm = _FakePerm(
         onIsGranted: () async => granted,
-        onRequest: () async => granted = true,
+        onRequest: () async {
+          granted = true;
+          // کاربر مجوز را در صفحهٔ سیستم داد — حالا فعال‌سازی واقعی
+          // می‌شود (شبیه gate: probe فقط بعد از grant موفق است).
+          fs.gateGranted = true;
+          return true;
+        },
       );
       await tester.pumpWidget(appWith(fs, perm));
+      await tester.pumpAndSettle();
+
+      // r8 — پاپ‌آپ استارتاپ مجوز (اندرویدِ شبیه‌سازی‌شده + external
+      // خاموش) باز می‌شود؛ رد می‌کنیم تا تست مسیر r6 را بگیرد.
+      await tester.tap(find.text('انصراف'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('تنظیمات ذخیره‌سازی'));
@@ -366,7 +384,8 @@ void main() {
       );
       await tester.tap(find.text('فعال‌سازی حافظهٔ اشتراکی'));
       await tester.pumpAndSettle();
-      expect(fs.retried, isTrue, reason: 'retryExternal after grant');
+      expect(fs.ensured, isTrue,
+          reason: 'r8: enable button activates via ensureExternalEnabled');
       expect(fs.rootInited, isNotNull,
           reason: 'user root re-inited after grant (path is '
               'platform-dependent: /storage/emulated/0/MathCraft on '
@@ -386,6 +405,11 @@ void main() {
       await tester.pumpWidget(appWith(fs, perm));
       await tester.pumpAndSettle();
 
+      // r8 — پاپ‌آپ استارتاپ مجوز (اندرویدِ شبیه‌سازی‌شده + external
+      // خاموش) باز می‌شود؛ رد می‌کنیم تا تست مسیر r6 را بگیرد.
+      await tester.tap(find.text('انصراف'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byTooltip('تنظیمات ذخیره‌سازی'));
       await tester.pumpAndSettle();
 
@@ -396,7 +420,10 @@ void main() {
       );
       await tester.tap(find.text('فعال‌سازی حافظهٔ اشتراکی'));
       await tester.pumpAndSettle();
-      expect(fs.retried, isFalse, reason: 'no retry when denied');
+      expect(fs.ensured, isTrue,
+          reason: 'r8: activation attempted but is a no-op without grant');
+      expect(fs.rootInited, isNull,
+          reason: 'denied → user root NOT re-inited (app storage stays)');
       expect(
           find.text(
               'دسترسی «همهٔ فایل‌ها» داده نشد — پروژه‌ها در حافظهٔ اپ می‌مانند.'),
@@ -428,14 +455,31 @@ class _ExternalFakeFs extends FakeFsClient {
   _ExternalFakeFs();
   bool _externalReady = false;
   bool retried = false;
+  bool ensured = false;
   String? rootInited;
 
+  /// r8 — تا وقتی فعال‌سازی نشده false (دکمه در صفحه می‌ماند)؛
+  /// بعد از grant/ensureExternalEnabled true می‌شود (خروجی _load).
   @override
   Future<bool> externalReady() async => _externalReady;
 
   @override
   Future<api.FsOpResult> retryExternal() async {
     retried = true;
+    rootInited = defaultRootPath();
+    _externalReady = true;
+    return _ok();
+  }
+
+  /// r8 — دکمهٔ فعال‌سازی حالا از این می‌گذرد (idempotent-gate)؛ رفتار
+  /// مشابه: فعال‌سازی + انتقال ریشهٔ منطقی. «فعال‌سازی» فقط وقتی واقعی
+  /// می‌شود که مجوز هم داده شده باشد — شبیه‌سازی gate: بدون grant،
+  /// کوشش بی‌اثر می‌ماند (ریشهٔ files-اپ؛ snackbar انکار).
+  bool gateGranted = false;
+  @override
+  Future<api.FsOpResult> ensureExternalEnabled() async {
+    ensured = true;
+    if (!gateGranted) return _ok(); // بدون مجوز: وضعیت بی‌تغییر
     rootInited = defaultRootPath();
     _externalReady = true;
     return _ok();

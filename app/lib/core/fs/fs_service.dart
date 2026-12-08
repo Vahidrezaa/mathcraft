@@ -49,6 +49,17 @@ abstract class FsClient {
   Future<api.FsOpResult> retryExternal() async =>
       api.FsOpResult_Err(
           message: 'MC:E7008_FS_EXTERNAL_UNAVAILABLE: not supported');
+
+  /// r8 — کوششِ «external را فعال کن و ریشهٔ کاربر را ببر»: اگر external
+  /// هنوز فعال نیست، probe را تازه اجرا می‌کند (fsInitExternal) و در صورت
+  /// موفقیت initRoot با مسیر پیش‌فرض. idempotent و بی‌ضرر در فراخوانی
+  /// مکرر — هر کاتالیزور (استارتاپ، برگشت از صفحهٔ مجوز، بازکردن تب
+  /// فایل‌ها/تنظیمات) صریحاً می‌تواند بدون شرط قبلی‌اش صدا بزند؛ اگر
+  /// از قبل فعال است فوراً Ok (بدون probe دوباره). Fakeهای تست با
+  /// override ساده شبیه‌سازی می‌کنند (همان الگوی retryExternal).
+  Future<api.FsOpResult> ensureExternalEnabled() async =>
+      api.FsOpResult_Err(
+          message: 'MC:E7008_FS_EXTERNAL_UNAVAILABLE: not supported');
 }
 
 /// ریشهٔ حافظهٔ اشتراکی دستگاه — r4:
@@ -92,9 +103,14 @@ class RustFsClient implements FsClient {
     if (_initialized) return;
     try {
       await RustLib.init();
-      // r4 — روی اندروید اول حافظهٔ اشتراکی فعال می‌شود (probe نوشتن)؛
-      // اگر مجوز All files access نبود، fail-soft: ریشهٔ files اپ
-      // (رفتار v0.6 قبلی) می‌ماند و UI پیام/دکمهٔ مجوز نشان می‌دهد.
+      // r8 — ترتیب درست بوت: اول ریشه (هر جا قابل نوشتن است؛ روی
+      // اندروید بدون مجوز همان files اپ می‌شود — fallback واقعی v0.6)،
+      // بعد probe حافظهٔ اشتراکی (init_external خودش «root مقداردهی
+      // نشده» را در mc-fs چک می‌کند — قبل از init_root همیشه E7001
+      // می‌گرفت و external هرگز ثبت نمی‌شد). با این ترتیب، در هر بوتِ
+      // بدون-مجوز fallback files-اپ قطعی فعال است و external فقط با
+      // مجوزِ واقعی ثبت می‌شود؛ فعال‌سازی بعدی از ensureExternalEnabled.
+      await api.fsInitRoot(root: defaultRootPath());
       final ext = defaultExternalRootPath();
       if (ext.isNotEmpty) {
         final r = await api.fsInitExternal(external_: ext);
@@ -102,7 +118,6 @@ class RustFsClient implements FsClient {
           _initError = r.message;
         }
       }
-      await api.fsInitRoot(root: defaultRootPath());
       _initialized = true;
       _initError = null;
     } catch (e) {
@@ -222,6 +237,32 @@ class RustFsClient implements FsClient {
     }
     final r = await api.fsInitExternal(external_: ext);
     if (r case api.FsOpResult_Err()) return r;
+    return api.fsInitRoot(root: defaultRootPath());
+  }
+
+  /// r8 — کاتالیزورهای UI این را بدون شرط صدا می‌زنند (استارتاپ، برگشت
+  /// از صفحهٔ مجوز سیستم، بازکردن تب فایل‌ها/تنظیمات ذخیره‌سازی، دکمهٔ
+  /// فعال‌سازی): اگر external از قبل فعال است فقط initRoot را تازه
+  /// می‌کند (ریشهٔ منطقی قطعی)؛ وگرنه probe تازه می‌رود — مجوزِ تازه‌داده‌شده
+  /// همین‌جها بدون ری‌استارت اثر می‌کند. جریان هر عملیات از این می‌گذرد
+  /// چون همه ensureInitialized دارند — probe فقط در همین گره تازه می‌شود.
+  @override
+  Future<api.FsOpResult> ensureExternalEnabled() async {
+    await ensureInitialized();
+    if (!_initialized) return api.FsOpResult_Err(message: _initError!);
+    final ext = defaultExternalRootPath();
+    if (ext.isEmpty) {
+      // غیراندروید — «فعال نیست و لازم هم نیست»: Ok تا گیرنده‌ها نپرسند.
+      return api.fsInitRoot(root: defaultRootPath());
+    }
+    final ready = await api.fsExternalReady();
+    if (!ready) {
+      final r = await api.fsInitExternal(external_: ext);
+      if (r case api.FsOpResult_Err()) {
+        // مجوز هنوز داده نشده — وضعیت صادقانه (بدون کرش) به گیرنده.
+        return r;
+      }
+    }
     return api.fsInitRoot(root: defaultRootPath());
   }
 

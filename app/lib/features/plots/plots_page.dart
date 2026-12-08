@@ -205,53 +205,58 @@ class _PlotsTabState extends ConsumerState<PlotsTab> {
     final fig = _pick(state.figures)!;
     final brightness = Theme.of(context).brightness;
 
-    return Stack(
+    // r8 — نوار ابزار دیگر شناور روی نمودار نیست (بازخورد کاربر: «می‌آید
+    // روی خود نمودار»)؛ سطرِ غیر-شناور بالای بدنه. فهرست chipها هم در
+    // همان سطر (بعد از نوار) می‌نشیند — بی‌هم‌پوشانی کامل با نمودار.
+    return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: Row(
+            children: [
+              _FloatingBar(
+                onList: () => setState(() => _showList = !_showList),
+                onSave: () => _export(share: false),
+                onPdf: _exportPdf,
+                onShare: () => _export(share: true),
+                onInfo: () => _showInfo(fig),
+              ),
+              if (_showList)
+                Expanded(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < state.figures.length; i++)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 8),
+                              child: _FigureChip(
+                                label: l10n.plotsFigureLabel(
+                                  state.figures[i].figureId.toInt(),
+                                ),
+                                selected:
+                                    state.figures[i].figureId == fig.figureId,
+                                onTap: () => setState(() {
+                                  _pinnedId = state.figures[i].figureId;
+                                  _showList = false;
+                                }),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
         // بدنه — جزیرهٔ LTR (محورها همیشه LTR — سند ۰۶ §4 بند ۲)
-        Positioned.fill(
+        Expanded(
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: _figureBody(fig, brightness),
-          ),
-        ),
-        // فهرست chip شکل‌ها (بالا — روشن/خاموش با دکمهٔ خانه)
-        if (_showList)
-          Positioned(
-            top: 8,
-            left: 60,
-            right: 12,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (var i = 0; i < state.figures.length; i++)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: _FigureChip(
-                        label: l10n.plotsFigureLabel(
-                          state.figures[i].figureId.toInt(),
-                        ),
-                        selected: state.figures[i].figureId == fig.figureId,
-                        onTap: () => setState(() {
-                          _pinnedId = state.figures[i].figureId;
-                          _showList = false;
-                        }),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        // نوار شناور شفاف — سند ۰۶ §7.3 (فهرست/ذخیره/اشتراک/اطلاعات)
-        Positioned(
-          top: 8,
-          left: 8,
-          child: _FloatingBar(
-            onList: () => setState(() => _showList = !_showList),
-            onSave: () => _export(share: false),
-            onPdf: _exportPdf,
-            onShare: () => _export(share: true),
-            onInfo: () => _showInfo(fig),
           ),
         ),
       ],
@@ -316,6 +321,8 @@ class _FigureChip extends StatelessWidget {
   }
 }
 
+/// نوار ابزار افقی بالای نمودار — r8: دیگر شفاف/شناور نیست (بازخورد
+/// کاربر)؛ پس‌زمینهٔ solid با border تا از نمودار جدا دیده شود.
 class _FloatingBar extends StatelessWidget {
   const _FloatingBar({
     required this.onList,
@@ -337,7 +344,7 @@ class _FloatingBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     Widget button(CraftIconData icon, String tooltip, VoidCallback onTap) {
       return Material(
-        color: scheme.surface.withOpacity(0.85),
+        color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(CdsDimens.radiusSmall),
         child: InkWell(
           onTap: onTap,
@@ -357,8 +364,10 @@ class _FloatingBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: scheme.surface.withOpacity(0.55),
+        // r8 — solid (نه شفاف): نوار بخشِ جدا از صفحه است، روی نمودار نمی‌نشیند.
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(CdsDimens.radiusSmall + 4),
+        border: Border.all(color: scheme.outline),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -369,7 +378,7 @@ class _FloatingBar extends StatelessWidget {
           const SizedBox(height: 4),
           // دکمهٔ PDF — برچسب متنی (آیکون اختصاصی هنوز در مجموعه نیست)
           Material(
-            color: scheme.surface.withOpacity(0.85),
+            color: scheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(CdsDimens.radiusSmall),
             child: InkWell(
               onTap: onPdf,

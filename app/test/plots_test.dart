@@ -806,6 +806,27 @@ void main() {
       expect(find.text('Figure 1'), findsNothing); // chipها پنهان‌اند
     });
 
+    // r8 — بازخورد کاربر: نوار ابزار دیگر شناور روی نمودار نیست؛
+    // سطر بالای بدنه (Column) می‌نشیند و بدنه Expanded است — هیچ
+    // عنصری روی PlotView overlay نمی‌شود.
+    testWidgets('toolbar is a non-overlay row above the plot body (r8)',
+        (tester) async {
+      await tester.pumpWidget(_Harness([_lineFigure()]));
+      await tester.pumpAndSettle();
+
+      final bar = tester.getRect(find.byType(PlotView).first);
+      expect(bar, isNotNull);
+      // نوار باید کاملاً بالای بالای PlotView باشد (بدون هم‌پوشانی).
+      final plotRect = tester.getRect(find.byType(PlotView).first);
+      final toolRect = tester.getRect(
+        find.descendant(
+          of: find.byType(PlotsTab),
+          matching: find.byTooltip('Figure list'),
+        ),
+      );
+      expect(toolRect.bottom, lessThanOrEqualTo(plotRect.top + 1));
+    });
+
     testWidgets('figure list chip appears via list toggle', (tester) async {
       await tester.pumpWidget(_Harness([_lineFigure()]));
       await tester.pumpAndSettle();
