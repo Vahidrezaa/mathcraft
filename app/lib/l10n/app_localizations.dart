@@ -695,6 +695,48 @@ abstract class AppLocalizations {
   /// **'Cancel selection'**
   String get filesPasteCancel;
 
+  /// No description provided for @filesSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get filesSelectAll;
+
+  /// No description provided for @filesPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get filesPreview;
+
+  /// No description provided for @filesPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'File preview'**
+  String get filesPreviewTitle;
+
+  /// No description provided for @filesPreviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'File is empty'**
+  String get filesPreviewEmpty;
+
+  /// No description provided for @filesPreviewTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more lines — showing first 2000 only'**
+  String filesPreviewTruncated(Object count);
+
+  /// No description provided for @filesPreviewCsvStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{rows} rows × {cols} columns'**
+  String filesPreviewCsvStats(Object cols, Object rows);
+
+  /// No description provided for @filesPreviewBinary.
+  ///
+  /// In en, this message translates to:
+  /// **'No preview for this type — binary head:'**
+  String get filesPreviewBinary;
+
   /// No description provided for @filesSelectCount.
   ///
   /// In en, this message translates to:

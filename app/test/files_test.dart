@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +18,15 @@ import 'package:mathcraft/src/rust/api.dart' as api;
 class FakeFsClient implements FsClient {
   final dirs = <String>{''};
   final files = <String, String>{};
+
+  /// r10 — نوشتن دودویی برای تست پیش‌نمایش تصویر: هم در files ثبت می‌شود
+  /// (تا listing بیاید) و هم بایت خام برای readBytes.
+  final binaries = <String, Uint8List>{};
+  void writeBinary(String path, Uint8List bytes) {
+    binaries[path] = bytes;
+    files[path] = '';
+    _ensureParent(path);
+  }
 
   void _ensureParent(String path) {
     final i = path.lastIndexOf('/');
@@ -93,6 +104,17 @@ class FakeFsClient implements FsClient {
       text: t,
       error: t == null ? 'MC:E7002_FS_NOT_FOUND: no file' : null,
     );
+  }
+
+  @override
+  Future<api.FsReadBytesResult> readBytes(String path) async {
+    if (binaries.containsKey(path)) {
+      return api.FsReadBytesResult(bytes: binaries[path], error: null);
+    }
+    final t = files[path] ?? '';
+    return api.FsReadBytesResult(
+        bytes: t.isEmpty ? null : Uint8List.fromList(t.codeUnits),
+        error: files.containsKey(path) ? null : "MC:E7002_FS_NOT_FOUND: file '$path' not found");
   }
 
   @override
@@ -261,6 +283,13 @@ class DisplayPathFakeFs implements FsClient {
       text: t,
       error: t == null ? 'MC:E7002_FS_NOT_FOUND: no file' : null,
     );
+  }
+  @override
+  Future<api.FsReadBytesResult> readBytes(String path) async {
+    final t = files[path] ?? '';
+    return api.FsReadBytesResult(
+        bytes: t.isEmpty ? null : Uint8List.fromList(t.codeUnits),
+        error: files.containsKey(path) ? null : "MC:E7002_FS_NOT_FOUND: file '$path' not found");
   }
 
   @override
@@ -449,6 +478,134 @@ void main() {
     await tester.tap(find.text('b.m'));
     await tester.pumpAndSettle();
     expect(find.text('2 مورد انتخاب شده'), findsOneWidget);
+  });
+
+  // r10 — انتخاب همه از نوار
+  testWidgets('r10: select-all ticks every entry in current folder',
+      (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/a.m', 'x = 1');
+    await fs.write('proj/b.m', 'y = 2');
+    await fs.write('proj/c.m', 'z = 3');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('a.m'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('انتخاب همه'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 مورد انتخاب شده'), findsOneWidget);
+  });
+
+  // r10 — ساخت پوشه در حین حالت paste: کلیپ‌بورد می‌ماند، پوشه ساخته
+  // می‌شود، کاربر واردش می‌شود و paste در همان پوشهٔ نو می‌نشیند.
+  testWidgets('r10: new folder during paste mode keeps clipboard',
+      (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/a.m', 'x = 1');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('a.m'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('کپی'));
+    await tester.pumpAndSettle();
+
+    // در حالت pick، دکمهٔ پوشهٔ جدید در نوار هست؛ toolbar هم دکمهٔ
+    // هم‌نام دارد — دکمهٔ نوار باید درست تپ شود. find.descendant در
+    // قاب SafeArea پایین (نوار) انتخاب می‌کنیم تا ابهام برود.
+    final barBtn = find.descendant(
+      of: find.byWidgetPredicate((w) => w is SafeArea),
+      matching: find.text('پوشه جدید'),
+    );
+    await tester.tap(barBtn.last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'dest');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('باشه'));
+    await tester.pumpAndSettle();
+
+    // پوشهٔ نو زیر proj ساخته شد (در proj هستیم) و کلیپ‌بورد فعال ماند
+    expect(fs.dirs.contains('proj/dest'), isTrue);
+    expect(find.text('1 مورد انتخاب شده'), findsOneWidget);
+
+    // ورود به پوشهٔ نو (لمس پوشه در pick = ورود) و paste همان‌جا
+    await tester.tap(find.text('dest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('چسباندن اینجا'));
+    await tester.pumpAndSettle();
+    expect(fs.files['proj/dest/a.m'], 'x = 1');
+  });
+
+  // r10 — پیش‌نمایش متنی با شماره‌گذاری خط
+  testWidgets('r10: text preview shows numbered lines', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/notes.txt', 'alpha\nbeta');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('notes.txt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('پیش‌نمایش'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // نام فایل در نوار برنامه + خط‌های شماره‌دار
+    expect(find.text('notes.txt'), findsWidgets);
+    expect(find.text('alpha'), findsOneWidget);
+    expect(find.text('beta'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  // r10 — پیش‌نمایش CSV به جدول با سربرگ
+  testWidgets('r10: csv preview renders table with header row',
+      (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/data.csv', 'x,y\n1,2\n3,4');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('data.csv'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('پیش‌نمایش'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(DataTable), findsOneWidget);
+    expect(find.text('2 ردیف × 2 ستون'), findsOneWidget);
+    // سلول‌های جدول (سربرگ + دو ردیف)
+    expect(find.text('1'), findsWidgets);
+    expect(find.text('4'), findsOneWidget);
+  });
+
+  // r10 — پیش‌نمایش تصویر از بایت خام fsReadBytes
+  testWidgets('r10: image preview decodes bytes', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    // PNG ۱×۱ شفاف (بایت‌های واقعی — Image.memory باید دیکد کند)
+    final png = Uint8List.fromList([
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49,
+      0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15,
+      0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63,
+      0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45,
+      0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]);
+    fs.writeBinary('proj/pic.png', png);
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('pic.png'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('پیش‌نمایش'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(Image), findsOneWidget);
   });
 
   testWidgets('delete asks for confirmation and removes selected entries',

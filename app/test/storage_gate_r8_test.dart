@@ -195,6 +195,10 @@ class _FakeBase implements FsClient {
       api.FsReadResult(text: null, error: null);
 
   @override
+  Future<api.FsReadBytesResult> readBytes(String path) async =>
+      api.FsReadBytesResult(bytes: null, error: null);
+
+  @override
   Future<api.FsOpResult> append(String path, String text) async => _ok;
 
   @override

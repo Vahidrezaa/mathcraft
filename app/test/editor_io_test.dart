@@ -51,6 +51,14 @@ class FakeFsClient implements FsClient {
   }
 
   @override
+  Future<api.FsReadBytesResult> readBytes(String path) async {
+    final t = files[path] ?? '';
+    return api.FsReadBytesResult(
+        bytes: t.isEmpty ? null : Uint8List.fromList(t.codeUnits),
+        error: files.containsKey(path) ? null : "MC:E7002_FS_NOT_FOUND: file '$path' not found");
+  }
+
+  @override
   Future<api.FsOpResult> append(String path, String text) async {
     files[path] = (files[path] ?? '') + text;
     return _ok();

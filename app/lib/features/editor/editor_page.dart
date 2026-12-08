@@ -380,27 +380,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   ),
                   const SizedBox(width: 10),
                   CdsPressable(
-                    onTap: _save,
-                    child: Tooltip(
-                      message: l10n.editorSave,
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest,
-                          borderRadius:
-                              BorderRadius.circular(CdsDimens.radiusSmall),
-                          border: Border.all(color: scheme.outline),
-                        ),
-                        child: CraftIcon(
-                          CraftIcons.actionSave,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  CdsPressable(
                     onTap: _running ? _stop : _run,
                     child: Tooltip(
                       message: _running ? l10n.stopTooltip : l10n.runTooltip,

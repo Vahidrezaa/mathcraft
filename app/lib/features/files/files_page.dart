@@ -10,6 +10,7 @@ import '../../core/fs/manage_storage_permission.dart';
 import '../../core/icons/craft_icons.dart';
 import '../../l10n/app_localizations.dart';
 import '../shell/app_shell.dart';
+import 'file_preview_page.dart';
 import 'fs_errors.dart';
 
 /// فایل‌منیجر داخلی (task61 — سند ۰۲ §۶):
@@ -484,9 +485,12 @@ class _FilesPageState extends ConsumerState<FilesPage> {
             onDelete: _deleteSelected,
             onClear: _exitSelection,
             onPaste: _pasteHere,
+            onNewFolder: _pickMode != null ? () => _create(true) : null,
             singleEntry: _selected.length == 1 ? _singleSelected() : null,
             onRename: _renameSelected,
             onProperties: _propertiesSelected,
+            onPreview: _previewSelected,
+            onSelectAll: _selectAll,
           ),
       ],
     );
@@ -528,6 +532,26 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     if (e != null) await _properties(e);
   }
 
+  /// r10 — پیش‌نمایش فقط‌خواندنی (متن/CSV/تصویر/هگز) بدون ورود به ادیتور.
+  Future<void> _previewSelected() async {
+    final e = _singleSelected();
+    if (e == null) return;
+    setState(_exitSelection);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FilePreviewPage(entry: e),
+      ),
+    );
+  }
+
+  /// r10 — انتخاب همهٔ مدخل‌های پوشهٔ جاری (فقط در حالت انتخاب؛
+  /// capped به همان ۵۰۰ مدخلِ نمایش‌داده‌شده — _entries).
+  void _selectAll() {
+    if (_entries.isEmpty) return;
+    HapticFeedback.selectionClick();
+    setState(() => _selected.addAll(_entries.map((e) => e.path)));
+  }
+
   List<String> _segments() => _dir.isEmpty ? const [] : _dir.split('/');
 
   /// پرش breadcrumb به سطح i (۰ = نخستین پوشه زیر ریشه).
@@ -554,9 +578,12 @@ class _SelectionBar extends StatelessWidget {
     required this.onDelete,
     required this.onClear,
     required this.onPaste,
+    this.onNewFolder,
     this.singleEntry,
     this.onRename,
     this.onProperties,
+    this.onPreview,
+    this.onSelectAll,
   });
 
   final int count;
@@ -566,9 +593,19 @@ class _SelectionBar extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onClear;
   final VoidCallback onPaste;
+
+  /// r10 — ساخت پوشهٔ جدید در حین حالت paste (کلیپ‌بورد باز می‌ماند؛
+  /// کاربر پوشه می‌سازد، واردش می‌شود، بعد paste).
+  final VoidCallback? onNewFolder;
   final FsEntry? singleEntry;
   final VoidCallback? onRename;
   final VoidCallback? onProperties;
+
+  /// r10 — پیش‌نمایش فقط‌خواندنی تک‌موردی (متن/CSV/تصویر/هگز).
+  final VoidCallback? onPreview;
+
+  /// r10 — انتخاب همهٔ مدخل‌های پوشهٔ جاری.
+  final VoidCallback? onSelectAll;
 
   @override
   Widget build(BuildContext context) {
@@ -599,6 +636,7 @@ class _SelectionBar extends StatelessWidget {
                       ),
                 ),
               ),
+            // r10 — ردیف سرنوار: شمارنده + «انتخاب همه» (فقط حالت انتخاب).
             Row(
               children: [
                 Expanded(
@@ -612,6 +650,22 @@ class _SelectionBar extends StatelessWidget {
                             ?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ),
+                if (pickMode == null && onSelectAll != null)
+                  _BarAction(
+                    icon: CraftIcons.actionRefresh,
+                    label: l10n.filesSelectAll,
+                    onTap: onSelectAll!,
+                  ),
+              ],
+            ),
+            // r10 — ردیف اکشن‌ها با Wrap: در عرض کم موبایل می‌شکند و
+            // سرریز نمی‌کند (تک‌ردیفی قبلی با ۵+ دکمه بازشدن می‌داد).
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
                 if (pickMode == null) ...[
                   if (singleEntry != null) ...[
                     _BarAction(
@@ -619,33 +673,34 @@ class _SelectionBar extends StatelessWidget {
                       label: l10n.filesRename,
                       onTap: onRename ?? () {},
                     ),
-                    const SizedBox(width: 8),
                     _BarAction(
                       icon: CraftIcons.actionInfo,
                       label: l10n.filesProperties,
                       onTap: onProperties ?? () {},
                     ),
-                    const SizedBox(width: 8),
+                    if (onPreview != null)
+                      _BarAction(
+                        icon: CraftIcons.actionHistory,
+                        label: l10n.filesPreview,
+                        onTap: onPreview!,
+                      ),
                   ],
                   _BarAction(
                     icon: CraftIcons.actionCopy,
                     label: l10n.filesCopy,
                     onTap: onCopy,
                   ),
-                  const SizedBox(width: 8),
                   _BarAction(
                     icon: CraftIcons.actionMove,
                     label: l10n.filesMove,
                     onTap: onMove,
                   ),
-                  const SizedBox(width: 8),
                   _BarAction(
                     icon: CraftIcons.actionDelete,
                     label: l10n.filesDeleteTitle,
                     color: scheme.error,
                     onTap: onDelete,
                   ),
-                  const SizedBox(width: 8),
                   _BarAction(
                     icon: CraftIcons.actionClear,
                     label: l10n.filesCancel,
@@ -653,6 +708,14 @@ class _SelectionBar extends StatelessWidget {
                   ),
                 ],
                 if (pickMode != null) ...[
+                  // r10 — ساخت پوشه در حین paste: کلیپ‌بورد نگه داشته
+                  // می‌شود؛ پوشه ساخته می‌شود، کاربر واردش می‌شود، paste.
+                  if (onNewFolder != null)
+                    _BarAction(
+                      icon: CraftIcons.actionNewFolder,
+                      label: l10n.filesNewFolder,
+                      onTap: onNewFolder!,
+                    ),
                   FilledButton.icon(
                     onPressed: onPaste,
                     icon: CraftIcon(
@@ -662,7 +725,6 @@ class _SelectionBar extends StatelessWidget {
                     ),
                     label: Text(l10n.filesPaste),
                   ),
-                  const SizedBox(width: 8),
                   _BarAction(
                     icon: CraftIcons.actionClear,
                     label: l10n.filesPasteCancel,

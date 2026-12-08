@@ -121,6 +121,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FsOpResult dco_decode_fs_op_result(dynamic raw);
 
   @protected
+  FsReadBytesResult dco_decode_fs_read_bytes_result(dynamic raw);
+
+  @protected
   FsReadResult dco_decode_fs_read_result(dynamic raw);
 
   @protected
@@ -251,6 +254,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
   PlotColor dco_decode_plot_color(dynamic raw);
@@ -413,6 +419,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FsOpResult sse_decode_fs_op_result(SseDeserializer deserializer);
 
   @protected
+  FsReadBytesResult sse_decode_fs_read_bytes_result(
+      SseDeserializer deserializer);
+
+  @protected
   FsReadResult sse_decode_fs_read_result(SseDeserializer deserializer);
 
   @protected
@@ -550,6 +560,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
   PlotColor sse_decode_plot_color(SseDeserializer deserializer);
@@ -718,6 +731,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_fs_op_result(FsOpResult self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fs_read_bytes_result(
+      FsReadBytesResult self, SseSerializer serializer);
+
+  @protected
   void sse_encode_fs_read_result(FsReadResult self, SseSerializer serializer);
 
   @protected
@@ -871,6 +888,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_prim_u_8_strict(
+      Uint8List? self, SseSerializer serializer);
 
   @protected
   void sse_encode_plot_color(PlotColor self, SseSerializer serializer);

@@ -14,6 +14,7 @@ export '../../src/rust/api.dart'
         FsOpResult,
         FsOpResult_Ok,
         FsOpResult_Err,
+        FsReadBytesResult,
         FsReadResult;
 
 /// قرارداد سرویس فایل task61 — UI هرگز مستقیم کد generated را صدا نمی‌زند
@@ -24,6 +25,15 @@ abstract class FsClient {
   Future<api.FsOpResult> createFile(String path);
   Future<api.FsOpResult> write(String path, String text);
   Future<api.FsReadResult> read(String path);
+
+  /// r10 — خواندن بایت خام برای پیش‌نمایش دودویی (تصویر و …).
+  /// پیش‌فرض Err تا Fakeهای تست بدون تغییر کامپایل بمانند؛
+  /// RustFsClient واقعی override می‌کند (الگوی initExternal).
+  Future<api.FsReadBytesResult> readBytes(String path) async =>
+      api.FsReadBytesResult(
+          bytes: null,
+          error: 'MC:E7007_FS_IO: binary read not supported by this client');
+
   Future<api.FsOpResult> append(String path, String text);
   Future<api.FsOpResult> delete(String path);
   Future<api.FsOpResult> move(String from, String to);
@@ -187,6 +197,15 @@ class RustFsClient implements FsClient {
       return api.FsReadResult(text: null, error: _initError);
     }
     return api.fsRead(path: _uiPathToFfs(path));
+  }
+
+  @override
+  Future<api.FsReadBytesResult> readBytes(String path) async {
+    await ensureInitialized();
+    if (!_initialized) {
+      return api.FsReadBytesResult(bytes: null, error: _initError);
+    }
+    return api.fsReadBytes(path: _uiPathToFfs(path));
   }
 
   @override

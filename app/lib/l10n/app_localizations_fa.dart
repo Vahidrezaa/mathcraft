@@ -329,6 +329,31 @@ class AppLocalizationsFa extends AppLocalizations {
   String get filesPasteCancel => 'انصراف انتخاب';
 
   @override
+  String get filesSelectAll => 'انتخاب همه';
+
+  @override
+  String get filesPreview => 'پیش‌نمایش';
+
+  @override
+  String get filesPreviewTitle => 'پیش‌نمایش فایل';
+
+  @override
+  String get filesPreviewEmpty => 'فایل خالی است';
+
+  @override
+  String filesPreviewTruncated(Object count) {
+    return '$count خط دیگر — فقط ۲۰۰۰ خط اول نمایش داده می‌شود';
+  }
+
+  @override
+  String filesPreviewCsvStats(Object cols, Object rows) {
+    return '$rows ردیف × $cols ستون';
+  }
+
+  @override
+  String get filesPreviewBinary => 'پیش‌نمایش این نوع پشتیبانی نمی‌شود — سرآین دودویی:';
+
+  @override
   String filesSelectCount(Object count) {
     return '$count مورد انتخاب شده';
   }

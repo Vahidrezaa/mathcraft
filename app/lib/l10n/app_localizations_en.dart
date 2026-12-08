@@ -329,6 +329,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesPasteCancel => 'Cancel selection';
 
   @override
+  String get filesSelectAll => 'Select all';
+
+  @override
+  String get filesPreview => 'Preview';
+
+  @override
+  String get filesPreviewTitle => 'File preview';
+
+  @override
+  String get filesPreviewEmpty => 'File is empty';
+
+  @override
+  String filesPreviewTruncated(Object count) {
+    return '$count more lines — showing first 2000 only';
+  }
+
+  @override
+  String filesPreviewCsvStats(Object cols, Object rows) {
+    return '$rows rows × $cols columns';
+  }
+
+  @override
+  String get filesPreviewBinary => 'No preview for this type — binary head:';
+
+  @override
   String filesSelectCount(Object count) {
     return '$count selected';
   }
