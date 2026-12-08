@@ -8,7 +8,7 @@
 //! باشند (قاعده coherence). این فاساد فقط عملیات‌ها را با تبدیل DTO
 //! می‌پوشاند.
 
-use crate::api::{FsEntry, FsListResult, FsListing, FsOpResult, FsReadResult};
+use crate::api::{FsEntry, FsListResult, FsListing, FsOpResult, FsReadBytesResult, FsReadResult};
 use mc_fs::FsEntry as CoreFsEntry;
 
 /// تبدیل DTO mc-fs → DTO قرارداد api.
@@ -93,6 +93,20 @@ pub fn read_file(path: String) -> FsReadResult {
         },
         Err(message) => FsReadResult {
             text: None,
+            error: Some(message),
+        },
+    }
+}
+
+/// خواندن بایت خام — پیش‌نمایش دودویی UI (تصویر و …).
+pub fn read_file_bytes(path: String) -> FsReadBytesResult {
+    match mc_fs::read_file_bytes(path) {
+        Ok(bytes) => FsReadBytesResult {
+            bytes: Some(bytes),
+            error: None,
+        },
+        Err(message) => FsReadBytesResult {
+            bytes: None,
             error: Some(message),
         },
     }

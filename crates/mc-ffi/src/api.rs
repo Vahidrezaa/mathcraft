@@ -1703,6 +1703,14 @@ pub struct FsReadResult {
     pub error: Option<String>,
 }
 
+/// نتیجهٔ fs_read_bytes — بایت خام (پیش‌نمایش تصویر/دودویی در UI) +
+/// خطای اختیاری. Vec<u8> روی پل FRB به Uint8List می‌نشیند.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FsReadBytesResult {
+    pub bytes: Option<Vec<u8>>,
+    pub error: Option<String>,
+}
+
 /// نتیجه fs_list — داده + خطای اختیاری (الگوی RegisterResult).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FsListResult {
@@ -1728,6 +1736,11 @@ pub fn fs_write(path: String, text: String) -> FsOpResult {
 
 pub fn fs_read(path: String) -> FsReadResult {
     crate::fs_facade::read_file(path)
+}
+
+/// خواندن بایت خام برای پیش‌نمایش دودویی (تصویر و …).
+pub fn fs_read_bytes(path: String) -> FsReadBytesResult {
+    crate::fs_facade::read_file_bytes(path)
 }
 
 pub fn fs_append(path: String, text: String) -> FsOpResult {

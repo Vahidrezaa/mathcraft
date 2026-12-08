@@ -225,9 +225,24 @@ fn p2_ode45_vanderpol_mu1000() {
         "ymax spread broken"
     );
 
-    let y1_3000 = run(src!("p2_13_vanderpol_mu1000.m"), "y1_end");
-    let y2_3000 = run(src!("p2_13_vanderpol_mu1000.m"), "y2_end");
-    let ymax = run(src!("p2_13_vanderpol_mu1000.m"), "ymax");
+    // r10 — یک اجرای واحد به‌جای سه اجرای جدا: این تست قبلاً کل بازهٔ
+    // [0,3000] را سه بار می‌رخاند (هر run یک eval_program کامل است —
+    // حلگر خودش در release فقط ~۰.۶s است ولی هر run×۳ با کل زنجیرهٔ
+    // مفسر + ۱.۷M گامِ سری‌سازی خروجی، ۹۷s می‌شد). اکنون env را یک بار
+    // می‌سازیم و هر سه متغیر را از همان env می‌خوانیم — همان دقت،
+    // یک‌سومِ زمان. رفتار run() از بقیهٔ تست‌ها پوشش داده می‌شود.
+    let vdp_src = src!("p2_13_vanderpol_mu1000.m");
+    let vdp_prog = parse(vdp_src).expect("parse");
+    let mut vdp_env = Environment::new();
+    let vdp_out = eval_program(&vdp_prog, &mut vdp_env);
+    assert!(vdp_out.error.is_none(), "engine error: {:?}", vdp_out.error);
+    let vdp_scalar = |name: &str| match vdp_env.get(name) {
+        Some(mc_core::Value::Double(m)) if m.is_scalar() => m.get(0, 0),
+        other => panic!("'{name}' is not a scalar: {other:?}"),
+    };
+    let y1_3000 = vdp_scalar("y1_end");
+    let y2_3000 = vdp_scalar("y2_end");
+    let ymax = vdp_scalar("ymax");
 
     // تطبیق نقطه‌ای موتور با مرجع (تلورانس JSON ≈ ۱۴-۸۵× دلتای مشاهده‌شده):
     let (ref_y1, ref_y2, ref_ymax) = VDP_REF;

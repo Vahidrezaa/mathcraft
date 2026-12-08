@@ -581,6 +581,35 @@ pub fn append_file(path: String, text: String) -> Result<(), String> {
         .map_err(|e| format!("{ERR_IO}: cannot append '{}': {e}", to_display_path(&f)))
 }
 
+/// خواندن کامل فایل به‌صورت بایت خام — برای پیش‌نمایش دودویی (تصویر و
+/// …) در UI. همان سقفِ ۲ مگابایتِ read_file؛ محتوای UTF-8 اعتبارسنجی
+/// نمی‌شود چون مصرف‌کننده دودویی است (روی غیرمتنی بایت خام می‌دهد).
+pub fn read_file_bytes(path: String) -> Result<Vec<u8>, String> {
+    let f = logical_to_system(&path)?;
+    if !f.exists() {
+        return Err(format!(
+            "{ERR_NOT_FOUND}: file '{}' not found",
+            to_display_path(&f)
+        ));
+    }
+    if f.is_dir() {
+        return Err(format!(
+            "{ERR_NOT_DIR}: '{}' is a directory",
+            to_display_path(&f)
+        ));
+    }
+    let size = fs::metadata(&f).map(|m| m.len()).unwrap_or(0);
+    if size > MAX_READ_BYTES {
+        return Err(format!(
+            "{ERR_TOO_LARGE}: '{}' is {} bytes (limit {})",
+            to_display_path(&f),
+            size,
+            MAX_READ_BYTES
+        ));
+    }
+    fs::read(&f).map_err(|e| format!("{ERR_IO}: cannot read '{}': {e}", to_display_path(&f)))
+}
+
 /// خواندن کامل فایل متنی — سقف ۲ مگابایت (MAX_READ_BYTES).
 pub fn read_file(path: String) -> Result<String, String> {
     let f = logical_to_system(&path)?;
