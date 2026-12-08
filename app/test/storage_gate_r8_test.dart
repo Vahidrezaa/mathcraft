@@ -8,7 +8,6 @@ import 'package:mathcraft/app.dart';
 import 'package:mathcraft/core/fs/fs_service.dart';
 import 'package:mathcraft/core/fs/manage_storage_permission.dart';
 import 'package:mathcraft/features/shell/app_shell.dart';
-import 'package:mathcraft/features/files/files_page.dart';
 import 'package:mathcraft/src/rust/api.dart' as api;
 
 /// r8 — تست‌های جریان مجوز «مثل فایل‌منیجرها»:
@@ -96,7 +95,7 @@ void main() {
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final fs = _BootFakeFs().._populateOk = true;
+    final fs = _BootFakeFs();
     await tester.pumpWidget(appWith(fs, _FakePerm(onIsGranted: () async => true)));
     await tester.pumpAndSettle();
 
@@ -140,7 +139,6 @@ class _FakePerm implements ManageStoragePermission {
 /// می‌کند (شبیه «مجوز تازه‌داده‌شده در صفحهٔ سیستم»).
 class _BootFakeFs extends _FakeBase {
   bool _externalReady = false;
-  bool _populateOk = false;
 
   @override
   Future<bool> externalReady() async => _externalReady;
