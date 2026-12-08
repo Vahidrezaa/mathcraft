@@ -99,6 +99,28 @@ class RustFsClient implements FsClient {
   bool _initialized = false;
   String? _initError;
 
+  /// r8.3 — مسیرهای «مطلقِ-منطقی» UI را به نسبیِ mc-fs تبدیل می‌کند.
+  ///
+  /// mc-fs فرزندان ریشهٔ کاربر را با to_display_path به‌صورت «/foo»
+  /// (پیشوند /) برمی‌گرداند. UI همین رشته را در عملیات بعدی می‌فرستد
+  /// (ورود به پوشه، mkdir/create داخل آن) و resolve_in_roots چون با /
+  /// شروع می‌شود آن را مسیر فیزیکی مطلق می‌گیرد → E7001 «بیرون از
+  /// ریشه‌های مجاز» — دقیقاً رفتاری که روی دستگاه دیدیم: خودِ MathCraft
+  /// لیست می‌شود ولی هر زیرپوشه/پوشهٔ جدید داخلش رد می‌شد.
+  ///
+  /// این تبدیل فقط در مرز UI (RustFsClient) انجام می‌شود؛ موتور
+  /// (readtext/writetext) مستقیم از Rust می‌گذرد و سمانتیک مطلقش —
+  /// E7001 برای مسیرهای فیزیکی واقعی مثل /etc/passwd — دست‌نخورده
+  /// می‌ماند (تست‌های mc-fs این را می‌پوشانند). «ext/…» هم دست‌نخورده
+  /// است چون با «ext» شروع می‌شود نه «/».
+  String _uiPathToFfs(String path) {
+    final t = path.trim();
+    if (t.length >= 2 && t.startsWith('/') && !t.startsWith('//')) {
+      return t.substring(1); // «/foo/new» → «foo/new» (نسبی به root)
+    }
+    return path;
+  }
+
   Future<void> ensureInitialized() async {
     if (_initialized) return;
     try {
@@ -134,28 +156,28 @@ class RustFsClient implements FsClient {
     if (!_initialized) {
       return api.FsListResult(listing: _emptyListing, error: _initError);
     }
-    return api.fsList(path: path);
+    return api.fsList(path: _uiPathToFfs(path));
   }
 
   @override
   Future<api.FsOpResult> mkdir(String path) async {
     await ensureInitialized();
     if (!_initialized) return api.FsOpResult_Err(message: _initError!);
-    return api.fsMkdir(path: path);
+    return api.fsMkdir(path: _uiPathToFfs(path));
   }
 
   @override
   Future<api.FsOpResult> createFile(String path) async {
     await ensureInitialized();
     if (!_initialized) return api.FsOpResult_Err(message: _initError!);
-    return api.fsCreateFile(path: path);
+    return api.fsCreateFile(path: _uiPathToFfs(path));
   }
 
   @override
   Future<api.FsOpResult> write(String path, String text) async {
     await ensureInitialized();
     if (!_initialized) return api.FsOpResult_Err(message: _initError!);
-    return api.fsWrite(path: path, text: text);
+    return api.fsWrite(path: _uiPathToFfs(path), text: text);
   }
 
   @override
@@ -164,35 +186,35 @@ class RustFsClient implements FsClient {
     if (!_initialized) {
       return api.FsReadResult(text: null, error: _initError);
     }
-    return api.fsRead(path: path);
+    return api.fsRead(path: _uiPathToFfs(path));
   }
 
   @override
   Future<api.FsOpResult> append(String path, String text) async {
     await ensureInitialized();
     if (!_initialized) return api.FsOpResult_Err(message: _initError!);
-    return api.fsAppend(path: path, text: text);
+    return api.fsAppend(path: _uiPathToFfs(path), text: text);
   }
 
   @override
   Future<api.FsOpResult> delete(String path) async {
     await ensureInitialized();
     if (!_initialized) return api.FsOpResult_Err(message: _initError!);
-    return api.fsDelete(path: path);
+    return api.fsDelete(path: _uiPathToFfs(path));
   }
 
   @override
   Future<api.FsOpResult> move(String from, String to) async {
     await ensureInitialized();
     if (!_initialized) return api.FsOpResult_Err(message: _initError!);
-    return api.fsMove(from: from, to: to);
+    return api.fsMove(from: _uiPathToFfs(from), to: _uiPathToFfs(to));
   }
 
   @override
   Future<api.FsOpResult> copy(String from, String to) async {
     await ensureInitialized();
     if (!_initialized) return api.FsOpResult_Err(message: _initError!);
-    return api.fsCopy(from: from, to: to);
+    return api.fsCopy(from: _uiPathToFfs(from), to: _uiPathToFfs(to));
   }
 
   @override

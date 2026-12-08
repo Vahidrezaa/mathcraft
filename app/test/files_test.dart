@@ -178,9 +178,180 @@ Future<void> _pumpApp(WidgetTester tester, FsClient fs) async {
   await tester.pumpAndSettle();
 }
 
+/// r8.3 — Fake با قرارداد display-path mc-fs واقعی: فرزندان ریشهٔ کاربر
+/// با پیشوند «/» برمی‌گردند («/foo») و عملیات‌های بعدی همان رشته را
+/// می‌گیرند. این همان چیزی است که روی دستگاه باگ r8.3 را نشان داد.
+class DisplayPathFakeFs implements FsClient {
+  final dirs = <String>{''};
+  final files = <String, String>{};
+
+  /// key منطقی (بدون /) → display مثل mc-fs: نسبی داخل root → «/…»
+  String _displayOf(String logical) =>
+      logical.isEmpty ? '/' : '/$logical';
+
+  /// ورودی UI (شاید با /) → کلید منطقی نسبی
+  String _key(String uiPath) {
+    final t = uiPath.trim();
+    if (t.startsWith('/') && t.length > 1) return t.substring(1);
+    return t;
+  }
+
+  api.FsEntry _entry(String logical, String name) => api.FsEntry(
+        name: name,
+        path: _displayOf(logical),
+        isDir: dirs.contains(logical),
+        size: BigInt.from((files[logical] ?? '').length),
+        ext: name.contains('.') ? name.split('.').last : '',
+        modified: BigInt.zero,
+      );
+
+  @override
+  Future<api.FsListResult> list(String path) async {
+    final key = _key(path);
+    if (!dirs.contains(key)) {
+      return api.FsListResult(
+        listing: const api.FsListing(entries: [], truncated: false),
+        error: "MC:E7002_FS_NOT_FOUND: directory '$path' not found",
+      );
+    }
+    final entries = <api.FsEntry>[];
+    final prefix = key.isEmpty ? '' : '$key/';
+    for (final d in dirs) {
+      if (d == key) continue;
+      if (d.startsWith(prefix) && !d.substring(prefix.length).contains('/')) {
+        entries.add(_entry(d, d.substring(prefix.length)));
+      }
+    }
+    for (final f in files.keys) {
+      if (f.startsWith(prefix) && !f.substring(prefix.length).contains('/')) {
+        entries.add(_entry(f, f.substring(prefix.length)));
+      }
+    }
+    entries.sort((a, b) => a.isDir == b.isDir
+        ? a.name.compareTo(b.name)
+        : (a.isDir ? -1 : 1));
+    return api.FsListResult(
+      listing: api.FsListing(entries: entries, truncated: false),
+      error: null,
+    );
+  }
+
+  @override
+  Future<api.FsOpResult> mkdir(String path) async {
+    dirs.add(_key(path));
+    return _ok();
+  }
+
+  @override
+  Future<api.FsOpResult> createFile(String path) async {
+    files[_key(path)] = '';
+    return _ok();
+  }
+
+  @override
+  Future<api.FsOpResult> write(String path, String text) async {
+    files[_key(path)] = text;
+    return _ok();
+  }
+
+  @override
+  Future<api.FsReadResult> read(String path) async {
+    final t = files[_key(path)];
+    return api.FsReadResult(
+      text: t,
+      error: t == null ? 'MC:E7002_FS_NOT_FOUND: no file' : null,
+    );
+  }
+
+  @override
+  Future<api.FsOpResult> append(String path, String text) async {
+    final k = _key(path);
+    files[k] = (files[k] ?? '') + text;
+    return _ok();
+  }
+
+  @override
+  Future<api.FsOpResult> delete(String path) async {
+    final k = _key(path);
+    dirs.removeWhere((d) => d == k || d.startsWith('$k/'));
+    files.removeWhere((key, _) => key == k || key.startsWith('$k/'));
+    return _ok();
+  }
+
+  @override
+  Future<api.FsOpResult> move(String from, String to) async {
+    final f = _key(from), t = _key(to);
+    dirs.remove(f);
+    files[t] = files.remove(f) ?? '';
+    return _ok();
+  }
+
+  @override
+  Future<api.FsOpResult> copy(String from, String to) async {
+    files[_key(to)] = files[_key(from)] ?? '';
+    return _ok();
+  }
+
+  @override
+  Future<api.FsOpResult> initRoot(String root) async => _ok();
+
+  @override
+  Future<api.FsOpResult> setAuxRoot(String which, String path) async => _ok();
+
+  @override
+  Future<api.FsOpResult> initExternal(String external) async =>
+      _err('E7008', 'not supported');
+
+  @override
+  Future<bool> externalReady() async => false;
+
+  @override
+  Future<api.FsOpResult> retryExternal() async => _err('E7008', 'x');
+
+  @override
+  Future<api.FsOpResult> ensureExternalEnabled() async => _err('E7008', 'x');
+
+  @override
+  Future<List<String>> roots() async => const <String>[];
+
+  api.FsOpResult _ok() => api.FsOpResult_Ok();
+
+  api.FsOpResult _err(String code, String why) =>
+      api.FsOpResult_Err(message: 'MC:$code: $why');
+}
+
 void main() {
   setUp(() {
     openFileNotifier.value = null;
+  });
+
+  // r8.3 — بازتولید باگ دستگاه: Fake قبلی path فرزندان را «foo» می‌داد
+  // ولی mc-fs واقعی display path را «/foo» (پیشوند /) برمی‌گرداند. UI
+  // همین رشته را برای ورود به پوشه/mkdir می‌فرستد و RustFsClient باید
+  // آن را به نسبی تبدیل کند — این تست با DisplayPathFakeFs همان قرارداد
+  // واقعی را می‌سازد تا باگ دیگر برگردد.
+  testWidgets('r8.3: display-path folders (leading /) navigate and mkdir',
+      (tester) async {
+    final fs = DisplayPathFakeFs()..mkdir('foo');
+    await _pumpApp(tester, fs);
+
+    expect(find.text('foo'), findsOneWidget);
+
+    // ورود به پوشه — UI مسیر «/foo» را list می‌فرستد
+    await tester.tap(find.text('foo'));
+    await tester.pumpAndSettle();
+    // پوشهٔ خالی — breadcrumb هنوز «foo» را نشان می‌دهد
+    expect(find.text('foo'), findsOneWidget);
+
+    // ساخت پوشهٔ جدید داخلش — UI مسیر «/foo/new» را mkdir می‌فرستد
+    await tester.tap(find.byTooltip('پوشه جدید'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byType(TextField).last, 'bar');
+    await tester.tap(find.text('باشه'));
+    await tester.pumpAndSettle();
+    expect(find.text('bar'), findsOneWidget,
+        reason: 'mkdir with display path /foo/bar must succeed');
   });
 
   testWidgets('files tab lists entries and navigates folders', (tester) async {
