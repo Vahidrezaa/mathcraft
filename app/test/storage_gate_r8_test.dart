@@ -18,8 +18,9 @@ import 'package:mathcraft/src/rust/api.dart' as api;
 /// ۴) hint نام پوشه/فایل جدا (my-projects / notes.m).
 
 void main() {
-  // الگوی r6 files_test: هر تست خودش override را می‌گذارد و با
-  // addTearDown برمی‌گرداند (پس‌تستِ invariantهای فریم‌ورک سبز).
+  // الگوی r6 files_test: هر تست خودش override را می‌گذارد و «قبل از
+  // پایان بدنه» به null برمی‌گرداند — در 3.24.5، teardownهای test_api
+  // بعد از _verifyInvariants اجرا می‌شوند، پس reset باید داخل بدنه باشد.
 
   Widget appWith(FsClient fs, ManageStoragePermission perm) => ProviderScope(
         overrides: [
@@ -32,7 +33,6 @@ void main() {
   testWidgets('startup permission popup appears once when external inactive',
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final fs = _BootFakeFs();
     final perm = _FakePerm(onIsGranted: () async => false);
     await tester.pumpWidget(appWith(fs, perm));
@@ -45,12 +45,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AppShell), findsOneWidget);
     expect(perm.requests, 0, reason: 'dismiss → no request fired');
+
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('startup accept grants and activates without restart',
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final fs = _BootFakeFs();
     var granted = false;
     final perm = _FakePerm(
@@ -68,12 +69,13 @@ void main() {
         reason: 'ensureExternalEnabled after grant');
     expect(fs.externalReady(), completion(isTrue),
         reason: 'root moved w/o restart');
+
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('files tab error pane offers enable-storage button (r8)',
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final fs = _BrokenBootFakeFs();
     final perm = _FakePerm(onIsGranted: () async => false);
     await tester.pumpWidget(appWith(fs, perm));
@@ -89,12 +91,13 @@ void main() {
     expect(find.textContaining('خارج از ریشه‌های مجاز'), findsOneWidget);
     expect(find.text('فعال‌سازی حافظهٔ اشتراکی'), findsOneWidget);
     expect(find.text('تلاش دوباره'), findsOneWidget);
+
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('new-folder dialog hint is folder-like; new-file keeps .m hint',
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final fs = _BootFakeFs();
     await tester.pumpWidget(appWith(fs, _FakePerm(onIsGranted: () async => true)));
     await tester.pumpAndSettle();
@@ -115,6 +118,8 @@ void main() {
     expect(find.text('مثلاً notes.m'), findsOneWidget);
     await tester.tap(find.text('انصراف'));
     await tester.pumpAndSettle();
+
+    debugDefaultTargetPlatformOverride = null;
   });
 }
 
