@@ -7,6 +7,11 @@ import '../src/rust/api.dart' as api;
 /// (مدل pull سند ۰۲ §7؛ push در EvalResult.plots برای به‌روزرسانی فوری).
 final activeTabProvider = StateProvider<int>((ref) => 0);
 
+/// اندیس ثابت تب ادیتور در پوسته (کنسول=۰، ادیتور=۱، فایل‌ها=۲، ...) —
+/// r11: فایل‌منیجر/پیش‌نمایش با تنظیم activeTabProvider به این مقدار
+/// به ادیتور پرش می‌کنند؛ shell گوش می‌دهد و IndexedStack را می‌چرخاند.
+const int kEditorTabIndex = 1;
+
 /// وضعیت شکل‌ها — pull از موتور؛ ترتیب = ترتیب ساخت.
 ///
 /// خطای pull را نگه می‌داریم تا UI حالت واقعی نشان دهد (اصل صداقت) —

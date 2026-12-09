@@ -58,6 +58,12 @@ class _EditorPageState extends ConsumerState<EditorPage> {
   /// (ذخیره = «ذخیره با نام»).
   String? _openPath;
 
+  /// r11 — بافر تغییرناشده؟ فلگ dirty با نقطهٔ کنار مسیر و رنگ دکمهٔ
+  /// سیو گفته می‌شود؛ پس از سیو موفق خاموش می‌شود. تغییرِ برنامه‌ایِ
+  /// متن (بازکردن فایل) dirty نمی‌سازد — با _programmaticChange گارد.
+  bool _dirty = false;
+  bool _programmaticChange = false;
+
   @override
   void initState() {
     super.initState();
@@ -65,14 +71,21 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     // IndexedStack هر دو تب را زنده نگه می‌دارد (سند ۰۶ §5.1) — گوش دادن
     // به openFileNotifier امن است حتی وقتی تب فایل‌ها فعال است.
     openFileNotifier.addListener(_loadOpened);
+    _code.addListener(_onCodeChanged);
   }
 
   @override
   void dispose() {
     openFileNotifier.removeListener(_loadOpened);
+    _code.removeListener(_onCodeChanged);
     _code.dispose();
     _outputScroll.dispose();
     super.dispose();
+  }
+
+  void _onCodeChanged() {
+    if (_programmaticChange || _dirty) return;
+    setState(() => _dirty = true);
   }
 
   /// بازکردن فایل از تب فایل‌ها — خواندن از mc-fs و گذاشتن در بافر.
@@ -85,13 +98,16 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       showFsError(context, r.error!);
       return;
     }
+    _programmaticChange = true;
     setState(() {
       _openPath = path;
+      _dirty = false;
       _code.text = r.text ?? '';
       _entries
         ..clear()
         ..add(TextEntry('>> $path'));
     });
+    _programmaticChange = false;
   }
 
   /// ذخیره — مسیر باز داریم؟ همان؛ نه؟ «ذخیره با نام».
@@ -112,6 +128,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     }
     await _registerWithEngine(_openPath!);
     if (!mounted) return;
+    setState(() => _dirty = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(AppLocalizations.of(context)!.editorSaved)),
     );
@@ -157,7 +174,12 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       showFsError(context, err);
       return;
     }
-    setState(() => _openPath = target);
+    _programmaticChange = true;
+    setState(() {
+      _openPath = target;
+      _dirty = false;
+    });
+    _programmaticChange = false;
     await _registerWithEngine(target);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -321,14 +343,21 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                               ),
                               Directionality(
                                 textDirection: TextDirection.ltr,
+                                // r11 — نقطهٔ ذخیره‌نشده کنار مسیر: فلش
+                                // بلافاصله پس از تایپ، خاموش پس از سیو.
                                 child: Text(
-                                  _openPath!,
+                                  _dirty ? '● $_openPath' : _openPath!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context)
                                       .textTheme
                                       .labelSmall
-                                      ?.copyWith(color: scheme.primary),
+                                      ?.copyWith(
+                                        color: scheme.primary,
+                                        fontWeight: _dirty
+                                            ? FontWeight.w600
+                                            : null,
+                                      ),
                                 ),
                               ),
                             ],
@@ -342,14 +371,22 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
+                          // r11 — dirty: قاب با رنگ primary تا فاصلهٔ
+                          // «تغییردار/ذخیره‌شده» از دور هم دیده شود.
                           color: scheme.surfaceContainerHighest,
                           borderRadius:
                               BorderRadius.circular(CdsDimens.radiusSmall),
-                          border: Border.all(color: scheme.outline),
+                          border: Border.all(
+                            color: _dirty
+                                ? scheme.primary
+                                : scheme.outline,
+                          ),
                         ),
                         child: CraftIcon(
                           CraftIcons.actionSave,
-                          color: scheme.onSurfaceVariant,
+                          color: _dirty
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
                         ),
                       ),
                     ),

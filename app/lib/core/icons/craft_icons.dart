@@ -50,6 +50,12 @@ class CraftIcons {
   static const actionRename = CraftIconData('ic_action_rename');
   static const actionMove = CraftIconData('ic_action_move');
   static const actionDelete = CraftIconData('ic_action_delete');
+
+  /// r11 — آیکون‌های نوع فایل در لیست/پیش‌نمایش فایل‌منیجر (سبک همان ست:
+  /// stroke=currentColor؛ رنگ فقط از توکن‌های تم).
+  static const fileCode = CraftIconData('ic_file_code');
+  static const fileTable = CraftIconData('ic_file_table');
+  static const fileImage = CraftIconData('ic_file_image');
 }
 
 /// ویجت آیکون CDS — SVG با `currentColor` (رنگ فقط از توکن‌ها می‌آید؛

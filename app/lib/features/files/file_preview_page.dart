@@ -7,6 +7,7 @@ import '../../core/cds/cds_tokens.dart';
 import '../../core/fs/fs_service.dart';
 import '../../core/icons/craft_icons.dart';
 import '../../l10n/app_localizations.dart';
+import '../../state/plots_state.dart';
 import 'fs_errors.dart';
 
 /// r10 — پیش‌نمایش فایل (فقط‌خواندنی، بدون ورود به ادیتور):
@@ -95,6 +96,14 @@ class _FilePreviewPageState extends ConsumerState<FilePreviewPage> {
       appBar: AppBar(
         title: Text(e.name),
         actions: [
+          // r11 — پرش به ادیتور برای متن‌های قابل ویرایش (شامل csv —
+          // ویرایش متنی جدول مجاز است)؛ تصویر/دودویی ویرایش ندارند.
+          if (_textExts.contains(e.ext.toLowerCase()))
+            IconButton(
+              tooltip: l10n.filesPreviewEdit,
+              onPressed: _openInEditor,
+              icon: const CraftIcon(CraftIcons.navEditor),
+            ),
           IconButton(
             tooltip: l10n.filesRetry,
             onPressed: () {
@@ -106,7 +115,7 @@ class _FilePreviewPageState extends ConsumerState<FilePreviewPage> {
               });
               _load();
             },
-            icon: const Icon(Icons.refresh),
+            icon: const CraftIcon(CraftIcons.actionRefresh),
           ),
         ],
       ),
@@ -116,6 +125,15 @@ class _FilePreviewPageState extends ConsumerState<FilePreviewPage> {
               ? _ErrorBody(error: _error!, onRetry: _load)
               : _body(context),
     );
+  }
+
+  /// r11 — «ویرایش در ادیتور»: بافر ادیتور را با همین مسیر پر می‌کند و
+  /// با پرش تب (activeTabProvider) پیش‌نمایش را می‌بندد — همان مسیر
+  /// رسمی openFileNotifier که فایل‌منیجر استفاده می‌کند؛ بدون مسیر موازی.
+  void _openInEditor() {
+    openFileNotifier.value = widget.entry.path;
+    ref.read(activeTabProvider.notifier).state = kEditorTabIndex;
+    Navigator.of(context).pop();
   }
 
   Widget _body(BuildContext context) {
@@ -137,10 +155,33 @@ class _FilePreviewPageState extends ConsumerState<FilePreviewPage> {
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(CdsDimens.gutterPortrait / 2),
-          child: Image.memory(b),
+          // r11 — پانوشت حجم فایل زیر تصویر (اعداد LTR — دادهٔ فنی).
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Image.memory(b)),
+              const SizedBox(height: 8),
+              Text(
+                _fmtSize(b.length),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// فرمت حجم — همان قاعدهٔ زیرنویس لیست فایل‌منیجر (r11).
+  static String _fmtSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   // — متن —
@@ -218,12 +259,21 @@ class _FilePreviewPageState extends ConsumerState<FilePreviewPage> {
     if (rows.isEmpty) return Center(child: Text(l10n.filesPreviewEmpty));
     final header = rows.first;
     final data = rows.length > 1 ? rows.sublist(1) : const <List<String>>[];
+    // r11 — سقف رندر جدول: DataTable همهٔ ردیف‌ها را یکجا می‌سازد؛ CSV
+    // ۲ مگابایتی می‌تواند ۵۰هزار ردیف داشته باشد → jank/OOM. ۵۰۰ ردیف
+    // اول + اعلان (داده کامل در ادیتور باز می‌شود).
+    const rowCap = 500;
+    final capped = data.length > rowCap;
+    final visible = capped ? data.sublist(0, rowCap) : data;
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(8),
           child: Text(
-            l10n.filesPreviewCsvStats(data.length, header.length),
+            // توجه: gen-l10n پارامترها را الفبایی می‌سازد (cols, rows) —
+            // ترتیب فراخوانی باید همان باشد (باگ نمایش r10: جدول غیرمتعارف
+            // ردیف/ستون جابجا نشان می‌داد؛ تست 2×2 متبسمانه سبز بود).
+            l10n.filesPreviewCsvStats(header.length, data.length),
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 12,
@@ -250,7 +300,7 @@ class _FilePreviewPageState extends ConsumerState<FilePreviewPage> {
                       ),
                   ],
                   rows: [
-                    for (final r in data)
+                    for (final r in visible)
                       DataRow(
                         cells: [
                           for (var c = 0; c < header.length; c++)
@@ -267,6 +317,17 @@ class _FilePreviewPageState extends ConsumerState<FilePreviewPage> {
             ),
           ),
         ),
+        if (capped)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              l10n.filesPreviewCsvTruncated(data.length - visible.length),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
+            ),
+          ),
       ],
     );
   }

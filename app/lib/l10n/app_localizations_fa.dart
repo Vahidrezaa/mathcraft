@@ -354,6 +354,14 @@ class AppLocalizationsFa extends AppLocalizations {
   String get filesPreviewBinary => 'پیش‌نمایش این نوع پشتیبانی نمی‌شود — سرآین دودویی:';
 
   @override
+  String get filesPreviewEdit => 'ویرایش در ادیتور';
+
+  @override
+  String filesPreviewCsvTruncated(Object count) {
+    return '$count ردیف دیگر — ۵۰۰ ردیف اول نمایش داده می‌شود (دادهٔ کامل در ادیتور)';
+  }
+
+  @override
   String filesSelectCount(Object count) {
     return '$count مورد انتخاب شده';
   }

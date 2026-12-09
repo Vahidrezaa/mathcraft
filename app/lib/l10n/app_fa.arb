@@ -169,6 +169,8 @@
   "filesPreviewTruncated": "{count} خط دیگر — فقط ۲۰۰۰ خط اول نمایش داده می‌شود",
   "filesPreviewCsvStats": "{rows} ردیف × {cols} ستون",
   "filesPreviewBinary": "پیش‌نمایش این نوع پشتیبانی نمی‌شود — سرآین دودویی:",
+  "filesPreviewEdit": "ویرایش در ادیتور",
+  "filesPreviewCsvTruncated": "{count} ردیف دیگر — ۵۰۰ ردیف اول نمایش داده می‌شود (دادهٔ کامل در ادیتور)",
   "filesSelectCount": "{count} مورد انتخاب شده",
   "filesMoveModeTitle": "جابه‌جایی — مقصد را انتخاب کنید",
   "filesCopyModeTitle": "کپی — مقصد را انتخاب کنید",

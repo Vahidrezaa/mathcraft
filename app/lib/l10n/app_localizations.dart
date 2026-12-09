@@ -737,6 +737,18 @@ abstract class AppLocalizations {
   /// **'No preview for this type — binary head:'**
   String get filesPreviewBinary;
 
+  /// No description provided for @filesPreviewEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit in editor'**
+  String get filesPreviewEdit;
+
+  /// No description provided for @filesPreviewCsvTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more rows — showing first 500 (full data opens in the editor)'**
+  String filesPreviewCsvTruncated(Object count);
+
   /// No description provided for @filesSelectCount.
   ///
   /// In en, this message translates to:

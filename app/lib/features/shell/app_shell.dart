@@ -34,6 +34,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// خودشان وضعیت را تازه می‌کنند (بدون پاپ‌آپ مکرر).
   bool _startupPermissionDone = false;
 
+  /// r11 — اشتراک گوش‌دادن به activeTabProvider (در dispose بسته می‌شود).
+  ProviderSubscription<int>? _tabSync;
+
   static const _tabIcons = [
     CraftIcons.navConsole,
     CraftIcons.navEditor,
@@ -65,6 +68,16 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.initState();
     _lifecycle = _StorageLifecycleObserver(onResume: _onAppResumed);
     WidgetsBinding.instance.addObserver(_lifecycle);
+    // r11 — فعال‌سازی تب از بیرون پوسته: فایل‌منیجر/پیش‌نمایش با تنظیم
+    // activeTabProvider (kEditorTabIndex) پرش به ادیتور را درخواست
+    // می‌کنند؛ IndexedStack فقط با setState محلی می‌چرخد — گوش دادن این
+    // دو منبع را هم‌روند می‌کند (صفحه‌های plots/vars هم از قبل به همان
+    // provider گوش می‌دهند تا pull خودشان را بزنند). اشتراک دستی در
+    // dispose بسته می‌شود (قرارداد listenManual).
+    _tabSync = ref.listenManual(activeTabProvider, (_, tab) {
+      if (!mounted || tab == _index) return;
+      setState(() => _index = tab);
+    });
     // r8 — درخواست مجوز در اولین فریم استارتاپ (مثل فایل‌منیجرها):
     // post-frame تا دیالوگ روی Scaffold آماده باز شود. فقط اندروید؛
     // فقط اگر ریشهٔ external هنوز فعال نیست.
@@ -74,6 +87,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(_lifecycle);
+    _tabSync?.close();
     super.dispose();
   }
 

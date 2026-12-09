@@ -354,6 +354,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesPreviewBinary => 'No preview for this type — binary head:';
 
   @override
+  String get filesPreviewEdit => 'Edit in editor';
+
+  @override
+  String filesPreviewCsvTruncated(Object count) {
+    return '$count more rows — showing first 500 (full data opens in the editor)';
+  }
+
+  @override
   String filesSelectCount(Object count) {
     return '$count selected';
   }

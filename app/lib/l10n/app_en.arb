@@ -199,6 +199,8 @@
   "filesPreviewTruncated": "{count} more lines — showing first 2000 only",
   "filesPreviewCsvStats": "{rows} rows × {cols} columns",
   "filesPreviewBinary": "No preview for this type — binary head:",
+  "filesPreviewEdit": "Edit in editor",
+  "filesPreviewCsvTruncated": "{count} more rows — showing first 500 (full data opens in the editor)",
   "filesSelectCount": "{count} selected",
   "filesMoveModeTitle": "Move — pick a destination",
   "filesCopyModeTitle": "Copy — pick a destination",

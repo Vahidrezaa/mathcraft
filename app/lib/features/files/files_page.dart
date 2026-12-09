@@ -10,6 +10,7 @@ import '../../core/fs/manage_storage_permission.dart';
 import '../../core/icons/craft_icons.dart';
 import '../../l10n/app_localizations.dart';
 import '../shell/app_shell.dart';
+import '../../state/plots_state.dart';
 import 'file_preview_page.dart';
 import 'fs_errors.dart';
 
@@ -161,6 +162,10 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     }
     HapticFeedback.lightImpact();
     openFileNotifier.value = e.path;
+    // r11 — پرش به تب ادیتور (کامنت قبلی «فقط محتوا» تجربهٔ ناقص بود:
+    // کاربر فایل را لمس می‌کند تا «بازش» ببیند، نه اعلان بماند).
+    // Shell به activeTabProvider گوش می‌دهد و IndexedStack را می‌چرخاند.
+    ref.read(activeTabProvider.notifier).state = kEditorTabIndex;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(AppLocalizations.of(context)!.filesOpened)),
     );
@@ -191,10 +196,20 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     final fs = ref.read(fsProvider);
     final dest = _dir; // مقصد = پوشهٔ جاری
     final picks = _selected.toList();
+    // r11 — مدیریت تداخل نام: paste روی نام موجود در مقصد دیگر خطای
+    // E7004 خام نمی‌دهد؛ خودکار «نام (n)» می‌شود (رفتار فایل‌منیجرهای
+    // استاندارد). move به همان پوشهٔ فعلی = بی‌عمل (قبلاً خطا می‌داد).
+    final taken = <String>{for (final e in _entries) e.name};
     var failed = 0;
     var lastErr = '';
     for (final p in picks) {
-      final to = _join(dest, _baseName(p));
+      final base = _baseName(p);
+      if (mode == 'move' && _parentOf(p) == dest && taken.contains(base)) {
+        continue; // جابه‌جایی در جای خودش — نه خطا، نه کپی تکراری
+      }
+      final name = _uniqueDestName(base, taken);
+      taken.add(name);
+      final to = _join(dest, name);
       final r = mode == 'copy'
           ? await fs.copy(p, to)
           : await fs.move(p, to);
@@ -211,6 +226,69 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     });
     await _reload();
     if (mounted && failed > 0) showFsError(context, lastErr);
+  }
+
+  /// r11 — نام یکتا در مقصد: اگر base آزاد است خودش؛ وگرنه «stem (n)ext»
+  /// (مثل فایل‌منیجرهای دسکتاپ). نقطهٔ ابتدای نام (مثلاً .bashrc) ext
+  /// حساب نمی‌شود.
+  String _uniqueDestName(String base, Set<String> taken) {
+    if (!taken.contains(base)) return base;
+    final dot = base.lastIndexOf('.');
+    final stem = dot > 0 ? base.substring(0, dot) : base;
+    final ext = dot > 0 ? base.substring(dot) : '';
+    for (var n = 1;; n++) {
+      final cand = '$stem ($n)$ext';
+      if (!taken.contains(cand)) return cand;
+    }
+  }
+
+  // r11 — هویت بصری نوع فایل (سبک CDS: فقط آیکون‌های ست خودمان):
+  // پوشه → navFiles؛ .m → کد؛ csv/tsv/tab → جدول؛ تصویر → تصویر؛
+  // بقیه → سند عمومی. رنگ: پوشه primary، تصویر tertiary، بقیه خنثی.
+  static const _imageExts = <String>{
+    'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp',
+  };
+
+  CraftIconData _iconFor(FsEntry e) {
+    if (e.isDir) return CraftIcons.navFiles;
+    switch (e.ext.toLowerCase()) {
+      case 'm':
+        return CraftIcons.fileCode;
+      case 'csv':
+      case 'tsv':
+      case 'tab':
+        return CraftIcons.fileTable;
+      default:
+        return _imageExts.contains(e.ext.toLowerCase())
+            ? CraftIcons.fileImage
+            : CraftIcons.actionNewFile;
+    }
+  }
+
+  Color _iconColorFor(FsEntry e, ColorScheme scheme) {
+    if (e.isDir) return scheme.primary;
+    if (_imageExts.contains(e.ext.toLowerCase())) return scheme.tertiary;
+    return scheme.onSurfaceVariant;
+  }
+
+  /// زیرنویس فایل: «۱.۲ KB · ۲۰۲۶-۱۲-۰۸ ۱۴:۳۳» — اعداد LTR (دادهٔ فنی).
+  String _fileMeta(FsEntry e) =>
+      '${_fmtSize(e.size.toInt())} · ${_fmtDate(e.modified.toInt())}';
+
+  static String _fmtSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  static String _fmtDate(int epochSec) {
+    if (epochSec == 0) return '—';
+    final d = DateTime.fromMillisecondsSinceEpoch(epochSec * 1000);
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)} '
+        '${two(d.hour)}:${two(d.minute)}';
   }
 
   String _baseName(String path) {
@@ -437,24 +515,26 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                                       dim: e.isDir ? scheme.primary : null,
                                     )
                                   : CraftIcon(
-                                      e.isDir
-                                          ? CraftIcons.navFiles
-                                          : CraftIcons.actionNewFile,
+                                      _iconFor(e),
                                       size: 22,
-                                      color: e.isDir
-                                          ? scheme.primary
-                                          : scheme.onSurfaceVariant,
+                                      color: _iconColorFor(e, scheme),
                                     ),
                               title: Text(e.name),
+                              // r11 — زیرنویس کارآمد به‌جای تکرار مسیر
+                              // (مسیر از breadcrumb پیداست): حجم + تاریخ
+                              // ویرایش (مدخل FsEntry همان DTO موتور).
                               subtitle: e.isDir
                                   ? null
                                   : Directionality(
                                       textDirection: TextDirection.ltr,
                                       child: Text(
-                                        e.path,
+                                        _fileMeta(e),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 11),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
                                       ),
                                     ),
                               tileColor: picked
@@ -475,7 +555,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         // r9 — نوار پایین: در حالت انتخاب چندگانه، اکشن‌ها؛ در حالت
         // «انتخاب مقصد» (کپی/جابه‌جایی)، دکمهٔ paste + انصراف. در حالت
         // عادی هیچ نوار نیست (جای صفحه خالی نمی‌ماند). ردیف «تک‌انتخابی»
-        // برای دسترسی به تغییر نام/مشخصات یک مدخل三点 دارد (در حالت عادی).
+        // دسترسی به تغییرنام/مشخصات/پیش‌نمایش برای یک مدخل را می‌دهد.
         if (_selected.isNotEmpty)
           _SelectionBar(
             count: _selected.length,

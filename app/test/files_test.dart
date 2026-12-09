@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mathcraft/app.dart';
 import 'package:mathcraft/core/fs/fs_service.dart';
+import 'package:mathcraft/core/icons/craft_icons.dart';
 import 'package:mathcraft/core/fs/manage_storage_permission.dart';
 import 'package:mathcraft/features/editor/editor_page.dart';
 import 'package:mathcraft/features/files/files_page.dart';
@@ -391,8 +392,8 @@ void main() {
 
     expect(find.byType(FilesPage), findsOneWidget);
     expect(find.text('proj'), findsOneWidget);
-    // در ریشه path==name است → عنوان ردیف + زیرنویس مسیر = دو Text هم‌متن
-    expect(find.text('b.txt'), findsNWidgets(2));
+    // r11 — زیرنویس دیگر مسیر نیست (حجم/تاریخ است) → فقط عنوان ردیف
+    expect(find.text('b.txt'), findsOneWidget);
 
     await tester.tap(find.text('proj'));
     await tester.pumpAndSettle();
@@ -606,6 +607,176 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.byType(Image), findsOneWidget);
+    // r11 — پانوشت حجم (۶۷ بایت PNG آزمایشی)
+    expect(find.textContaining('67 B'), findsOneWidget);
+  });
+
+  // r11 — لمس فایل = پرش به تب ادیتور (فقط محتوا در پس‌زمینه نمی‌ماند)
+  testWidgets('r11: tapping a file jumps to the editor tab', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/a.m', 'x = 1');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('a.m'));
+    await tester.pumpAndSettle();
+
+    // مسیر در سربرگ ادیتور دیده می‌شود (تب فعال شده) و لیست فایل‌ها نیست
+    expect(find.text('proj/a.m'), findsOneWidget);
+    expect(find.text('a.m'), findsNothing);
+  });
+
+  // r11 — «ویرایش در ادیتور» از پیش‌نمایش
+  testWidgets('r11: preview edit action opens the file in the editor',
+      (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/notes.txt', 'alpha\nbeta');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('notes.txt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('پیش‌نمایش'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byTooltip('ویرایش در ادیتور'));
+    await tester.pumpAndSettle();
+
+    // پیش‌نمایش بسته شد و ادیتور با همان فایل باز است
+    expect(find.text('notes.txt'), findsNothing);
+    expect(find.text('proj/notes.txt'), findsOneWidget);
+    // محتوای ادیتور یک TextField با متن کامل چندخطی است
+    expect(find.textContaining('alpha'), findsOneWidget);
+  });
+
+  // r11 — آیکون نوع فایل (تصویر/کد/جدول) در لیست
+  testWidgets('r11: list shows type-aware icons', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    final png = Uint8List.fromList([
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49,
+      0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15,
+      0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63,
+      0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45,
+      0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]);
+    fs.writeBinary('proj/pic.png', png);
+    await fs.write('proj/a.m', 'x = 1');
+    await fs.write('proj/data.csv', 'x,y\n1,2');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+
+    bool hasIcon(CraftIconData d) => find
+        .byWidgetPredicate((w) => w is CraftIcon && w.icon == d)
+        .evaluate()
+        .isNotEmpty;
+    expect(hasIcon(CraftIcons.fileImage), isTrue);
+    expect(hasIcon(CraftIcons.fileCode), isTrue);
+    expect(hasIcon(CraftIcons.fileTable), isTrue);
+  });
+
+  // r11 — زیرنویس حجم فایل (به‌جای تکرار مسیر)
+  testWidgets('r11: file rows show size subtitle', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/a.m', 'x = 1'); // ۵ بایت
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('5 B'), findsOneWidget);
+    // مسیر تکرار نمی‌شود (از breadcrumb پیداست)
+    expect(find.text('proj/a.m'), findsNothing);
+  });
+
+  // r11 — paste روی نام موجود: خودکار «(۱)» — نه خطای E7004 خام
+  testWidgets('r11: paste onto existing name auto-renames', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/a.m', 'x = 1');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('a.m'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('کپی'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('چسباندن اینجا'));
+    await tester.pumpAndSettle();
+
+    expect(fs.files['proj/a.m'], 'x = 1');
+    expect(fs.files['proj/a (1).m'], 'x = 1');
+    // بدون اسنک‌بار خطا (پیام fs خطا هدر می‌رود اگر خطا بود)
+    expect(find.textContaining('MC:E'), findsNothing);
+  });
+
+  // r11 — move در همان پوشه = بی‌عمل (قبلاً خطای E7004 می‌داد)
+  testWidgets('r11: move into the same folder is a no-op', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/a.m', 'x = 1');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('a.m'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('جابه‌جایی'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('چسباندن اینجا'));
+    await tester.pumpAndSettle();
+
+    expect(fs.files.containsKey('proj/a.m'), isTrue);
+    expect(fs.files.containsKey('proj/a (1).m'), isFalse);
+    expect(find.textContaining('MC:E'), findsNothing);
+  });
+
+  // r11 — ادیتور: نقطهٔ ذخیره‌نشده پس از تایپ، خاموش پس از سیو
+  testWidgets('r11: editor shows dirty dot until saved', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    await fs.write('proj/a.m', 'x = 1');
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('a.m'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('●'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'y = 2');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('●'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('ذخیرهٔ .m در پوشهٔ MathCraft'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('●'), findsNothing);
+    expect(fs.files['proj/a.m'], 'y = 2');
+  });
+
+  // r11 — سقف ۵۰۰ ردیف جدول CSV با اعلان
+  testWidgets('r11: csv preview caps rendered rows', (tester) async {
+    final fs = FakeFsClient()..mkdir('proj');
+    final buf = StringBuffer('x,y');
+    for (var i = 0; i < 600; i++) {
+      buf.write('\n$i,${i * 2}');
+    }
+    await fs.write('proj/big.csv', buf.toString());
+    await _pumpApp(tester, fs);
+
+    await tester.tap(find.text('proj'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('big.csv'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('پیش‌نمایش'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('600 ردیف × 2 ستون'), findsOneWidget);
+    expect(find.textContaining('ردیف دیگر'), findsOneWidget);
+    // ردیف ۵۰۱ (یعنی سلول '501') بریده شده — در جدول نیست
+    expect(find.text('501'), findsNothing);
   });
 
   testWidgets('delete asks for confirmation and removes selected entries',
