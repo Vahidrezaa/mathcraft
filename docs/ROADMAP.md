@@ -54,6 +54,9 @@ P3 Plotting 2D → 3D (steps 3.1–3.6)
 P4 Symbolic CAS (CAS-1 → CAS-2 → CAS-3, steps 4.1–4.4)
         │
         ▼
+P4a 3D/Volumetric/Surface Output Quality (steps 4a.1–4a.8; inserted 2026-12-09)
+        │
+        ▼
 P5 IDE Experience (steps 5.1–5.6)
         │
         ▼
@@ -450,6 +453,66 @@ shipping a plotter on top of a half-language would force rework.
 ### Step 4.4 — CAS-3: `limit`, `taylor`, `dsolve` subset, `vpa/assume`, `factor`
 - **DoD:** docs/05 §11 CAS-3 table green; demo `dsolve(D2y + y = 0)`.
 - **Deliverable:** **Phase 4 close.** package `…v0.8…`.
+
+---
+
+## 6a. Phase P4a — 3D/Volumetric/Surface Output Quality (docs/15; scenarios/p4a/)
+
+> Inserted 2026-12-09 by user decision, between Phase 4 and Phase 5. Rationale:
+> the 2D line got a full quality pass (steps 3.5.x, doc 13) while the 3D line
+> still ships "garbage-quality" output in the user's own words — this phase
+> brings 3D/surface/volumetric output to the SAME standard as today's 2D before
+> the IDE phase builds on top. Method = the task60 scenario-driven methodology
+> (independent scenario corpus first, ruthless evaluation second, prioritized
+> plan third) — the corpus is ALREADY WRITTEN (step 4a.1 done, same turn:
+> scenarios/p4a/s01..s12.m + README scoring rubric + docs/15 parking-lot).
+
+### Step 4a.1 — Scenario corpus (DONE 2026-12-09)
+- **Delivered:** 12 discipline-realistic scenarios (mech/elec/civil/aero/chem/
+  mining/physics/math/stats/BME/neuro/CS), each a complete runnable .m with
+  numeric output expectations and a 4-axis quality rubric (correctness /
+  rendering / performance / honesty, 0..2) — **written blind to app
+  capabilities** (no shaping toward what we have), per user instruction.
+- **Files:** `scenarios/p4a/s01..s12.m`, `scenarios/p4a/README.md` (rubric +
+  expected outputs + coverage-matrix format), `docs/15-parking-lot-3d-quality.md`.
+
+### Step 4a.2 — Ruthless evaluation (گام B)
+- **Goal:** run all 12 scenarios against the app; produce the honest ledger.
+- **Tasks:** harness run per scenario; per-scenario scores (stmts, errors,
+  outputs, plots, panics + the 4 rubric axes); coverage_matrix.csv with
+  OK / WORKS-POORLY / MISSING per capability; Persian report of
+  what-is-covered-well / covered-but-poor / absent.
+- **DoD:** [ ] 12/12 scenarios scored with zero unscored axes; [ ] coverage
+  matrix committed; [ ] no silent-wrong-answer case left unflagged.
+
+### Step 4a.3 — Prioritized plan (گام C)
+- **Goal:** turn the ledger into a step plan for 4a.4+ with explicit ordering
+  rationale (user: «برنامهٔ اولویتی… گام‌های بعدی رو دقیق مشخص میکنی»).
+- **Tasks:** gap→step mapping with cost/impact; DoD per step; honest-cut
+  list (what we will NOT do in this phase, moved to E-phases); user sign-off.
+- **DoD:** [ ] plan committed as ROADMAP addendum; [ ] every MISSING row of
+  the coverage matrix mapped to a step or an explicit deferral.
+
+### Steps 4a.4..4a.8 — Execution waves (content fixed at 4a.3; expected shape)
+- Wave A (engine grammar): missing 3D commands the corpus hit — e.g.
+  `slice`/`imagesc`-family gaps, `bar3`, `waterfall`, `contour3`, `plot3`
+  color-by-value, shading modes (flat/interp), `FaceAlpha`/`EdgeColor`
+  name-value on surfaces, `camlight`/`material` honest stub-or-implement.
+- Wave B (viewer): painter quality — z-sorting correctness at grazing angles,
+  smooth (Gouraud) shading, per-vertex color interpolation, transparent
+  surface blending, contour ring-closure, colorbar tick formatting, 3D
+  legends, view(az,el) persistence, exportgraphics PDF/PNG fidelity for 3D.
+- Wave C (performance): mesh decimation for large grids (LTTB-for-surfaces),
+  rotation at 60fps target on 50k-tri budget, memory budget for volumetric
+  grids (downsample policy with honest truncation notice).
+- Wave D (parity hardening): golden corpus entries for every scenario; COMPAT
+  matrix rows; device demo on user's phone; doc 13 §3D tables updated.
+- **DoD (phase close):** [ ] all 12 scenarios score ≥1 on honesty AND
+  ≥1 on correctness; no scenario with rendering=0; [ ] viewer rotation jank
+  measurable and within the 2D-quality bar; [ ] coverage matrix has zero
+  MISSING rows that 4a.3 committed to fix; [ ] device demo approved.
+
+- **Deliverable:** package `…v0.7x…`; **P4a close.** Then Phase 5 as planned.
 
 ---
 

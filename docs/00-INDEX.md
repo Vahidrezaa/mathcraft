@@ -40,6 +40,7 @@ MathCraft یک **نرم‌افزار محاسبات مهندسی آفلاین، 
 | [`09-environment-termux.md`](09-environment-termux.md) | محیط بومی Termux (بیلد روی گوشی) |
 | [`13-plot-capability-matrix.md`](13-plot-capability-matrix.md) | ماتریس توانایی‌های رسم + شکاف از MATLAB (۲۰۲۶-11-18) |
 | [`14-project-audit-2026-11.md`](14-project-audit-2026-11.md) | حسابرسی «کجاییم» (۲۰۲۶-11-18) — شروع نوبت‌های بازبینی دوره‌ای |
+| [`15-parking-lot-3d-quality.md`](15-parking-lot-3d-quality.md) | پارکینگ‌لات task61 + فاز P4a کیفیت سه‌بعدی (۲۰۲۶-12-09) — ثبت ایده‌های جامانده و روش فاز |
 
 ---
 
