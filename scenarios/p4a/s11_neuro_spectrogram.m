@@ -33,7 +33,8 @@ grid on; box on;
 
 % Head topography: 19 electrode ring layout (10-20 system, simplified)
 % Interpolate alpha power onto head disk
-elec_ang = (0:18/19*360:360)' * pi/180 - pi/2;
+elec_ang = (0:360/19:360-1e-9)' * pi/180 - pi/2;   % closed ring: 19 points
+nelec = numel(elec_ang);
 r = 0.72;
 ex = r*cos(elec_ang); ey = r*sin(elec_ang);
 pw = 0.5 + 0.5*sin(3*elec_ang) .* (1 - 0.3*rand(19,1));   % occipital-ish max

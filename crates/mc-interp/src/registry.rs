@@ -24,6 +24,7 @@ pub fn lookup(name: &str) -> Option<Builtin> {
     crate::registry_p2::lookup(name)
         .or_else(|| crate::registry_t60_num::lookup(name))
         .or_else(|| crate::registry_t60_stats::lookup(name))
+        .or_else(|| crate::registry_p4a_num::lookup(name))
 }
 
 /// یافتن builtin چندخروجی در همهٔ رجیستری‌ها (P2، تسک ۶۰، چندخروجی‌های بنیادی).
@@ -32,6 +33,7 @@ pub fn lookup_multi_any(name: &str) -> Option<crate::registry_p2::MultiBuiltin> 
         .or_else(|| crate::registry_t60_num::lookup_multi(name))
         .or_else(|| crate::registry_t60_stats::lookup_multi(name))
         .or_else(|| crate::registry_mo::lookup_multi(name))
+        .or_else(|| crate::registry_p4a_num::lookup_multi(name))
 }
 
 /// آیا نام در رجیستری هست؟ — برای did-you-mean و پیام‌های آموزشی.
@@ -1208,6 +1210,25 @@ fn reduce_dim(m: &Matrix, init: f64, f: impl Fn(f64, f64) -> f64, dim: u8) -> Va
 fn parse_dim_arg(args: &[Value], fname: &str) -> Result<u8, McError> {
     match args.get(1) {
         None => Ok(0),
+        // `[]` جای‌نگهدار متلب: max(A, [], dim) — آرگومان سوم dim است
+        // (گام 4a.3 — سند ۱۶ §۳.۳؛ s11: max(S(ia,:), [], 1)).
+        Some(Value::Double(e)) if e.numel() == 0 => match args.get(2) {
+            Some(Value::Double(d)) if d.is_scalar() => {
+                let k = d.get(0, 0);
+                if k.fract() != 0.0 || !(1.0..=2.0).contains(&k) {
+                    return Err(McError::new(
+                        ids::UNSUPPORTED,
+                        0,
+                        0,
+                        format!("{fname}: only dim 1/2 in this milestone."),
+                        format!("{fname}: در این مایل‌استون فقط dim 1 یا 2."),
+                    ));
+                }
+                Ok(k as u8)
+            }
+            // max(A, []) بدون dim = کاهش کل مثل max(A)
+            _ => Ok(0),
+        },
         Some(Value::Double(d)) if d.is_scalar() => {
             let k = d.get(0, 0);
             if k.fract() != 0.0 || !(1.0..=2.0).contains(&k) {

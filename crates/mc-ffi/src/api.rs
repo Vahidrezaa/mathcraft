@@ -638,6 +638,7 @@ pub enum Colormap {
     Hot,
     Cool,
     Gray,
+    Copper,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1407,6 +1408,7 @@ fn map_colormap(c: CoreColormap) -> Colormap {
         CoreColormap::Hot => Colormap::Hot,
         CoreColormap::Cool => Colormap::Cool,
         CoreColormap::Gray => Colormap::Gray,
+        CoreColormap::Copper => Colormap::Copper,
     }
 }
 

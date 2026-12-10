@@ -39,7 +39,7 @@ colormap(parula); colorbar;
 % Descent direction field (coarse grid, arrows as plot segments)
 figure('Name','Descent field');
 k = 1:6:size(X,1);
-[Xs, Ys] = meshgrid(X(k,k), Y(k,k));
+[Xs, Ys] = meshgrid(X(1, k), Y(k, 1));   % coarse 26x26 grid from axis vectors
 Gs = sqrt(GX(k,k).^2 + GY(k,k).^2) + 1e-9;
 Gxn = -GX(k,k)./Gs; Gyn = -GY(k,k)./Gs;    % negative = descent
 h = 0.25;

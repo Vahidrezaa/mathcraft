@@ -335,6 +335,7 @@ fn colormap(c: Colormap) -> &'static str {
         Colormap::Hot => "hot",
         Colormap::Cool => "cool",
         Colormap::Gray => "gray",
+        Colormap::Copper => "copper",
     }
 }
 

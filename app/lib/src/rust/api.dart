@@ -366,6 +366,7 @@ enum Colormap {
   hot,
   cool,
   gray,
+  copper,
   ;
 
   static Future<Colormap> default_() =>

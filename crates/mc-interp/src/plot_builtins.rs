@@ -11,7 +11,7 @@ use mc_plot::spec::{
 };
 
 /// نام‌های گزاره‌ای رسم — الگوی dict در exec_stmt (تقدم: متغیر/تابع کاربر).
-pub const PLOT_STATEMENT_FNS: [&str; 57] = [
+pub const PLOT_STATEMENT_FNS: [&str; 62] = [
     "plot",
     "scatter",
     "bar",
@@ -70,11 +70,64 @@ pub const PLOT_STATEMENT_FNS: [&str; 57] = [
     "rectangle",
     "yyaxis",
     "polar",
+    // گام 4a.3 (سند ۱۶ باگ B-2): پنج نام پیاده‌شده که از جدول جا مانده
+    // بودند و پشت گیت is_plot_statement_fn می‌ماندند → «Function not found».
+    "sgtitle",
+    "saveas",
+    "imagesc",
+    "boxplot",
+    "set",
 ];
 
 /// آیا نام، تابع رسم گزاره‌ای است؟
 pub fn is_plot_statement_fn(name: &str) -> bool {
     PLOT_STATEMENT_FNS.contains(&name)
+}
+
+/// نام‌های پالت رنگی متلب (گام 4a.3 — سند ۱۶ §۳.۳): این‌ها در متلب تابع‌اند
+/// (`parula(n)` ماتریس n×3 می‌دهد) و `colormap(parula)` ایدیوم استاندارد
+/// است. رجیستری عددی هنوز فرم ماتریسی ندارد (انحراف مستند)؛ نام برهنه در
+/// آرگومان colormap به رشتهٔ پالت تفسیر می‌شود (`eval.rs` گیت گزاره‌ای).
+pub fn is_palette_name(name: &str) -> bool {
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "parula"
+            | "viridis"
+            | "jet"
+            | "hot"
+            | "cool"
+            | "gray"
+            | "grey"
+            | "copper"
+            | "turbo"
+            | "lines"
+            | "spring"
+            | "summer"
+            | "autumn"
+            | "winter"
+            | "bone"
+            | "pink"
+    )
+}
+
+/// نگاشت نام پالت به enum — نام‌های متلب که پالت تحلیلی نزدیک دارند به
+/// نزدیک‌ترین معادل نگاشت می‌شوند (انحراف مستند COMPATIBILITY §رسم):
+/// turbo→jet (نزدیک‌ترین در رجیستری)، lines→jet (چرخهٔ رنگی فعلاً نیست)،
+/// spring/summer/autumn→hot (گرم)، winter→cool، bone→gray، pink→hot.
+pub fn palette_by_name(s: &str) -> Option<Colormap> {
+    Some(match s.to_ascii_lowercase().as_str() {
+        "parula" => Colormap::Parula,
+        "viridis" => Colormap::Viridis,
+        "jet" => Colormap::Jet,
+        "hot" => Colormap::Hot,
+        "cool" => Colormap::Cool,
+        "gray" | "grey" => Colormap::Gray,
+        "copper" => Colormap::Copper,
+        "turbo" | "lines" | "spring" | "summer" | "autumn" | "pink" => Colormap::Jet,
+        "winter" => Colormap::Cool,
+        "bone" => Colormap::Gray,
+        _ => return None,
+    })
 }
 
 /// اجرای یک تابع رسم گزاره‌ای با آرگومان‌های ارزیابی‌شده.
@@ -2401,12 +2454,20 @@ fn bi_axis(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
                 session::emit(PlotOp::XLim { limits: None });
                 session::emit(PlotOp::YLim { limits: None });
             }
+            // گام 4a.3 (سند ۱۶ §۳.۳): axis image = نسبت تصویر + فریم چفت
+            // (برای imagesc/heatmap — s10). معادل عملی: equal + tight.
+            "image" | "imagec" | "imagesc" => {
+                session::emit(PlotOp::AxisEqual { on: true });
+                session::emit(PlotOp::AxisTight);
+            }
             other => {
                 return Err(perr(
                     line,
                     col,
-                    format!("axis: unknown mode '{other}' (equal/tight/square/on/off/auto)."),
-                    format!("axis: حالت ناشناخته «{other}» (equal/tight/square/on/off/auto)."),
+                    format!("axis: unknown mode '{other}' (equal/tight/square/on/off/auto/image)."),
+                    format!(
+                        "axis: حالت ناشناخته «{other}» (equal/tight/square/on/off/auto/image)."
+                    ),
                 ));
             }
         }
@@ -3256,20 +3317,22 @@ fn bi_zlabel(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
 }
 
 fn bi_colormap(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
+    // گام 4a.3 (سند ۱۶ §۳.۳): ایدیوم `colormap(parula)` — نام پالت به‌صورت
+    // برهنه از eval.rs با گیت is_palette_name می‌رسد؛ اینجا مثل رشته عمل
+    // می‌کند. ماتریس RGB سفارشی → gray (انحراف مستند تسک ۶۰ باقی است).
     let cm = match args.first() {
-        Some(Value::Char(s)) => match s.to_ascii_lowercase().as_str() {
-            "parula" => Colormap::Parula,
-            "viridis" => Colormap::Viridis,
-            "jet" => Colormap::Jet,
-            "hot" => Colormap::Hot,
-            "cool" => Colormap::Cool,
-            "gray" | "grey" => Colormap::Gray,
-            other => {
+        Some(Value::Char(s)) => match palette_by_name(s) {
+            Some(cm) => cm,
+            None => {
                 return Err(perr(
                     line,
                     col,
-                    format!("colormap: '{other}' is not one of parula/viridis/jet/hot/cool/gray."),
-                    format!("colormap: «{other}» یکی از parula/viridis/jet/hot/cool/gray نیست."),
+                    format!(
+                        "colormap: '{s}' is not a known palette (parula/viridis/jet/hot/cool/gray/copper + turbo/lines/season aliases)."
+                    ),
+                    format!(
+                        "colormap: «{s}» پالت شناخته‌شده نیست (parula/viridis/jet/hot/cool/gray/copper + نام‌های متلب دیگر)."
+                    ),
                 ))
             }
         },
@@ -3277,12 +3340,26 @@ fn bi_colormap(args: &[Value], line: u32, col: u32) -> Result<(), McError> {
             // colormap برهنه = بازگشت به پیش‌فرض
             Colormap::Parula
         }
+        Some(Value::Double(m)) => {
+            // ماتریس RGB سفارشی — پالت سفارشی نداریم؛ gray تفسیر می‌شود
+            // (انحراف مستند تسک ۶۰، COMPATIBILITY §رسم). فقط شکل معتبر بپذیر.
+            if m.cols() == 3 && m.rows() >= 1 {
+                Colormap::Gray
+            } else {
+                return Err(perr(
+                    line,
+                    col,
+                    "colormap: custom RGB matrix must be n×3 (treated as gray).".into(),
+                    "colormap: ماتریس RGB سفارشی باید n×3 باشد (خاکستری فرض می‌شود).".into(),
+                ));
+            }
+        }
         Some(_) => {
             return Err(perr(
                 line,
                 col,
-                "colormap: a palette name expected (parula/viridis/jet/hot/cool/gray).".into(),
-                "colormap: نام پالت لازم است (parula/viridis/jet/hot/cool/gray).".into(),
+                "colormap: a palette name (or bare palette idiom) expected.".into(),
+                "colormap: نام پالت لازم است (یا ایدیوم بدون کوتیشن).".into(),
             ))
         }
     };

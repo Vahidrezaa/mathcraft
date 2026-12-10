@@ -55,6 +55,7 @@ Color sampleColormap(api.Colormap cm, double t) {
     api.Colormap.hot => _hot(t),
     api.Colormap.cool => [t, 1.0 - t, 1.0],
     api.Colormap.gray => [t, t, t],
+    api.Colormap.copper => _copper(t),
   };
   return Color.fromARGB(
     255,
@@ -80,6 +81,15 @@ List<double> _tableLerp(List<List<double>> table, double t) {
     table[i][0] + f * (table[j][0] - table[i][0]),
     table[i][1] + f * (table[j][1] - table[i][1]),
     table[i][2] + f * (table[j][2] - table[i][2]),
+  ];
+}
+
+/// copper متلب (فرمول مستند MathWorks) — پورت عیناً از Rust (گام 4a.3، سند ۱۶ §۳.۳).
+List<double> _copper(double t) {
+  return [
+    (t * 1.2500).clamp(0.0, 1.0),
+    (t * 0.7812).clamp(0.0, 1.0),
+    (t * 0.4975).clamp(0.0, 1.0),
   ];
 }
 

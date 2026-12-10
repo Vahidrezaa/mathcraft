@@ -97,10 +97,19 @@ fn is_vector(m: &Matrix) -> bool {
 /// [m, n] = size(A) / [d1, d2] = size(A, dim)
 fn mo_size(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
     const NAME: &str = "size";
-    if !(1..=2).contains(&nargout) {
+    if !(1..=3).contains(&nargout) {
         return Err(err(
-            format!("{NAME}: needs one or two outputs."),
-            format!("{NAME}: یک یا دو خروجی لازم است."),
+            format!("{NAME}: needs one to three outputs."),
+            format!("{NAME}: یک تا سه خروجی لازم است."),
+        ));
+    }
+    // سه‌خروجی (گام 4a.3 پارک‌شده): X/Y دوبعدی ساخته می‌شوند؛ Z تنسور
+    // سه‌بعدی است که موتور v1 (ماتریس 2D) نمی‌تواند حمل کند — انحراف
+    // مستند؛ سناریوهای حجمی در 4a.4 با تنسور/قطع بازمی‌گردند.
+    if nargout == 3 {
+        return Err(err(
+            format!("{NAME}: 3-D form [X,Y,Z] needs tensor support — coming in the volumetric step (doc 16 §3.3)."),
+            format!("{NAME}: شکل سه‌بعدی [X,Y,Z] تنسور لازم دارد — در گام حجمی (سند ۱۶ §۳.۳)."),
         ));
     }
     // ساختار ۱×۱ (ROADMAP 2.9)
@@ -350,20 +359,26 @@ fn mo_min(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
 
 fn mo_meshgrid(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
     const NAME: &str = "meshgrid";
-    if !(1..=2).contains(&nargout) {
+    if !(1..=3).contains(&nargout) {
         return Err(err(
-            format!("{NAME}: needs one or two outputs."),
-            format!("{NAME}: یک یا دو خروجی لازم است."),
+            format!("{NAME}: needs one to three outputs."),
+            format!("{NAME}: یک تا سه خروجی لازم است."),
+        ));
+    }
+    // سه‌خروجی (گام 4a.3 پارک‌شده): X/Y دوبعدی ساخته می‌شوند؛ Z تنسور
+    // سه‌بعدی است که موتور v1 (ماتریس 2D) نمی‌تواند حمل کند — انحراف
+    // مستند؛ سناریوهای حجمی در 4a.4 با تنسور/قطع بازمی‌گردند.
+    if nargout == 3 {
+        return Err(err(
+            format!("{NAME}: 3-D form [X,Y,Z] needs tensor support — coming in the volumetric step (doc 16 §3.3)."),
+            format!("{NAME}: شکل سه‌بعدی [X,Y,Z] تنسور لازم دارد — در گام حجمی (سند ۱۶ §۳.۳)."),
         ));
     }
     let vec_of = |v: &Value| -> Result<Vec<f64>, McError> {
+        // گام 4a.3 (سند ۱۶ §۳.۳): متلب ورودی ماتریسی meshgrid را به‌صورت
+        // بردارِ محتویات می‌پذیرد (doc: matrix inputs are used as vectors);
+        // s08: meshgrid(X(k,k), Y(k,k)) — مسطح‌سازی به‌جای رد.
         let m = matrix_of(v, NAME)?;
-        if !is_vector(&m) {
-            return Err(err(
-                format!("{NAME}: inputs must be vectors."),
-                format!("{NAME}: ورودی‌ها باید بردار باشند."),
-            ));
-        }
         Ok(flat(&m))
     };
     let xv = match args.first() {
@@ -387,10 +402,9 @@ fn mo_meshgrid(args: &[Value], nargout: usize) -> Result<Vec<Value>, McError> {
     }
     let (rows, cols) = (yv.len(), xv.len());
     if args.len() > 2 {
-        // سه‌خروجی meshgrid(x, y, z) ابعاد ۳D می‌خواهد — پشتیبانی نمی‌شود
         return Err(err(
-            format!("{NAME}: the 3-D form meshgrid(x, y, z) is not supported; use two outputs."),
-            format!("{NAME}: شکل سه‌بعدی meshgrid(x, y, z) پشتیبانی نمی‌شود؛ دو خروجی استفاده کنید."),
+            format!("{NAME}: the 3-D form meshgrid(x, y, z) needs tensor support — coming in the volumetric step (doc 16 §3.3)."),
+            format!("{NAME}: شکل سه‌بعدی meshgrid(x, y, z) تنسور لازم دارد — در گام حجمی (سند ۱۶ §۳.۳)."),
         ));
     }
     mc_core::budget::check_elements(rows, cols)?;

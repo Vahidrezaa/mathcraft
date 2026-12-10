@@ -469,6 +469,7 @@ pub enum Shading3 {
 }
 
 /// پالت رنگ سطح (سند ۰۴ §8.3 — parula بازسازی‌شده + پنج پالت دیگر).
+/// 4a.3: copper اضافه شد (سند ۱۶ §۳.۳ — سناریوی معدن s06).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Colormap {
     #[default]
@@ -478,6 +479,7 @@ pub enum Colormap {
     Hot,
     Cool,
     Gray,
+    Copper,
 }
 
 #[cfg(test)]

@@ -37,7 +37,7 @@ D = zeros(numel(xg), numel(yg));
 hx = 0.8; hy = 6;   % bandwidths
 for i = 1:numel(xg)
     for j = 1:numel(yg)
-        D(i,j) = mean( normpdf((xg(i)-hours)/hx) * normpdf((yg(j)-score)/hy) );
+        D(i,j) = mean( normpdf((xg(i)-hours)/hx) .* normpdf((yg(j)-score)/hy) );
     end
 end
 D = D / sum(D(:));

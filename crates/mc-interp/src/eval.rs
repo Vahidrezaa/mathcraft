@@ -710,7 +710,10 @@ fn exec_stmt_inner(
                     && env.lookup_item(name).is_none()
                 {
                     // آرگومان «گره» (gca/gcf/برهنه) در ارزیابی عادی متغیر نیست —
-                    // رشتهٔ نام‌محور می‌شود تا apply نقطهٔ set بخواند (تسک ۶۰)
+                    // رشتهٔ نام‌محور می‌شود تا apply نقطهٔ set بخواند (تسک ۶۰).
+                    // گام 4a.3 (سند ۱۶ §۳.۳): نام پالتِ برهنه هم مثل هندل رفتار
+                    // می‌کند — `colormap(parula)` ایدیوم استاندارد متلب است؛ پالت
+                    // در خود متلب تابع است ولی اینجا بی‌آرگومان معنای پالت دارد.
                     let vals: Vec<Value> = args
                         .iter()
                         .map(|a| match a {
@@ -719,6 +722,13 @@ fn exec_stmt_inner(
                                     && env.get(n).is_none() =>
                             {
                                 Ok(Value::Char(n.clone()))
+                            }
+                            Expr::Var { name: n, .. }
+                                if crate::plot_builtins::is_palette_name(n)
+                                    && env.get(n).is_none()
+                                    && env.lookup_item(n).is_none() =>
+                            {
+                                Ok(Value::Char(n.to_ascii_lowercase()))
                             }
                             other => eval_expr(other, env, depth),
                         })
@@ -2095,6 +2105,25 @@ fn indexed_field_assign(
     field_assign(env, place, field, out, line, col, depth)
 }
 
+/// خواندن خطی ۱-پایه از ماتریس مختلط با پیام مرز متلب (گام 4a.3).
+fn index_complex_linear(
+    z: &mc_core::ComplexMatrix,
+    i: usize,
+    line: u32,
+    col: u32,
+) -> Result<(f64, f64), McError> {
+    if i == 0 || i > z.numel() {
+        return Err(McError::new(
+            ids::INDEX_OUT_OF_BOUNDS,
+            line,
+            col,
+            format!("Index {i} out of bounds 1..={}.", z.numel()),
+            format!("ایندکس {i} خارج از بازهٔ 1..={} است.", z.numel()),
+        ));
+    }
+    Ok(z.get_linear(i - 1))
+}
+
 fn linear_read(m: &Matrix, i: usize, line: u32, col: u32) -> Result<f64, McError> {
     if i == 0 || i > m.numel() {
         return Err(McError::new(
@@ -3023,6 +3052,111 @@ fn call_named(
         Some(Value::Double(_)) if !args.is_empty() => {
             return index_read(name, args, env, depth, line, col);
         }
+        // مختلط: اندیس‌گذاری خواندنی روی متغیر مختلط (گام 4a.3 — سند ۱۶
+        // §۳.۳؛ s11: Fd = fft(...) → Fd(1:nseg/2)). همان قرارداد index_double
+        // روی جفت (re, im) بازتولید می‌شود: شکل خروجی از شکل اندیس.
+        Some(Value::Complex(z)) if !args.is_empty() => {
+            let resolved = resolve_subs(&z.real_part(), args, env, depth)?;
+            let mut out_re = Vec::new();
+            let mut out_im = Vec::new();
+            let (mut orows, mut ocols) = (1usize, 1usize);
+            match resolved.len() {
+                1 => match &resolved[0] {
+                    Idx::All => {
+                        orows = if z.rows() == 1 || z.cols() == 1 {
+                            z.rows()
+                        } else {
+                            z.numel()
+                        };
+                        ocols = if z.rows() == 1 || z.cols() == 1 {
+                            z.cols()
+                        } else {
+                            1
+                        };
+                        for k in 0..z.numel() {
+                            let (re, im) = z.get_linear(k);
+                            out_re.push(re);
+                            out_im.push(im);
+                        }
+                    }
+                    Idx::Scalar(i) => {
+                        let (re, im) = index_complex_linear(&z, *i, line, col)?;
+                        out_re.push(re);
+                        out_im.push(im);
+                    }
+                    Idx::Mask { idx, rows, cols } => {
+                        let k = idx.len();
+                        let as_row = z.rows() == 1 && *rows == 1 && *cols > 1;
+                        (orows, ocols) = if as_row { (1, k) } else { (k, 1) };
+                        for &i in idx {
+                            let (re, im) = index_complex_linear(&z, i, line, col)?;
+                            out_re.push(re);
+                            out_im.push(im);
+                        }
+                    }
+                    Idx::Vector {
+                        idx: list,
+                        rows,
+                        cols,
+                    } => {
+                        (orows, ocols) = (*rows, *cols);
+                        for &i in list {
+                            let (re, im) = index_complex_linear(&z, i, line, col)?;
+                            out_re.push(re);
+                            out_im.push(im);
+                        }
+                    }
+                },
+                2 => {
+                    // (rows_idx, cols_idx) — محصول دکارتی مثل index_double
+                    let (r_idx, c_shape) = match &resolved[0] {
+                        Idx::All => ((0..z.rows()).collect::<Vec<_>>(), (z.rows(), 1)),
+                        Idx::Scalar(i) => (vec![*i], (1, 1)),
+                        Idx::Vector { idx, rows, cols } => (idx.clone(), (*rows, *cols)),
+                        Idx::Mask { idx, .. } => (idx.clone(), (idx.len(), 1)),
+                    };
+                    let (c_idx, _) = match &resolved[1] {
+                        Idx::All => ((0..z.cols()).collect::<Vec<_>>(), (z.cols(), 1)),
+                        Idx::Scalar(i) => (vec![*i], (1, 1)),
+                        Idx::Vector { idx, .. } => (idx.clone(), (1, 1)),
+                        Idx::Mask { idx, .. } => (idx.clone(), (1, 1)),
+                    };
+                    orows = r_idx.len();
+                    ocols = c_idx.len();
+                    for &r in &r_idx {
+                        for &c in &c_idx {
+                            if r == 0 || c == 0 {
+                                return Err(McError::new(
+                                    ids::INDEX_OUT_OF_BOUNDS,
+                                    line,
+                                    col,
+                                    format!("Index ({r},{c}) out of bounds."),
+                                    format!("ایندکس ({r},{c}) خارج از محدوده است."),
+                                ));
+                            }
+                            let (re, im) = z.get(r - 1, c - 1);
+                            out_re.push(re);
+                            out_im.push(im);
+                        }
+                    }
+                }
+                n => {
+                    return Err(McError::new(
+                        ids::TYPE_ERROR,
+                        line,
+                        col,
+                        format!("Complex indexing supports 1 or 2 subscripts, got {n}."),
+                        format!("اندیس‌گذاری مختلط ۱ یا ۲ زیرنویس می‌پذیرد؛ {n} دریافت شد."),
+                    ))
+                }
+            }
+            if out_re.is_empty() {
+                orows = 0;
+                ocols = 0;
+            }
+            let out = mc_core::ComplexMatrix::from_columns(orows, ocols, out_re, out_im);
+            return Ok(Value::Complex(out));
+        }
         // اندیس‌گذاری خواندنی روی char (ROADMAP 2.8): s(2) → 'e'
         Some(Value::Char(_)) if !args.is_empty() => {
             return index_read_char(name, args, env, depth, line, col);
@@ -3697,19 +3831,23 @@ fn range_values(a: &Value, s: &Value, b: &Value) -> Result<Value, McError> {
             "گام کولن نمی‌تواند صفر باشد.",
         ));
     }
-    // الگوریتم مرجع متلب: محاسبه n، سپس a + (0:n-1)*s با اصلاح پایانی
+    // الگوریتم مرجع متلب: n = floor((b-a)/s + tol/|s|) — تلورانس به «یکان گام»
+    // مقیاس می‌شود (فرمول مقاوم اکتاو/متلب؛ سند ۱۶ باگ B-1): بدون آن
+    // 0.1:0.1:0.7 شش عضو می‌داد در حالی که مرجع هفت عضو دارد، چون
+    // (b-a)/s در ممیز شناور 5.999999… می‌شود و کفش ۵+۱=۶ نمی‌رسد.
     let n_float = (bv - av) / sv;
-    let tol = f64::EPSILON * (av.abs().max(bv.abs()).max(1.0));
+    let tol_v = f64::EPSILON * (av.abs().max(bv.abs()).max(1.0));
+    let tol_n = tol_v / sv.abs();
     let n = if sv > 0.0 {
-        if bv < av - tol {
+        if bv < av - tol_v {
             0
         } else {
-            (n_float + tol).floor() as usize + 1
+            (n_float + tol_n).floor() as usize + 1
         }
-    } else if bv > av + tol {
+    } else if bv > av + tol_v {
         0
     } else {
-        ((av - bv) / -sv + tol).floor() as usize + 1
+        ((av - bv) / -sv + tol_n).floor() as usize + 1
     };
     if n == 0 {
         return Ok(Value::Double(Matrix::full(1, 0, 0.0))); // ماتریس تهی 1×0 (سند ۰۳ §4)
@@ -3720,8 +3858,15 @@ fn range_values(a: &Value, s: &Value, b: &Value) -> Result<Value, McError> {
     for i in 0..n {
         out.set(0, i, av + (i as f64) * sv);
     }
-    // اصلاح عنصر آخر برای انطباق دقیق با b (رفتار مرجع — سند ۰۳ §7)
-    out.set(0, n - 1, bv);
+    // انطباق دم با b فقط وقتی b خودش عضو دنباله باشد (فاصله ≤ tol/|s| عضو) —
+    // رفتار مرجع متلب: 1:64:128 → [1 65] (نه [1 128]!)؛ b که عضو نیست
+    // (مثل 128 در گام 64) اصلاً در دنباله ظاهر نمی‌شود. اما وقتی عضویت
+    // مرزی است (0.1:0.1:0.7 → آخر = 0.7000000000000001) دم به b می‌چسبد
+    // تا خروجیِ متلب (0.7 دقیق) بازتولید شود. گام B سند ۱۶ باگ B-1.
+    let last_computed = av + ((n - 1) as f64) * sv;
+    if (bv - last_computed).abs() <= tol_v.max(tol_n * sv.abs()) {
+        out.set(0, n - 1, bv);
+    }
     Ok(Value::Double(out))
 }
 

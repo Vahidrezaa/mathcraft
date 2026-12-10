@@ -1854,6 +1854,7 @@ impl SseDecode for crate::api::Colormap {
             3 => crate::api::Colormap::Hot,
             4 => crate::api::Colormap::Cool,
             5 => crate::api::Colormap::Gray,
+            6 => crate::api::Colormap::Copper,
             _ => unreachable!("Invalid variant for Colormap: {}", inner),
         };
     }
@@ -4278,6 +4279,7 @@ impl SseEncode for crate::api::Colormap {
                 crate::api::Colormap::Hot => 3,
                 crate::api::Colormap::Cool => 4,
                 crate::api::Colormap::Gray => 5,
+                crate::api::Colormap::Copper => 6,
                 _ => {
                     unimplemented!("");
                 }

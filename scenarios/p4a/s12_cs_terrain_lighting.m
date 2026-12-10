@@ -12,11 +12,11 @@ H(1,1)=0.5; H(1,n)=0.4; H(n,1)=0.6; H(n,n)=0.45;
 step = n - 1; rough = 0.55;
 while step > 1
     half = step/2;
-    % diamond
-    for i = 1:half:n-1
-        for j = 1:half:n-1
-            m = (H(i,j) + H(i+step,j) + H(i,j+step) + H(i+step,j+step))/4;
-            H(i+half, j+half) = m + rough*step/n*randn;
+    % diamond — centers at (half+1, half+1) + step*k (reference algorithm)
+    for i = half+1:step:n-half
+        for j = half+1:step:n-half
+            m = (H(i-half,j-half) + H(i+half,j-half) + H(i-half,j+half) + H(i+half,j+half))/4;
+            H(i, j) = m + rough*step/n*randn;
         end
     end
     % square

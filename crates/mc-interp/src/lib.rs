@@ -24,6 +24,7 @@ pub mod plot_builtins;
 pub mod registry;
 pub mod registry_mo;
 pub mod registry_p2;
+pub mod registry_p4a_num;
 pub mod registry_t60_num;
 pub mod registry_t60_stats;
 pub mod registry_t60_util;

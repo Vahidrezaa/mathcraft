@@ -491,13 +491,29 @@ shipping a plotter on top of a half-language would force rework.
   [ ] viewer-touch demo deferred to 4a.6 (sandbox lost Flutter SDK; code
   audit done instead — flagged honestly).
 
-### Step 4a.3 — Prioritized plan (گام C)
-- **Goal:** turn the ledger into a step plan for 4a.4+ with explicit ordering
-  rationale (user: «برنامهٔ اولویتی… گام‌های بعدی رو دقیق مشخص میکنی»).
-- **Tasks:** gap→step mapping with cost/impact; DoD per step; honest-cut
-  list (what we will NOT do in this phase, moved to E-phases); user sign-off.
-- **DoD:** [ ] plan committed as ROADMAP addendum; [ ] every MISSING row of
-  the coverage matrix mapped to a step or an explicit deferral.
+### Step 4a.3 — Fix the two engine bugs + top gaps — DONE 2026-12-10
+- **B-1 colon (eval.rs range_values):** two root causes fixed — n formula
+  now scales tolerance by |s| (`0.1:0.1:0.7` = 7 elements like MATLAB), and
+  the tail snaps to b only when b is a boundary member (`1:64:128` = [1 65]
+  not [1 128]). 14-case reference table regression test added.
+- **B-2 statement table:** PLOT_STATEMENT_FNS 57→62; imagesc/saveas/
+  sgtitle/boxplot/set were implemented but unreachable ("Function not
+  found"). Sync tests (length/duplicates/membership) close this bug class.
+- **Top coverage gaps closed:** `colormap(fn)` idiom (bare palette name →
+  string, 15 names incl. MATLAB aliases) + **copper palette** across the
+  whole FRB chain; `gradient` (central-difference, multi-out); `hann`;
+  `corr`; `deal` (single-input copy rule); full **complex indexing**
+  (linear/subscript/range/mask — `Fd=fft(x); Fd(1:n/2)`); meshgrid with
+  matrix inputs (flattens, MATLAB behavior); `max(A,[],dim)` placeholder;
+  `axis image` (= equal+tight); meshgrid 3-out parked with honest
+  "tensor in volumetric step" message.
+- **Scenario authoring bugs fixed (kept blind):** s08 exploding
+  meshgrid(X(k,k)), s09 `*` vs `.*`, s11 electrode step 360/19, s12 diamond
+  loop from reference algorithm (Python-verified).
+- **Result:** harness 9/12 fully green (was 1/12); correctness 0.58→1.75,
+  rendering 0.50→1.58, honesty 1.08→2.00, perf 2.00 (no crashes). Remaining
+  s06/s07 (tensors) + s11 (griddata) → step 4a.4. Tests: 1,030 passed /
+  0 failed (14 new), cargo fmt clean.
 
 ### Steps 4a.4..4a.8 — Execution waves (content fixed at 4a.3; expected shape)
 - Wave A (engine grammar): missing 3D commands the corpus hit — e.g.

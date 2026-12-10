@@ -59,7 +59,17 @@ pub fn sample(cm: Colormap, t: f32) -> [f32; 3] {
         Colormap::Hot => hot(t),
         Colormap::Cool => [t, 1.0 - t, 1.0],
         Colormap::Gray => [t, t, t],
+        Colormap::Copper => copper(t),
     }
+}
+
+/// copper متلب (فرمول مستند MathWorks): min(1, max(0, k·t)) با شیب‌های
+/// نامساوی — سر مشکی، ته مسی روشن. 4a.3 (سند ۱۶ §۳.۳).
+fn copper(t: f32) -> [f32; 3] {
+    let r = (t * 1.2500).min(1.0);
+    let g = (t * 0.7812).min(1.0);
+    let b = (t * 0.4975).min(1.0);
+    [r.max(0.0), g.max(0.0), b.max(0.0)]
 }
 
 fn table_lerp(table: &[[f32; 3]; 16], t: f32) -> [f32; 3] {
