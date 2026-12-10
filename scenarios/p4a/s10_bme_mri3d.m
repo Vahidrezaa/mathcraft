@@ -22,9 +22,9 @@ lambda = 0.22; K = 0.12;
 u = img;
 for it = 1:15
     [uy, ux] = gradient(u);
-    c = 1./(1 + (sqrt(ux.^2 + uy.^2)/K).^2);   % edge-stopping
-    [cy, cx] = gradient(c .* sqrt(ux.^2 + uy.^2));
-    u = u + lambda*(div_of(u, c));
+    gmag = sqrt(ux.^2 + uy.^2);
+    c = 1./(1 + (gmag/K).^2);          % edge-stopping coefficient
+    u = u + lambda*div_of(u, c);       % u_t = div(c .* grad u)
 end
 fprintf('PSNR gain = %.1f dB\n', 10*log10(1/mean((u(:)-img(:)).^2)));
 

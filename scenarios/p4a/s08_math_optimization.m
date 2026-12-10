@@ -28,7 +28,7 @@ colorbar; colormap(jet);
 axis equal tight;
 
 % Gradient magnitude surface
-[GY, GX] = gradient(Z, 0.08, 0.08);
+[GX, GY] = gradient(Z, 0.08, 0.08);   % [dF/dx, dF/dy] — MATLAB order
 Gmag = sqrt(GX.^2 + GY.^2);
 figure('Name','Gradient magnitude');
 surf(X, Y, log10(Gmag + 1e-6), 'EdgeColor','none');

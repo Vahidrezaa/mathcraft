@@ -1,0 +1,43 @@
+capability,status,evidence,scenarios,step_hint
+plot3 multi-series + hold + legend,OK,پروب plot3_3legend/plot3_legend + s04 سبز,"s01,s04",—
+plot3 LineSpec/LineWidth/MarkerSize,OK,پروب plot3_linewidth/plot3_cloud_marker,"s01,s04,s07",—
+"surf(X,Y,Z) basic",OK,اسموک‌تست + s01 تا خط ۴۵,"s01,s02,s03,s05,s08,s09,s10,s12",—
+surf + EdgeColor none/interp NV,OK (بخوش),پروب surf_edge_none/interp — پذیرفته می‌شود ولی اثری در DTO ندارد (بی‌اثر),"s03,s08,s10",4a.4: واقعی‌سازی در DTO
+surf FaceAlpha,WORKS-POORLY,خطا نمی‌دهد ولی FaceAlpha در PlotOp::Surface نیست → بی‌اثر (شفافیت واقعی ندارد),s10,4a.4
+"mesh(X,Y,Z)",OK,پروب mesh_colordata,"s02,s12",—
+contour/contourf + levels N,OK,پروب contour_levels12/contour_n10/binary_contourf,"s03,s06,s12",—
+colorbar/caxis,OK,پروب colorbar_caxis,همه,—
+"view(az,el)/view(2)/zlabel",OK,پروب view_zlabel + view(2) سبز,"s01,s02,s05,s08,s09,s10,s11,s12",—
+shading flat/interp/faceted,OK,پروب shading + s12 تا colon-bug,"s01,s10,s12",—
+axis equal/tight/off در سلول 3D,OK,پروب axis_equal_3d/axis_equal_tight,"s02,s03,s06,s12",—
+subplot با سلول‌های 3D,OK,پروب subplot_221_3d,"s10,s12",—
+"colormap(""name"") رشته",OK,پروب colormap_str,همه,—
+colormap(fn) ایدیوم متلب (parula/jet/hot/gray/copper به‌عنوان تابع),MISSING,پروب colormap_fn_* — E1001؛ متلب این را function-handle برمی‌گرداند,"s01,s02,s03,s05,s06,s08,s09,s10,s11,s12",4a.4 (بزرگ‌ترین تک-شکاف: ۱۰ سناریو!)
+copper پالت,MISSING,پروب colormap_fn_copper — حتی رشته هم نیست,s06,4a.4
+colormap پس از surf (رنگ عقب‌رو),OK,پروب colormap_gray_after + ColormapSet به سلول فعال اعمال می‌شود,"s02,s05,s12",—
+"meshgrid سه‌خروجی [X,Y,Z]",MISSING,پروب meshgrid3 — «needs one or two outputs»,"s06,s07",4a.4 (کل رویکرد حجمی!)
+gradient(),MISSING,پروب gradient — E1001,"s08,s10",4a.4
+hann() window,MISSING,پروب hann — E1002,s11,4a.4
+griddata(),MISSING,پروب griddata — E1002,s11,4a.5
+slice() حجمی,MISSING,در dispatch نیست اصلاً,s07,4a.5
+scatter3(),MISSING,پروب scatter3 — E1002,"s06,s07",4a.4
+bar3(),MISSING,پروب bar3 — E1002,(s09 مستقیم نیست ولی معمول),4a.5
+waterfall(),MISSING,پروب waterfall — E1002,—,4a.5
+contour3(),MISSING,پروب contour3 — E1002,—,4a.5
+camlight()/lighting()/material(),MISSING,پروب camlight/lighting — E1002,s12,4a.6 (تصمیم: پیاده یا stub صادقانه)
+alpha() کلی,MISSING,پروب alpha — E1002,s10,4a.4 (با FaceAlpha DTO)
+imagesc(),MISSING (باگ جدی),dispatch هست (stub→Surface) ولی در PLOT_STATEMENT_FNS نیست → «Function not found» — کامیت task60 جدول را ۵۷ گذاشت و این ۵ اسم جا ماند,s10,4a.3 (فوری — باگ سیم‌کشی)
+"saveas(gcf,...)",MISSING (همان باگ),dispatch دارد ولی در جدول نیست,—,4a.3
+sgtitle(),MISSING (همان باگ),dispatch دارد ولی در جدول نیست,—,4a.3
+boxplot(),MISSING (همان باگ),Ok(()) silent در dispatch ولی در جدول نیست → not found,—,4a.3
+"text(x,y,s) 2D",OK,"پروب text3d? نه — text(1,1,hi) 2D سبز؛ 3-arg لازم",—,—
+colon با گام غیرقسمت‌پذیر (a:s:b),BUG (باگ واقعی),1:64:128 = [1 128] به‌جای [1 65] — range_values عنصر آخر را بی‌شرط به b اسنپ می‌کند,s12,4a.3 (فوری — باگ عددی)
+"rand/randn سه‌بعدی (n,n,k)",MISSING,پروب find3d_ind2sub — «0 to 2 arguments»,s06,4a.4
+squeeze(),MISSING,پروب squeeze3d — E1002,"s06,s07",4a.4
+corr(),MISSING,پروب corr — E1002 (corrcoef هست),s09,4a.4
+try/catch,MISSING,پروب try — «try is undefined»؛ زبان ندارد,—,گام C تصمیم (زبان، نه رسم)
+spectrogram(),MISSING,E1002 — دانشجو معمولا می‌سازد ولی پرکاربرد,s11,4a.5
+REPL چندخطی (for بدون ;),WORKS-POORLY,لاین-به‌لاین: block ناقص خطای parse — -e یک‌خطی با ; کار می‌کند؛ اسکریپت addpath سالم,—,گام C (CLI UX)
+exportgraphics PDF 3D,WORKS-POORLY,می‌نویسد (vfs outputs) ولی رندر سطح flat-shade + بدون گورو +.FaceAlpha/EdgeColor → کیفیت پایین vs بیننده,همه,4a.6
+بیننده 3D (painter Dart),WORKS-POORLY,painter: flat-per-quad + میانگین نرمال؛ FaceAlpha/EdgeColor در DTO نیست؛ z-fighting در پشتهٔ برش s10 محتمل,همه,4a.6
+hold: surf پس از plot3,MISSING,surf همیشه fresh_axes (واگرایی مستند §8.4) — s04 ترتیب معکوس سالم چون plot3 بعد است,—,گام C تصمیم

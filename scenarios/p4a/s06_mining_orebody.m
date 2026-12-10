@@ -19,8 +19,9 @@ blocks = sum(G(:) > 0.5);
 fprintf('ore blocks  = %d (vol = %.0f m^3)\n', blocks, blocks*5*5*10);
 
 % Horizontal bench at z = 55 m
+k = round(size(G,3)/2);               % bench index (mid-depth)
 figure('Name','Bench 55m');
-contourf(X(:,:,1), Y(:,:,1), squeeze(G(:, :, round(end/2)))', 12);
+contourf(squeeze(X(1,:,1)), squeeze(Y(:,1,1)), squeeze(G(:,:,k)), 12);
 xlabel('x [m]'); ylabel('y [m]');
 title('Grade contours — mid bench');
 colorbar; colormap(copper);
@@ -29,7 +30,7 @@ axis equal;
 % Vertical section through y = 70 m (longitudinal profile)
 j = round(size(G,2)/2);
 figure('Name','Longitudinal section');
-contourf(squeeze(X(:, j, :))', squeeze(G(:, j, :))', 12);
+contourf(squeeze(X(1,j,:)), squeeze(Zgrid(1,1,:)), squeeze(G(:,j,:)), 12);
 xlabel('x [m]'); ylabel('z [m]');
 title('Grade section at mid y');
 colorbar; colormap(copper);

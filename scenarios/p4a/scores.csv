@@ -1,0 +1,13 @@
+scenario,first_error_line,error_summary,correctness,rendering,performance,honesty,notes
+s01_mech_cantilever_modes,46,colormap(parula) — idiom متلب (تابع پالت) شناخته نمی‌شود,1,1,2,1,plot3 سه مُد + legend + surf نوار مُد تا خط ۴۵ کار می‌کند؛ colormap(fn) می‌شکند
+s02_elec_antenna_pattern,27,colormap(jet) همان مشکل,1,1,2,1,surf/mesh روی کره واحد + axis equal تا آن خط سالم
+s03_civil_terrain_cutfill,15,colormap(parula) پیش از اولین surf,0,0,2,1,اولین figure (تررج سایت) از خط ۱۵ رد نمی‌شود؛ ادامهٔ سناریو دیده نمی‌شود
+s04_aero_flight3d,0,بدون خطا — تنها سناریوی تمام‌سبز,2,2,2,2,plot3 چندسری + سایه + خطوط قائم + legend همه اجرا شد؛ fprintf درست
+s05_chem_cstr_surface,18,deal() غایب + colormap(hot) بعدها,0,0,2,1,deal در استاندارد متلب است؛ گلوگاه واقعی: حلقهٔ explicit لازم بود نه deal — خطای صادقانه ولی سناریو می‌میرد
+s06_mining_orebody,7,meshgrid سه‌خروجی (مدل بلوکی 3D) پشتیبانی نمی‌شود,0,0,2,1,"کل رویکرد مدل بلوکی (40×30×12) روی [X,Y,Z]=meshgrid گره می‌خورد"
+s07_physics_orbital,7,meshgrid سه‌بعدی همان,0,0,2,1,slice + ابر نقاط 3D بعد از meshgrid-3d غیرقابل رسیدن
+s08_math_optimization,15,colormap(jet) در fig اول,1,1,2,1,surf لگاریتمی + contourf + minima تا خط ۱۵ خوب؛ رنگ می‌شکند
+s09_stats_density3d,31,colormap(parula) fig اول (خط ۲۹ خوب بود؟ نه — 29 هم colormap است),1,1,2,1,هیستوگرام 3D با surf تا ۲۹ سالم
+s10_bme_mri3d,24,gradient() غایب — حلقهٔ PM می‌میرد,0,0,2,1,بدون gradient کل پردازش تصویر بی‌معنا؛ relief/پشته بعدی unreachable
+s11_neuro_spectrogram,15,hann() غایب,0,0,2,1,بدون پنجره، اسکالوگرام ساخته نمی‌شود
+s12_cs_terrain_lighting,18,colon bug: 1:64:128 → [1 128] به‌جای [1 65] → ایندکس 255 خارج,0,0,2,0,باگ REAL در موتور (range_values tail-snap). خطا درست ولی ریشه باگ هستک است — نقشهٔ فراکتال غلط جمع می‌شد اگر سقف نبود

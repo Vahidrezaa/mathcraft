@@ -476,14 +476,20 @@ shipping a plotter on top of a half-language would force rework.
 - **Files:** `scenarios/p4a/s01..s12.m`, `scenarios/p4a/README.md` (rubric +
   expected outputs + coverage-matrix format), `docs/15-parking-lot-3d-quality.md`.
 
-### Step 4a.2 — Ruthless evaluation (گام B)
-- **Goal:** run all 12 scenarios against the app; produce the honest ledger.
-- **Tasks:** harness run per scenario; per-scenario scores (stmts, errors,
-  outputs, plots, panics + the 4 rubric axes); coverage_matrix.csv with
-  OK / WORKS-POORLY / MISSING per capability; Persian report of
-  what-is-covered-well / covered-but-poor / absent.
-- **DoD:** [ ] 12/12 scenarios scored with zero unscored axes; [ ] coverage
-  matrix committed; [ ] no silent-wrong-answer case left unflagged.
+### Step 4a.2 — Ruthless evaluation (گام B) — DONE 2026-12-10
+- **Ledger:** docs/16-p4a-stepB-evaluation.md + scenarios/p4a/scores.csv +
+  scenarios/p4a/coverage_matrix.csv (12 scenarios × 4 rubric axes; 42
+  capability rows with probe evidence).
+- **Headline findings:** 2 real engine bugs (colon tail-snap `1:64:128`→
+  `[1 128]` — silent wrong numeric answer, eval.rs:3723; PLOT_STATEMENT_FNS
+  table missing imagesc/saveas/sgtitle/boxplot → wired impls unreachable);
+  top coverage gap = `colormap(parula)` unquoted idiom (kills 10/12
+  scenarios); volumetric family absent (meshgrid-3d/slice/squeeze/rand-3d);
+  FaceAlpha/EdgeColor silently swallowed (not in PlotOp::Surface).
+- **DoD:** [x] 12/12 scored, zero unscored axes; [x] coverage matrix
+  committed; [x] silent-wrong-answer case (colon bug) flagged + root-caused;
+  [ ] viewer-touch demo deferred to 4a.6 (sandbox lost Flutter SDK; code
+  audit done instead — flagged honestly).
 
 ### Step 4a.3 — Prioritized plan (گام C)
 - **Goal:** turn the ledger into a step plan for 4a.4+ with explicit ordering

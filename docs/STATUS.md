@@ -714,3 +714,38 @@ x^(1/x). **انجام‌نشده (فاز‌های بعد):** سیم‌کشی bui
   دست نخورد — سوئیت‌های قبلی (۱۰۱۲ Rust/۱۳۳ Flutter) سرِجایش‌اند. گیت
   این نوبت: سناریوها باید واقعاً «تمام‌عیار دانشجویی» باشند (بازخوانی
   انجام شد؛ عبارت‌های placeholder حذف شدند).
+
+### §3.42 — P4a گام B (4a.2): ارزیابی بی‌رحمانهٔ ۱۲ سناریو — ۲۰۲۶-۱۲-۱۰
+
+- **روش:** محیط ری‌سایکل شد → کلون تازه + اعمال پچ 4a.1 (درخت بیت‌به‌بیت
+  همان) + ترمیم toolchain (rust-std 1.99.1 از static.rust-lang.org؛ crates.io
+  بلاک است ولی کش کامل بود — دو کریت نیم‌استخراج بازextr شد) → بیلد release
+  mc-cli سبز. هر سناریو: addpath + اجرای نام اسکریپت؛ ۶۰+ پروب تک‌قابلیتی
+  برای تفکیک «شکاف اپ» از «غلط تألیفی».
+- **تحویل:** سند ۱۶ (docs/16-p4a-stepB-evaluation.md) + scores.csv و
+  coverage_matrix.csv در scenarios/p4a/ (۱۲ سناریو، ۴۲ قابلیت).
+- **باگ‌های واقعی موتور (فوری، گام 4a.3):** (۱) **colon tail-snap** —
+  `range_values` عنصر آخر a:s:b را بی‌شرط به b می‌چسباند: `1:64:128` =
+  [1 128] به‌جای [1 65] → پاسخ عددی غلط بی‌هشدار؛ تست‌های قبلی همه
+  مضرب دقیق داشتند. (۲) **جدول PLOT_STATEMENT_FNS ۵۷تایی** — imagesc/
+  saveas/sgtitle/boxplot در dispatch پیاده‌اند ولی در جدول نیستند →
+  همیشه «Function not found»؛ stub صادقانهٔ imagesc پشت دیوار مانده.
+- **شکاف‌های پرتکرار:** ایدیوم `colormap(parula)` بدون کوتیشن (۱۰/۱۲
+  سناریو!)؛ meshgrid سه‌خروجی (کل حجمی)؛ gradient/hann/squeeze/rand-3d/
+  corr؛ slice/scatter3/waterfall/contour3/spectrogram/griddata؛
+  FaceAlpha/EdgeColor در PlotOp::Surface نیست → NV بی‌صدا دور ریخته
+  می‌شود (پروب سبز ولی بی‌اثر — بدتر از خطا).
+- **کیفیت بیننده (تحلیل کد):** painter_3d per-quad flat + میانگین
+  نرمال (گورو کامل نیست)؛ PDF surface_ops کاملاً flat + wire مشکی روی
+  همهٔ quads؛ بدون دموی لمسی (SDK در ری‌سایکل پاک شد) — 4a.6 می‌بندد.
+- **نتیجه:** ۱/۱۲ تمام‌سبز (s04 هوافضا)؛ ۴ نیمه‌راه (می‌شکنند روی
+  colormap(fn))؛ ۷ مرده (meshgrid-3d/gradient/hann/deal/باگ colon).
+  perf ۱۲/۱۲=۲ (بدون کرش)؛ honesty ۱٫۰۸ (s12 با باگ عددی ۰).
+- **اصلاحات سناریوهای خودم (۶ باگ تألیفی MATLAB-نا‌معتبر):** s12
+  for-matrix-solve، s06 contourf meshgrid-3d indexing، s08 ترتیب
+  gradient، s11 خروجی S، s09 ترانهاده، s10 بدنهٔ PM — کور-بودن حفظ
+  شد (هیچ چیز به‌خاطر نداشتنِ اپ کم نشد؛ فهرست کامل سند ۱۶ §۷).
+- **گام بعد (4a.3):** برنامهٔ اولویتی از این دفتر: B-1/B-2 → colormap(fn)
+  → خانوادهٔ حجمی → gradient/hann/corr → DTO v4 (FaceAlpha/EdgeColor)
+  → کیفیت رندر (گورو per-vertex، PDF interp) → تصمیم camlight.
+

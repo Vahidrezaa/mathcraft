@@ -21,9 +21,11 @@ for i = 1:numel(hours)
     end
 end
 
-[XC, YC] = meshgrid(xb(1:end-1)+1, yb(1:end-1)+5);
+[XC, YC] = meshgrid(xb(1:end-1)+1, yb(1:end-1)+5);   % XC: hours-axis rows? no —
+% meshgrid(x,y) returns XC (ny x nx) with x along COLUMNS. H is (nxb x nyb),
+% so transpose the grids to match MATLAB surf(X,Y,Z) column-major layout:
 figure('Name','3D histogram (surf)');
-surf(XC', YC', H, 'EdgeColor','interp');
+surf(XC, YC, H', 'EdgeColor','interp');
 xlabel('hours'); ylabel('score'); zlabel('count');
 title('Joint frequency surface');
 colormap(parula); colorbar;

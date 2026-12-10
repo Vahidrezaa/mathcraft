@@ -22,7 +22,9 @@ while step > 1
     % square
     for i = 1:step:n
         for j = 1:step:n
-            for [di, dj] = [half 0; 0 half; -half 0; 0 -half]
+            offs = [half 0; 0 half; -half 0; 0 -half];
+            for o = 1:size(offs,1)
+                di = offs(o,1); dj = offs(o,2);
                 r = i + di; c = j + dj;
                 if r >= 1 && r <= n && c >= 1 && c <= n && H(r, c) == 0
                     s = 0; cnt = 0;

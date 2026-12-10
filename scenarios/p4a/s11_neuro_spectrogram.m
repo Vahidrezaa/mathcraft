@@ -13,7 +13,7 @@ x = alpha + delta + emg;
 
 % STFT spectrogram (segment 100 samples, 50% overlap)
 w = hann(100);
-[~, f, tt] = specgram_custom(x, w, 50, fs);
+[S, f, tt] = specgram_custom(x, w, 50, fs);
 
 figure('Name','Scalogram 3D');
 surf(tt, f, 10*log10(S + 1e-6), 'EdgeColor','none');

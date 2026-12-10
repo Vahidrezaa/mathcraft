@@ -41,6 +41,7 @@ MathCraft یک **نرم‌افزار محاسبات مهندسی آفلاین، 
 | [`13-plot-capability-matrix.md`](13-plot-capability-matrix.md) | ماتریس توانایی‌های رسم + شکاف از MATLAB (۲۰۲۶-11-18) |
 | [`14-project-audit-2026-11.md`](14-project-audit-2026-11.md) | حسابرسی «کجاییم» (۲۰۲۶-11-18) — شروع نوبت‌های بازبینی دوره‌ای |
 | [`15-parking-lot-3d-quality.md`](15-parking-lot-3d-quality.md) | پارکینگ‌لات task61 + فاز P4a کیفیت سه‌بعدی (۲۰۲۶-12-09) — ثبت ایده‌های جامانده و روش فاز |
+| [`16-p4a-stepB-evaluation.md`](16-p4a-stepB-evaluation.md) | ارزیابی بی‌رحمانهٔ گام B فاز P4a (۲۰۲۶-12-10) — ۱۲ سناریو × موتور؛ باگ‌های colon/جدول رسم + coverage_matrix |
 
 ---
 
